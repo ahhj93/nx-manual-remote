@@ -13,7 +13,7 @@ A DSLR-style manual exposure interface for the Remote Viewfinder of the old Sams
 - Flash, white balance, metering, drive, AF, quality, size, movie, stream and storage sit in tiles around the image.
 - Separate layouts for portrait and landscape.
 - The photo is shown for 3 seconds after each shot. Tap to close it, long press to keep it. The Review tile turns this on or off. Cameras such as the NX3000 do not send RAW files to the phone: with RAW quality, a button offers RAW + JPEG, which keeps the RAW file.
-- Faster live view in better colours: 32-bit instead of 16-bit, less work per frame, no frames held back by the decoder or the player, and no Wi-Fi power saving. The 640x480 stream is chosen by itself unless you pick the small one. A long press on the Stream tile shows the size and frame rate.
+- Faster live view in better colours: 32-bit instead of 16-bit, less work per frame, no frames held back by the decoder or the player, and no Wi-Fi power saving. The 640x480 stream is chosen by itself unless you pick the small one. A long press on the Stream tile shows the size, the frame rate and how long a frame stays in the phone, and copies the full figures.
 - The app stays on the camera's Wi-Fi even though it has no internet access, and each session starts from a clean state.
 - The new labels are in French when the phone is set to French, and in English otherwise.
 
@@ -23,9 +23,9 @@ Tested by a user on a real phone: the connection with the camera stays up.
 
 | Phone | Android | Camera | Result |
 | --- | --- | --- | --- |
-| Energizer Power Max P600S | 7.1.1 | Samsung NX3000 | Connects and stays connected, live view at 27 fps, photo review with RAW + JPEG |
+| Energizer Power Max P600S | 7.1.1 | Samsung NX3000 | Connects and stays connected, live view at 30 fps in 640x480, photo review with RAW + JPEG |
 
-An earlier version dropped the connection after about 3 seconds on this phone. The layouts were checked in a home-made simulator, but not every setting has been tried with a real camera yet. With RAW quality, the NX3000 gives the address of the photo but answers every request for it with an error, as its manual announces. With RAW + JPEG, the photo review works. It does not work in continuous shooting. Feedback with other phones and cameras is welcome in the issues.
+An earlier version dropped the connection after about 3 seconds on this phone. The layouts were checked in a home-made simulator, but not every setting has been tried with a real camera yet. The live view still runs about half a second late with the NX3000. The phone shows each frame less than 0.1 second after receiving it, so most of this delay comes from before the phone. With RAW quality, the NX3000 gives the address of the photo but answers every request for it with an error, as its manual announces. With RAW + JPEG, the photo review works. It does not work in continuous shooting. Feedback with other phones and cameras is welcome in the issues.
 
 ## Journal
 
@@ -68,6 +68,7 @@ The APK is signed with a public debug key. Keep it for personal use and do not r
 | `src/.../ReflexHud.java` | The whole new interface: layout, drawing, touch dial |
 | `src/.../Review.java` | Gets the photo to show after a shot, and says why when there is none |
 | `src/.../LiveView.java` | Draws the live view |
+| `src/.../LiveDelay.java` | Measures how long a frame stays in the phone |
 | `src/.../WifiKeeper.java` | Keeps the app on the camera's Wi-Fi |
 | `src/.../StreamReset.java` | Clears what an earlier session left in the video player |
 | `src/.../Journal.java` | Writes the journal |

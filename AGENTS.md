@@ -21,6 +21,7 @@ NX Manual Remote adds a DSLR-style manual exposure interface to the Remote Viewf
 | `src/.../ReflexHud.java` | the whole interface: geometry, drawing, touch dial, state |
 | `src/.../Review.java` | finds the photo to show after a shot, in a JPEG or a RAW file |
 | `src/.../LiveView.java` | draws the live view and picks the large stream |
+| `src/.../LiveDelay.java` | measures the delay in the phone, from the lines the player logs for each frame |
 | `src/.../WifiKeeper.java` | keeps the process on the camera's Wi-Fi |
 | `src/.../StreamReset.java` | clears the static state of the video player before a session |
 | `src/.../Journal.java` | copies the app's log to a text file, with private data masked |
@@ -76,7 +77,7 @@ Things to know before changing `ReflexHud.java`:
 - No new runtime dependencies.
 - Sizes are in dp, converted with `px()` or `dp()`. Do not hard-code pixels.
 - Text shown to the user goes through `tr(french, english)`.
-- `patch.py` also changes a few instructions of the native player (frame format, queue length, frames shown at once). Each one is found by a byte pattern that must match exactly once.
+- `patch.py` also changes a few instructions of the native player (frame format, queue length, frames shown at once). Each one is found by a byte pattern that must match exactly once. It also adds options to the player's command line: one decoding thread, and a log line for each frame received and shown. `Journal` hands these lines to `LiveDelay` and leaves them out of the file.
 - `patch.py` must fail loudly when an anchor is missing. Keep its assertions.
 - Do not rewrite `.9.png` files in `recolor.py`: they would lose their stretch data.
 - Pin every tool downloaded by `build.sh` to a version and a SHA-256.
