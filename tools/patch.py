@@ -18,7 +18,8 @@ mShotStateEx mSmartPanelCustomDialogWheel mSmartPanelVisibility nTimerCount nShu
 rvf_live_shutter rvf_smart_panel rvf_indicator_bar rvf_smart_panel_icon rvf_menu_button rvf_mode_button rvf_shutter_button rvf_rec_stop_button
 rvf_camcorder_button rvf_gallery rvf_rec_title rvf_rec_time rvf_camera_btn_af rvf_progress rvf_smart_panel_flash rvf_smart_panel_wb rvf_smart_panel_metering
 rvf_smart_panel_drive rvf_smart_panel_afArea rvf_smart_panel_touchAF rvf_smart_panel_quality rvf_smart_panel_photoSize rvf_smart_panel_movieSize
-rvf_smart_panel_streaming_quality rvf_smart_panel_save codec_init rvf_thumbnail streampro'''.split()
+rvf_smart_panel_streaming_quality rvf_smart_panel_save codec_init rvf_thumbnail streampro
+rvf_surface isInitializedCamera'''.split()
 for n in fields:
     s,k=re.subn(r'^\.field private ((?:static )?)'+n+':',lambda m:'.field public '+m.group(1)+n+':',s,flags=re.M)
     assert k==1,(n,k)
@@ -85,5 +86,68 @@ after(R + 'connectionmanager/app/pullservice/controller/DeviceController.smali',
       'invoke-static/range {p0 .. p0}, ' + C + 'Review;->shotDone(' + 'Lcom/samsungimaging/connectionmanager/app/pullservice/controller/DeviceController;)V')
 after(R + 'connectionmanager/app/pullservice/util/Graph.smali', 'public static getThumbnail(Ljava/lang/String;)', '.prologue',
       'invoke-static/range {p0 .. p0}, ' + C + 'Review;->saved(Ljava/lang/String;)V')
+
+# the live view: drawn by LiveView, with the original code as a fallback
+SCREEN = 'Lcom/samsungimaging/asphodel/multimedia/FFmpegScreen;'
+f = R + 'asphodel/multimedia/FFmpegScreen.smali'; s = open(f).read()
+i = s.index('.method public drawScreen(Landroid/graphics/Bitmap;)I'); j = s.index('.end method', i); b = s[i:j]
+assert b.count('.prologue') == 1 and '.locals 12' in b
+b = b.replace('.prologue', """.prologue
+    sget-object v0, SCREEN->m_surfaceHolder:Landroid/view/SurfaceHolder;
+
+    iget v1, p0, SCREEN->m_curCameraRotate:I
+
+    iget v2, p0, SCREEN->m_curScreenType:I
+
+    iget-object v3, p0, SCREEN->m_screenPositoin:[[I
+
+    aget-object v3, v3, v2
+
+    iget-object v4, p0, SCREEN->m_screenSize:[[I
+
+    aget-object v4, v4, v2
+
+    invoke-static {v0, p1, v1, v3, v4}, LIVE->draw(Landroid/view/SurfaceHolder;Landroid/graphics/Bitmap;I[I[I)I
+
+    move-result v0
+
+    if-gtz v0, :original_drawing
+
+    return v0
+
+    :original_drawing""".replace('SCREEN', SCREEN).replace('LIVE', C + 'LiveView;'))
+open(f, 'w').write(s[:i] + b + s[j:])
+
+# the native player: 32-bit RGBA frames instead of RGB565, and 4 frames waiting to be
+# shown instead of 9 or 16 (half a second of delay)
+f = R + 'asphodel/multimedia/FFmpegJNI.smali'; s = open(f).read()
+i = s.index('.method private static onInitPictureQueue('); j = s.index('.end method', i); b = s[i:j]
+assert b.count('const/16 v2, 0x1b') == 1
+s = s[:i] + b.replace('const/16 v2, 0x1b', 'const/16 v2, 0x1c') + s[j:]; open(f, 'w').write(s)
+
+# the same for other frame rates, which take the value of the command line
+f = P + 'LiveShutter.smali'; s = open(f).read()
+i = s.index('.method private getInitialUserInput()'); j = s.index('.end method', i); b = s[i:j]
+assert b.count('const/16 v1, 0xf\n') == 1 and '-pictqsize ' in b
+open(f, 'w').write(s[:i] + b.replace('const/16 v1, 0xf\n', 'const/16 v1, 0x4\n') + s[j:])
+
+
+def words(*w):
+    return b''.join(x.to_bytes(4, 'little') for x in w)
+
+
+def native(name, changes):
+    path = os.path.join(sys.argv[1], 'lib/armeabi-v7a', name); d = open(path, 'rb').read()
+    for old, new in changes:
+        assert d.count(old) == 1 and len(old) == len(new), name
+        d = d.replace(old, new)
+    open(path, 'wb').write(d)
+
+
+QUEUE = [(words(0xe3a02010, 0xe3a00c03), words(0xe3a02004, 0xe3a00c03)),   # 29 to 31 fps
+         (words(0xe3a02009, 0xe3a00e1b), words(0xe3a02004, 0xe3a00e1b))]   # 14 to 16 fps
+native('libffplay-neon-jni.so', QUEUE + [
+    (words(0xe3a0c02c, 0xe3a03001, 0xe1a01005), words(0xe3a0c01c, 0xe3a03001, 0xe1a01005))])
+native('libffplay-jni.so', QUEUE)
 
 print('patch: ok')

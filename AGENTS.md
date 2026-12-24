@@ -20,6 +20,7 @@ NX Manual Remote adds a DSLR-style manual exposure interface to the Remote Viewf
 | --- | --- |
 | `src/.../ReflexHud.java` | the whole interface: geometry, drawing, touch dial, state |
 | `src/.../Review.java` | finds the photo to show after a shot, in a JPEG or a RAW file |
+| `src/.../LiveView.java` | draws the live view and picks the large stream |
 | `src/.../WifiKeeper.java` | keeps the process on the camera's Wi-Fi |
 | `src/.../StreamReset.java` | clears the static state of the video player before a session |
 | `src/.../Journal.java` | copies the app's log to a text file, with private data masked |
@@ -50,6 +51,7 @@ There is no automated test suite. The Java code compiles only against classes ex
 - `ReflexHud.adjust()` in `LiveShutter.screenConfigChange()`: fits the live image in the space left free
 - `ReflexHud.styleDialog()` at the end of `CustomDialogListMenu.onCreate()`: colours the pick lists
 - `StreamReset.begin()` in `LiveShutter.onCreate()`, right after `FFmpegJNI.construct()`
+- `LiveView.draw()` at the start of `FFmpegScreen.drawScreen()`, on the player thread. When it returns 1 the original code draws the frame
 - `Review.shotDone()` at the end of `DeviceController.shotAct()`: records what the camera answered
 - `Review.fetch()` in `ShotPrepareTask.doInBackground()` and `Review.saved()` in `Graph.getThumbnail()`: get the photo after a shot. `fetch()` runs before the live view starts again, so keep its deadline short
 - `Journal.start()` in `Main.onCreate()` and `PullService.onCreate()`: starts the journal and `WifiKeeper`
@@ -74,6 +76,7 @@ Things to know before changing `ReflexHud.java`:
 - No new runtime dependencies.
 - Sizes are in dp, converted with `px()` or `dp()`. Do not hard-code pixels.
 - Text shown to the user goes through `tr(french, english)`.
+- `patch.py` also changes a few instructions of the native player (frame format, queue length). Each one is found by a byte pattern that must match exactly once.
 - `patch.py` must fail loudly when an anchor is missing. Keep its assertions.
 - Do not rewrite `.9.png` files in `recolor.py`: they would lose their stretch data.
 - Pin every tool downloaded by `build.sh` to a version and a SHA-256.

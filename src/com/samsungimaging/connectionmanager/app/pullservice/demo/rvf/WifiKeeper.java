@@ -7,6 +7,7 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkInfo;
 import android.net.NetworkRequest;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.util.Log;
 
@@ -24,7 +25,32 @@ final class WifiKeeper {
     private WifiKeeper() {
     }
 
+    private static WifiManager.WifiLock fast;
+
+    /** Without this the phone lets its Wi-Fi sleep between packets, which delays the live view. */
+    private static void keepAwake(Context c, boolean on) {
+        try {
+            if (on && fast == null) {
+                WifiManager wm = (WifiManager) c.getSystemService(Context.WIFI_SERVICE);
+                int lowLatency = 4; // WIFI_MODE_FULL_LOW_LATENCY, API 29
+                fast = wm.createWifiLock(Build.VERSION.SDK_INT >= 29 ? lowLatency : WifiManager.WIFI_MODE_FULL_HIGH_PERF, Journal.TAG);
+                fast.setReferenceCounted(false);
+            }
+            if (fast != null && on != fast.isHeld()) {
+                if (on) {
+                    fast.acquire();
+                } else {
+                    fast.release();
+                }
+                Log.i(Journal.TAG, "wifi power save " + (on ? "off" : "on"));
+            }
+        } catch (RuntimeException e) {
+            Log.w(Journal.TAG, "wifi lock", e);
+        }
+    }
+
     static synchronized void start(Context context) {
+        keepAwake(context.getApplicationContext(), true);
         if (Build.VERSION.SDK_INT < 21 || callback != null) {
             return;
         }
@@ -32,6 +58,7 @@ final class WifiKeeper {
     }
 
     static synchronized void stop(Context context) {
+        keepAwake(context.getApplicationContext(), false);
         if (callback != null) {
             Lollipop.stop(context.getApplicationContext(), callback);
             callback = null;

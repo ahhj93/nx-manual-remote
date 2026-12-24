@@ -74,6 +74,7 @@ public final class Journal {
     private static Writer out;
     private static File file;
     private static long written;
+    private static long flushedAt;
 
     private Journal() {
     }
@@ -178,8 +179,22 @@ public final class Journal {
         try {
             String s = masked + "\n";
             out.write(s);
-            out.flush();
             written += s.length();
+            long now = SystemClock.elapsedRealtime();
+            if (now - flushedAt > 1000) {
+                flushedAt = now;
+                out.flush();
+            }
+        } catch (IOException e) {
+            out = null;
+        }
+    }
+
+    private static synchronized void flush() {
+        try {
+            if (out != null) {
+                out.flush();
+            }
         } catch (IOException e) {
             out = null;
         }
@@ -187,6 +202,7 @@ public final class Journal {
 
     /** Make the file show up in the file pickers. */
     private static void publish(Context c) {
+        flush();
         File f = file;
         if (f != null && inDownloads(f)) {
             String[] paths = new String[FILES];
@@ -337,6 +353,16 @@ public final class Journal {
                     Process p = Runtime.getRuntime().exec(new String[] {"logcat", "-v", "threadtime"});
                     BufferedReader in = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"), 8192);
                     for (String line = in.readLine(); line != null; line = in.readLine()) {
+                        if (line.contains("FFmpegNative")) {
+                            // these come with almost every frame
+                            if (line.contains("framedrop!") || line.contains("Skip pictq put")) {
+                                LiveView.late++;
+                                continue;
+                            }
+                            if (line.contains("picture queue overflow")) {
+                                continue;
+                            }
+                        }
                         write(line);
                     }
                     write("logcat ended");

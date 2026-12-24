@@ -13,6 +13,7 @@ A DSLR-style manual exposure interface for the Remote Viewfinder of the old Sams
 - Flash, white balance, metering, drive, AF, quality, size, movie, stream and storage sit in tiles around the image.
 - Separate layouts for portrait and landscape.
 - The photo is shown for 3 seconds after each shot, RAW included. Tap to close it, long press to keep it. The Review tile turns this on or off.
+- Faster live view in better colours: 32-bit instead of 16-bit, less work per frame, a shorter waiting queue, and no Wi-Fi power saving. The 640x480 stream is chosen by itself unless you pick the small one. A long press on the Stream tile shows the size and frame rate.
 - The app stays on the camera's Wi-Fi even though it has no internet access, and each session starts from a clean state.
 - The new labels are in French when the phone is set to French, and in English otherwise.
 
@@ -66,6 +67,7 @@ The APK is signed with a public debug key. Keep it for personal use and do not r
 | --- | --- |
 | `src/.../ReflexHud.java` | The whole new interface: layout, drawing, touch dial |
 | `src/.../Review.java` | Gets the photo to show after a shot; for a RAW file, only the JPEG stored in it |
+| `src/.../LiveView.java` | Draws the live view |
 | `src/.../WifiKeeper.java` | Keeps the app on the camera's Wi-Fi |
 | `src/.../StreamReset.java` | Clears what an earlier session left in the video player |
 | `src/.../Journal.java` | Writes the journal |

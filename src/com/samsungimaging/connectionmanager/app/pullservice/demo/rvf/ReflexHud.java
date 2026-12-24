@@ -188,6 +188,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             return;
         }
         disabled = true;
+        LiveView.detach();
         new Handler(Looper.getMainLooper()).post(new Runnable() {
             @Override
             public void run() {
@@ -444,6 +445,16 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         afCancel = adopt(a.rvf_camera_btn_af);
         progress = adopt(a.rvf_progress);
 
+        a.rvf_smart_panel_streaming_quality.setOnLongClickListener(new OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                String s = LiveView.stats();
+                Toast.makeText(a, s.length() == 0 ? tr("Pas encore de mesure", "No figures yet") : s, Toast.LENGTH_LONG).show();
+                return true;
+            }
+        });
+
+        LiveView.attach(a);
         applyLiveView();
         root.addView(this, new RelativeLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     }
@@ -663,6 +674,8 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         if (recording && dialId != 0) {
             closeDial();
         }
+        LiveView.quality(a, !busy() && a.mActionState != 1 && review == null
+                && (a.streampro == null || !a.streampro.isShowing()));
         syncDial();
         String s = mode + '|' + tv + '|' + av + '|' + ev + '|' + iso + '|' + shots + '|' + focus + '|' + movie + '|'
                 + recording + '|' + editable(TV) + editable(AV) + editable(EV) + editable(ISO) + editable(MODE);

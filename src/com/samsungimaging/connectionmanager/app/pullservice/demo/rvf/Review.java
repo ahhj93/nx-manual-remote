@@ -27,8 +27,9 @@ public final class Review {
     static final long SHOW_MS = 3000;
 
     /** What the first request asks for: enough for the preview of a RAW file. */
-    static final int FIRST = 1280 * 1024;
-    private static final int NEXT = 4 * 1024 * 1024;
+    static final int FIRST = 896 * 1024;
+    private static final int NEXT_RAW = 512 * 1024;
+    private static final int NEXT_JPEG = 4 * 1024 * 1024;
     private static final int MAX = 20 * 1024 * 1024;
     /** The live view starts again only after the download, so it must stay short. */
     private static final long DEADLINE_MS = 8000;
@@ -307,7 +308,7 @@ public final class Review {
             }
             String address = addresses[at];
             String name = address.substring(address.lastIndexOf('/') + 1);
-            int want = len == 0 ? FIRST : Math.min(MAX, len + NEXT);
+            int want = len == 0 ? FIRST : Math.min(MAX, len + (soi(buf, 0) ? NEXT_JPEG : NEXT_RAW));
             HttpURLConnection c = (HttpURLConnection) new URL(address).openConnection();
             c.setConnectTimeout(3000);
             c.setReadTimeout(3000);
@@ -374,7 +375,7 @@ public final class Review {
                                 data[0] = buf;
                                 return jpeg;
                             }
-                            next = len + 1024 * 1024;
+                            next = len + NEXT_RAW / 2;
                         }
                     }
                 } finally {
