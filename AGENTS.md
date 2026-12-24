@@ -71,4 +71,5 @@ Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
 
 - One logical change per commit.
 - Do not rewrite published history, and do not push to `main` unless you were asked to.
-- The README is in French: keep it that way, and update it when behaviour, requirements or limits change.
+- Documentation, comments, script messages and commit messages are in English.
+- Update the README when behaviour, requirements or limits change.

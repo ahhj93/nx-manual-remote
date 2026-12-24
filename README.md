@@ -1,65 +1,66 @@
 # NX Manual Remote
 
-Une interface de réglages manuels, façon appareil reflex, pour le Remote Viewfinder de l'ancienne application Android Samsung Smart Camera App (version 1.4.0_180703).
+A DSLR-style manual exposure interface for the Remote Viewfinder of the old Samsung Smart Camera App for Android (version 1.4.0_180703).
 
-> Projet non officiel, sans lien avec Samsung ni avec un autre fabricant d'appareils photo. Les marques citées appartiennent à leurs propriétaires.
+> Unofficial project, not affiliated with Samsung or any other camera maker. All trademarks belong to their respective owners.
 
-**Ce dépôt ne contient ni l'application d'origine, ni l'application modifiée.** Il contient le code de la nouvelle interface et les scripts qui l'ajoutent à votre propre copie de l'APK.
+**This repository contains neither the original app nor the modified app.** It contains the code of the new interface and the scripts that add it to your own copy of the APK.
 
-## Ce que ça change
+## What it changes
 
-- Mode, vitesse, ouverture, échelle d'exposition −3…+3 et ISO toujours affichés.
-- Molette tactile : touchez une valeur, puis faites glisser ou utilisez les flèches. Le réglage part vers l'appareil quand vous vous arrêtez.
-- Flash, balance des blancs, mesure, acquisition, AF, qualité, taille, vidéo, flux et stockage en tuiles autour de l'image.
-- Une disposition pour le portrait, une autre pour le paysage.
+- Mode, shutter speed, aperture, −3…+3 exposure scale and ISO are always on screen.
+- Touch dial: tap a value, then swipe or use the arrows. The setting is sent to the camera when you stop.
+- Flash, white balance, metering, drive, AF, quality, size, movie, stream and storage sit in tiles around the image.
+- Separate layouts for portrait and landscape.
+- The new labels are in French when the phone is set to French, and in English otherwise.
 
-## État du projet
+## Project status
 
-L'interface a été testée dans un simulateur maison et le code de l'APK a été vérifié. **Elle n'a pas encore été testée sur un vrai téléphone relié à un appareil photo.** Les retours sont les bienvenus dans les issues.
+The interface was tested in a home-made simulator, and the code of the resulting APK was verified. **It has not been tested yet on a real phone connected to a camera.** Feedback is welcome in the issues.
 
-## Limites
+## Limits
 
-- La nouvelle interface ne s'affiche que si l'appareil photo permet de régler l'exposition à distance. Sinon, l'écran d'origine reste en place.
-- L'application d'origine ne contient que du code natif 32 bits : elle ne s'installe pas sur les téléphones uniquement 64 bits.
+- The new interface only appears if the camera allows remote exposure control. Otherwise, the original screen stays in place.
+- The original app only contains 32-bit native code, so it cannot be installed on 64-bit-only phones.
 
-## Fabriquer l'APK
+## Building the APK
 
-Il faut Ubuntu ou Debian (WSL convient aussi) :
+You need Ubuntu or Debian (WSL should work too):
 
 ```bash
 sudo apt install default-jdk-headless dalvik-exchange libandroid-23-java curl unzip python3-pil python3-numpy
 ```
 
-Récupérez l'APK d'origine par vos propres moyens (version `1.4.0_180703`, variante `armeabi-v7a`), puis :
+Get the original APK by your own means (version `1.4.0_180703`, `armeabi-v7a` variant), then run:
 
 ```bash
-./build.sh chemin/vers/original.apk
+./build.sh path/to/original.apk
 ```
 
-Le script vérifie l'APK, télécharge les outils nécessaires depuis GitHub et crée `dist/nx-manual-remote.apk`.
+The script checks the APK, downloads the tools it needs from GitHub and creates `dist/nx-manual-remote.apk`.
 
-## Installer
+## Installing
 
-1. Désinstallez l'application d'origine : la signature est différente, Android refuse donc la mise à jour.
-2. Installez `dist/nx-manual-remote.apk` en autorisant les sources inconnues.
+1. Uninstall the original app: the signature is different, so Android refuses to update it.
+2. Install `dist/nx-manual-remote.apk` and allow unknown sources.
 
-L'APK est signé avec une clé de débogage publique. Gardez-le pour votre usage personnel et ne le redistribuez pas : il contient du code et des images de Samsung.
+The APK is signed with a public debug key. Keep it for personal use and do not redistribute it: it contains Samsung code and images.
 
-## Comment ça marche
+## How it works
 
-| Fichier | Rôle |
+| File | Role |
 | --- | --- |
-| `src/…/ReflexHud.java` | Toute la nouvelle interface : disposition, dessin, molette tactile |
-| `tools/patch.py` | Ajoute trois appels à `ReflexHud` dans l'application décodée |
-| `tools/recolor.py` | Passe les icônes « appuyées » du bleu à l'orange |
-| `build.sh` | Enchaîne décodage, compilation, assemblage et signature |
+| `src/.../ReflexHud.java` | The whole new interface: layout, drawing, touch dial |
+| `tools/patch.py` | Adds three calls to `ReflexHud` in the decoded app |
+| `tools/recolor.py` | Turns the "pressed" icons from blue to orange |
+| `build.sh` | Decodes, compiles, assembles and signs |
 
-La communication avec l'appareil photo, le déclenchement, l'autofocus et l'enregistrement vidéo restent ceux de l'application d'origine.
+Communication with the camera, shutter release, autofocus and movie recording are still those of the original app.
 
-## Contribuer
+## Contributing
 
-Voir [CONTRIBUTING.md](CONTRIBUTING.md) (en anglais). Les messages de commit suivent la convention [Conventional Commits](https://www.conventionalcommits.org/fr/v1.0.0/).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
 
-## Licence
+## License
 
-MIT pour le contenu de ce dépôt (voir `LICENSE`). Cette licence ne couvre pas l'application d'origine.
+MIT for the contents of this repository (see [LICENSE](LICENSE)). This license does not cover the original app.
