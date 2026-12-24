@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
@@ -24,6 +25,7 @@ import android.view.MotionEvent;
 import android.view.SurfaceView;
 import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.animation.DecelerateInterpolator;
@@ -32,6 +34,7 @@ import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import com.samsungimaging.connectionmanager.app.pullservice.controller.DeviceController;
 import com.samsungimaging.connectionmanager.app.pullservice.demo.rvf.dialog.CustomDialogWheelMenu;
 import java.util.ArrayList;
@@ -213,6 +216,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         if (hud == null) {
             hud = new ReflexHud(a);
             hud.takeOver(root);
+            Review.attach(a);
             Log.i(Journal.TAG, "interface attached, type " + hud.g.type + ", " + hud.g.w + "x" + hud.g.h
                     + ", image " + hud.g.img.width() + "x" + hud.g.img.height());
         }
@@ -278,6 +282,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint photo = new Paint();
     private final Path path = new Path();
     private final RectF tmp = new RectF();
     private final Rect bounds = new Rect();
@@ -427,6 +432,8 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         round(a.rvf_rec_stop_button, Round.STOP);
         round(a.rvf_camcorder_button, Round.REC);
         gallery = adopt(a.rvf_gallery);
+        a.rvf_gallery.setOnLongClickListener(switchReview);
+        a.rvf_thumbnail.setOnLongClickListener(switchReview);
         recTitle = adopt(a.rvf_rec_title);
         recTime = adopt(a.rvf_rec_time);
         afCancel = adopt(a.rvf_camera_btn_af);
@@ -451,6 +458,121 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         b.setBackgroundDrawable(new Round(d, kind));
     }
 
+    // ------------------------------------------------------------------- review
+
+    /** The photo just taken. It leaves the shutter free, so that shooting can go on. */
+    private Review.Shot review;
+    private final RectF reviewRect = new RectF();
+    private final Matrix matrix = new Matrix();
+    private boolean reviewDown;
+    private final Runnable holdReview = new Runnable() {
+        @Override
+        public void run() {
+            if (review != null && reviewDown) {
+                reviewDown = false;
+                review.hold = true;
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                invalidate();
+            }
+        }
+    };
+
+    private void syncReview() {
+        Review.Shot s = Review.current();
+        if (s != null && !s.hold) {
+            long now = System.currentTimeMillis();
+            if (s.until == 0) {
+                // the original app shows its progress window until the live view is back
+                if (a.streampro == null || !a.streampro.isShowing()) {
+                    s.until = now + Review.SHOW_MS;
+                }
+            } else if (now > s.until && !reviewDown) {
+                Review.clear();
+                s = null;
+            }
+        }
+        if (s != review) {
+            review = s;
+            invalidate();
+        }
+    }
+
+    private void closeReview() {
+        reviewDown = false;
+        removeCallbacks(holdReview);
+        Review.clear();
+        review = null;
+        invalidate();
+    }
+
+    private boolean touchReview(MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                a.hudTimer(7);
+                reviewDown = true;
+                postDelayed(holdReview, ViewConfiguration.getLongPressTimeout());
+                break;
+            case MotionEvent.ACTION_UP:
+                if (reviewDown) {
+                    closeReview();
+                }
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                reviewDown = false;
+                removeCallbacks(holdReview);
+                break;
+            default:
+                break;
+        }
+        return true;
+    }
+
+    private void drawReview(Canvas c) {
+        RectF r = reviewRect;
+        fill.setColor(BLACK);
+        c.drawRect(r, fill);
+        float bw = review.bitmap.getWidth();
+        float bh = review.bitmap.getHeight();
+        boolean turned = review.rotation % 180 != 0;
+        float w = turned ? bh : bw;
+        float h = turned ? bw : bh;
+        float line = 34f * d;
+        float k = Math.min(r.width() / w, (g.land ? r.height() : r.height() - line) / h);
+        float cy = g.land ? r.centerY() : r.centerY() - line / 2f;
+        matrix.reset();
+        matrix.postTranslate(-bw / 2f, -bh / 2f);
+        matrix.postRotate(review.rotation);
+        matrix.postScale(k, k);
+        matrix.postTranslate(r.centerX(), cy);
+        photo.setFilterBitmap(true);
+        c.drawBitmap(review.bitmap, matrix, photo);
+
+        // settings of the photo: over it on its side, below it upright
+        float bottom = g.land ? r.bottom : Math.min(r.bottom, cy + h * k / 2f + line);
+        fill.setColor(0x99000000);
+        c.drawRect(r.left, bottom - line, r.right, bottom, fill);
+        text.setColor(WHITE);
+        textFit(review.info, BOLD, 17f * d, r.width() * 0.62f);
+        centred(c, review.info, r.centerX(), bottom - line / 2f);
+        if (review.hold) {
+            text.setColor(ORANGE);
+            String s = tr("Appuie pour fermer", "Tap to close");
+            textFit(s, REGULAR, 13f * d, r.width() * 0.8f);
+            centred(c, s, r.centerX(), r.top + 18f * d);
+        }
+    }
+
+    /** Long press on the thumbnail: photo review on or off. */
+    private final OnLongClickListener switchReview = new OnLongClickListener() {
+        @Override
+        public boolean onLongClick(View v) {
+            boolean on = Review.toggle(a);
+            Toast.makeText(a, on ? tr("Aperçu après la photo : activé", "Photo review: on")
+                    : tr("Aperçu après la photo : désactivé", "Photo review: off"), Toast.LENGTH_SHORT).show();
+            return true;
+        }
+    };
+
     private void applyLiveView() {
         RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(g.img.width(), g.img.height());
         lp.leftMargin = g.img.left;
@@ -474,6 +596,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
     }
 
     private void refresh() {
+        syncReview();
         DeviceController dc = a.getDeviceController();
         if (dc == null) {
             return;
@@ -713,6 +836,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         removeCallbacks(autoClose);
         removeCallbacks(resize);
         removeCallbacks(relayout);
+        removeCallbacks(holdReview);
         if (anim != null) {
             anim.cancel();
             anim = null;
@@ -813,6 +937,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         int cy = g.img.centerY();
         fit(progress, cx - px(24), cy - px(24), cx + px(24), cy + px(24), 1);
         dialRect.set(g.img.left, g.img.bottom - px(78), g.img.right, g.img.bottom);
+        reviewRect.set(0, 0, g.land ? g.w - g.shutterCol : g.w, g.land ? g.h : g.ctrlTop);
     }
 
     private void layoutLand() {
@@ -1147,6 +1272,9 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         if (dialId != 0) {
             drawDial(c);
         }
+        if (review != null) {
+            drawReview(c);
+        }
     }
 
     // --------------------------------------------------------------------- dial
@@ -1373,6 +1501,14 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent e) {
+        if (review != null) {
+            if (reviewRect.contains(e.getX(), e.getY())) {
+                return true;
+            }
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                closeReview();
+            }
+        }
         return dialId != 0 && dialRect.contains(e.getX(), e.getY());
     }
 
@@ -1396,6 +1532,9 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
     }
 
     private boolean touch(MotionEvent e) {
+        if (review != null) {
+            return touchReview(e);
+        }
         float x = e.getX();
         float y = e.getY();
         switch (e.getActionMasked()) {

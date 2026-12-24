@@ -12,6 +12,7 @@ A DSLR-style manual exposure interface for the Remote Viewfinder of the old Sams
 - Touch dial: tap a value, then swipe or use the arrows. The setting is sent to the camera when you stop.
 - Flash, white balance, metering, drive, AF, quality, size, movie, stream and storage sit in tiles around the image.
 - Separate layouts for portrait and landscape.
+- The photo is shown for 3 seconds after each shot, RAW included. Tap to close it, long press to keep it, long press on the thumbnail to turn this off.
 - The app stays on the camera's Wi-Fi even though it has no internet access, and each session starts from a clean state.
 - The new labels are in French when the phone is set to French, and in English otherwise.
 
@@ -23,7 +24,7 @@ Tested by a user on a real phone: the connection with the camera stays up.
 | --- | --- | --- | --- |
 | Energizer Power Max P600S | 7 | Samsung NX3000 | Connects and stays connected |
 
-An earlier version dropped the connection after about 3 seconds on this phone. The layouts were checked in a home-made simulator, but not every setting has been tried with a real camera yet. Feedback with other phones and cameras is welcome in the issues.
+An earlier version dropped the connection after about 3 seconds on this phone. The layouts were checked in a home-made simulator, but not every setting has been tried with a real camera yet. The photo review was tested with RAW files from an NX3000, not with the camera itself. It does not work in continuous shooting. Feedback with other phones and cameras is welcome in the issues.
 
 ## Journal
 
@@ -64,6 +65,7 @@ The APK is signed with a public debug key. Keep it for personal use and do not r
 | File | Role |
 | --- | --- |
 | `src/.../ReflexHud.java` | The whole new interface: layout, drawing, touch dial |
+| `src/.../Review.java` | Gets the photo to show after a shot; for a RAW file, only the JPEG stored in it |
 | `src/.../WifiKeeper.java` | Keeps the app on the camera's Wi-Fi |
 | `src/.../StreamReset.java` | Clears what an earlier session left in the video player |
 | `src/.../Journal.java` | Writes the journal |

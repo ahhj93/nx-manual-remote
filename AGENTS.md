@@ -19,6 +19,7 @@ NX Manual Remote adds a DSLR-style manual exposure interface to the Remote Viewf
 | Path | Role |
 | --- | --- |
 | `src/.../ReflexHud.java` | the whole interface: geometry, drawing, touch dial, state |
+| `src/.../Review.java` | finds the photo to show after a shot, in a JPEG or a RAW file |
 | `src/.../WifiKeeper.java` | keeps the process on the camera's Wi-Fi |
 | `src/.../StreamReset.java` | clears the static state of the video player before a session |
 | `src/.../Journal.java` | copies the app's log to a text file, with private data masked |
@@ -49,6 +50,7 @@ There is no automated test suite. The Java code compiles only against classes ex
 - `ReflexHud.adjust()` in `LiveShutter.screenConfigChange()`: fits the live image in the space left free
 - `ReflexHud.styleDialog()` at the end of `CustomDialogListMenu.onCreate()`: colours the pick lists
 - `StreamReset.begin()` in `LiveShutter.onCreate()`, right after `FFmpegJNI.construct()`
+- `Review.fetch()` in `ShotPrepareTask.doInBackground()` and `Review.saved()` in `Graph.getThumbnail()`: get the photo after a shot. `fetch()` runs before the live view starts again, so keep its deadline short
 - `Journal.start()` in `Main.onCreate()` and `PullService.onCreate()`: starts the journal and `WifiKeeper`
 
 Things to know before changing `ReflexHud.java`:

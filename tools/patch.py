@@ -18,7 +18,7 @@ mShotStateEx mSmartPanelCustomDialogWheel mSmartPanelVisibility nTimerCount nShu
 rvf_live_shutter rvf_smart_panel rvf_indicator_bar rvf_smart_panel_icon rvf_menu_button rvf_mode_button rvf_shutter_button rvf_rec_stop_button
 rvf_camcorder_button rvf_gallery rvf_rec_title rvf_rec_time rvf_camera_btn_af rvf_progress rvf_smart_panel_flash rvf_smart_panel_wb rvf_smart_panel_metering
 rvf_smart_panel_drive rvf_smart_panel_afArea rvf_smart_panel_touchAF rvf_smart_panel_quality rvf_smart_panel_photoSize rvf_smart_panel_movieSize
-rvf_smart_panel_streaming_quality rvf_smart_panel_save codec_init'''.split()
+rvf_smart_panel_streaming_quality rvf_smart_panel_save codec_init rvf_thumbnail streampro'''.split()
 for n in fields:
     s,k=re.subn(r'^\.field private ((?:static )?)'+n+':',lambda m:'.field public '+m.group(1)+n+':',s,flags=re.M)
     assert k==1,(n,k)
@@ -75,5 +75,13 @@ after(R + 'connectionmanager/app/cm/Main.smali', ON_CREATE, 'BaseGalleryActivity
 after(R + 'connectionmanager/app/pullservice/PullService.smali', ON_CREATE, 'BaseActivity;->onCreate(', JOURNAL)
 after(P + 'LiveShutter.smali', 'public onCreate(Landroid/os/Bundle;)V', 'FFmpegJNI;->construct(',
       'invoke-static/range {p0 .. p0}, ' + C + 'StreamReset;->begin(' + C + 'LiveShutter;)V')
+
+# the photo after a shot: fetched when the app would not download it, else read once saved
+TASK = 'LiveShutter$ShotPrepareTask'
+after(P + TASK + '.smali', 'protected varargs doInBackground([Ljava/lang/String;)Ljava/lang/Boolean;', 'Trace;->d(',
+      'iget-object v0, p0, ' + C + TASK + ';->this$0:' + C + 'LiveShutter;\n\n'
+      '    invoke-static {v0}, ' + C + 'Review;->fetch(' + C + 'LiveShutter;)V')
+after(R + 'connectionmanager/app/pullservice/util/Graph.smali', 'public static getThumbnail(Ljava/lang/String;)', '.prologue',
+      'invoke-static/range {p0 .. p0}, ' + C + 'Review;->saved(Ljava/lang/String;)V')
 
 print('patch: ok')
