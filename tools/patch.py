@@ -126,11 +126,12 @@ assert b.count('const/16 v2, 0x1b') == 1
 s = s[:i] + b.replace('const/16 v2, 0x1b', 'const/16 v2, 0x1c') + s[j:]; open(f, 'w').write(s)
 
 # the same for other frame rates, which take the value of the command line. One decoding
-# thread: with several, the decoder holds back one frame per processor core
+# thread: with several, the decoder holds back one frame per processor core. The last two
+# log each frame received and shown, for LiveDelay
 f = P + 'LiveShutter.smali'; s = open(f).read()
 i = s.index('.method private getInitialUserInput()'); j = s.index('.end method', i); b = s[i:j]
 assert b.count('const/16 v1, 0xf\n') == 1 and b.count('"ffplay -livestreaming ') == 1 and '-pictqsize ' in b
-b = b.replace('const/16 v1, 0xf\n', 'const/16 v1, 0x4\n').replace('"ffplay ', '"ffplay -threads 1 ')
+b = b.replace('const/16 v1, 0xf\n', 'const/16 v1, 0x4\n').replace('"ffplay ', '"ffplay -threads 1 -profilebitstreamsize -pqget ')
 open(f, 'w').write(s[:i] + b + s[j:])
 
 

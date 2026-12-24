@@ -359,7 +359,7 @@ public final class Journal {
                                 LiveView.late++;
                                 continue;
                             }
-                            if (line.contains("picture queue overflow")) {
+                            if (line.contains("picture queue overflow") || LiveDelay.read(line)) {
                                 continue;
                             }
                         }

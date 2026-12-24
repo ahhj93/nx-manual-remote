@@ -48,6 +48,7 @@ public final class LiveView {
     /** Frames the player gave up to stay on time, counted from its log. */
     static volatile int late;
     private static volatile String stats = "";
+    private static volatile String report = "";
 
     private LiveView() {
     }
@@ -66,9 +67,14 @@ public final class LiveView {
         screen = null;
     }
 
-    /** Frame rate and size, for the long press on the stream tile. */
+    /** Frame rate, size and delay, for the long press on the stream tile. */
     static String stats() {
-        return stats;
+        return stats.length() == 0 ? stats : stats + LiveDelay.text();
+    }
+
+    /** The same with everything else that was measured, to be copied. */
+    static String report() {
+        return report;
     }
 
     // ----------------------------------------------------------------------- drawing
@@ -169,8 +175,10 @@ public final class LiveView {
         } else if (now - statsAt > STATS_NS && frames > 0) {
             float fps = frames * 1e9f / (now - statsAt);
             stats = frame.getWidth() + "x" + frame.getHeight() + ", " + Math.round(fps) + " fps";
-            Log.i(Journal.TAG, "live: " + stats + ", draw " + spent / frames / 100000 / 10f + " ms, late " + late + ", "
-                    + frame.getConfig() + ", surface " + buffer[0] + "x" + buffer[1]);
+            report = "live: " + stats + ", draw " + spent / frames / 100000 / 10f + " ms, late " + late + ", "
+                    + frame.getConfig() + ", surface " + buffer[0] + "x" + buffer[1] + ", "
+                    + Runtime.getRuntime().availableProcessors() + " cores, " + LiveDelay.details();
+            Log.i(Journal.TAG, report);
             statsAt = now;
             frames = 0;
             spent = 0;

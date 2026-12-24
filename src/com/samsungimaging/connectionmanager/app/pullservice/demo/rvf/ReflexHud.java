@@ -450,6 +450,9 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             public boolean onLongClick(View v) {
                 String s = LiveView.stats();
                 Toast.makeText(a, s.length() == 0 ? tr("Pas encore de mesure", "No figures yet") : s, Toast.LENGTH_LONG).show();
+                if (s.length() > 0) {
+                    Journal.copy(a, LiveView.report());
+                }
                 return true;
             }
         });
