@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Fabrique l'APK modifié à partir de VOTRE copie de l'APK d'origine.
-# Usage : ./build.sh chemin/vers/original.apk
+# Builds the modified APK from YOUR OWN copy of the original APK.
+# Usage: ./build.sh path/to/original.apk
 set -euo pipefail
 
 if [ $# -ne 1 ] || [ ! -f "$1" ]; then
-    echo "Usage : $0 chemin/vers/original.apk" >&2
+    echo "Usage: $0 path/to/original.apk" >&2
     exit 1
 fi
 APK=$(realpath "$1")
@@ -17,19 +17,19 @@ B=$PWD/build
 T=$B/tools
 
 for cmd in java javac dalvik-exchange curl unzip python3 sha256sum; do
-    command -v "$cmd" >/dev/null || { echo "Il manque la commande : $cmd (voir README)" >&2; exit 1; }
+    command -v "$cmd" >/dev/null || { echo "Missing command: $cmd (see README)" >&2; exit 1; }
 done
-[ -f "$ANDROID_JAR" ] || { echo "android.jar introuvable : $ANDROID_JAR" >&2; exit 1; }
+[ -f "$ANDROID_JAR" ] || { echo "android.jar not found: $ANDROID_JAR" >&2; exit 1; }
 if [ "$(sha256sum "$APK" | cut -d' ' -f1)" != "$EXPECTED" ]; then
-    echo "Ce n'est pas l'APK attendu (version 1.4.0_180703, armeabi-v7a)." >&2
+    echo "This is not the expected APK (version 1.4.0_180703, armeabi-v7a)." >&2
     exit 1
 fi
 
-fetch() { # url fichier sha256
+fetch() { # url file sha256
     if ! echo "$3  $T/$2" | sha256sum -c --status 2>/dev/null; then
-        echo "Téléchargement de $2"
+        echo "Downloading $2"
         curl -fsSL -o "$T/$2" "$1"
-        echo "$3  $T/$2" | sha256sum -c --status || { echo "Somme de contrôle incorrecte : $2" >&2; exit 1; }
+        echo "$3  $T/$2" | sha256sum -c --status || { echo "Checksum mismatch: $2" >&2; exit 1; }
     fi
 }
 mkdir -p "$T"
@@ -46,14 +46,14 @@ W=$B/work
 rm -rf "$W" dist
 mkdir -p "$W/classes" "$W/hud" dist
 
-echo "1/5 Décodage de l'APK d'origine"
+echo "1/5 Decoding the original APK"
 "${APKTOOL[@]}" d -q -r -f -o "$W/app" "$APK"
 
-echo "2/5 Ajout des points d'accroche"
+echo "2/5 Adding the hooks"
 python3 tools/patch.py "$W/app"
 python3 tools/recolor.py "$W/app"
 
-echo "3/5 Compilation de l'interface"
+echo "3/5 Compiling the interface"
 "${APKTOOL[@]}" b -q -o "$W/stub.apk" "$W/app"
 unzip -q -o "$W/stub.apk" classes.dex -d "$W"
 sh "$T/dex-tools-v2.4/d2j-dex2jar.sh" -f -o "$W/stub.jar" "$W/classes.dex" >/dev/null 2>&1
@@ -61,8 +61,8 @@ javac --release 8 -encoding UTF-8 -nowarn -Xlint:-options -cp "$W/stub.jar:$ANDR
     -d "$W/classes" "src/$PKG/ReflexHud.java"
 dalvik-exchange --dex --min-sdk-version=17 --output="$W/hud/classes.dex" "$W/classes"
 
-echo "4/5 Insertion dans l'application"
-# apktool a besoin d'un manifeste pour décoder un fichier .dex
+echo "4/5 Inserting it into the app"
+# apktool needs a manifest to decode a .dex file
 python3 - "$APK" "$W/hud/classes.dex" "$W/hud.apk" <<'PY'
 import sys, zipfile
 src, dex, out = sys.argv[1:]
@@ -74,9 +74,9 @@ PY
 "${APKTOOL[@]}" d -q -r -f -o "$W/hud_smali" "$W/hud.apk"
 cp "$W/hud_smali/smali/$PKG/"ReflexHud*.smali "$W/app/smali/$PKG/"
 
-echo "5/5 Assemblage et signature"
+echo "5/5 Assembling and signing"
 rm -rf "$W/app/build"
 "${APKTOOL[@]}" b -q -o "$W/unsigned.apk" "$W/app"
 java -jar "$T/signer.jar" -a "$W/unsigned.apk" -o "$W/signed" >/dev/null
 cp "$W/signed/"*-aligned-debugSigned.apk dist/nx-manual-remote.apk
-echo "Terminé : dist/nx-manual-remote.apk"
+echo "Done: dist/nx-manual-remote.apk"

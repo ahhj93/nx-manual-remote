@@ -1,4 +1,4 @@
-# Rien de ce qui vient de l'application d'origine ne doit être publié
+# Nothing taken from the original app may be published
 *.apk
 *.idsig
 *.dex
