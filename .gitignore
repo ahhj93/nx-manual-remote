@@ -1,0 +1,9 @@
+# Rien de ce qui vient de l'application d'origine ne doit être publié
+*.apk
+*.idsig
+*.dex
+*.jar
+*.smali
+/build/
+/dist/
+__pycache__/
