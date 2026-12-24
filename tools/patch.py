@@ -42,8 +42,21 @@ for name,arg,target in [('hudTimer','I','setTimer(I)V'),('hudPanel','I','setSmar
     assert '.method private '+target in s,target
     r='{p0, p1}' if arg else '{p0}'
     w+='\n.method public %s(%s)V\n    .locals 0\n\n    invoke-direct %s, %sLiveShutter;->%s\n\n    return-void\n.end method\n'%(name,arg,r,C,target)
+# the start of a touch AF: the buttons are switched off as before, without the loading window
+assert '.method private setButtonEnabled(Z)V' in s
+w+='\n.method public hudFocusing()V\n    .locals 1\n\n    const/4 v0, 0x0\n\n    invoke-direct {p0, v0}, '+C+'LiveShutter;->setButtonEnabled(Z)V\n\n    return-void\n.end method\n'
+m=re.findall(r'^\.method static synthetic (access\$\w+)\([^)]*\)V\n(?:(?!^\.end method)[^\n]*\n)*?    invoke-direct \{p0\}, [^\n]*;->actionStart\(\)V',s,flags=re.M)
+assert len(m)==1,m
+start='->'+m[0]+'('
 s=s.rstrip()+'\n'+w
 open(f,'w').write(s)
+f=P+'LiveShutter$5.smali'; s=open(f).read()
+i=s.index('.method public handleMessage('); j=s.index('.end method',i); body=s[i:j]
+label=re.search(r'\.packed-switch 0x0\n((?:\s+:\w+\n)+)',body).group(1).split()[24] # TOUCH_AF_ACTION_START
+m=re.search(r'\n    '+label+r'\n(?:(?!\n    :pswitch|\n    goto)[\s\S])*?(    invoke-static(?:/range)? \{([^}]*)\}, [^\n]*'+re.escape(start)+r'[^\n]*\n)',body)
+assert m and body.count('\n    '+label+'\n')==1
+body=body[:m.start(1)]+'    invoke-virtual'+('/range' if '..' in m.group(2) else '')+' {'+m.group(2)+'}, '+C+'LiveShutter;->hudFocusing()V\n'+body[m.end(1):]
+open(f,'w').write(s[:i]+body+s[j:])
 f=P+'dialog/CustomDialogListMenu.smali'; s=open(f).read()
 i=s.index('.method protected onCreate('); j=s.index('.end method',i); b=s[i:j]; assert b.count('return-void')==1
 b=b.replace('return-void','iget-object v0, p0, '+C+'dialog/CustomDialogListMenu;->rvf_itemListView:Landroid/widget/ListView;\n\n    invoke-static {p0, v0}, '+C+'ReflexHud;->styleDialog(Landroid/app/Dialog;Landroid/widget/ListView;)V\n\n    return-void')

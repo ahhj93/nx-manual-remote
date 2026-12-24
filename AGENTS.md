@@ -51,6 +51,7 @@ There is no automated test suite. The Java code compiles only against classes ex
 - `ReflexHud.attach()` at the end of `LiveShutter.initLayout()`: puts the interface over the freshly inflated layout
 - `ReflexHud.adjust()` in `LiveShutter.screenConfigChange()`: fits the live image in the space left free
 - `ReflexHud.styleDialog()` at the end of `CustomDialogListMenu.onCreate()`: colours the pick lists
+- `LiveShutter.hudFocusing()`, added by `patch.py`, instead of `actionStart()` at the start of a touch AF: same thing without the loading window
 - `StreamReset.begin()` in `LiveShutter.onCreate()`, right after `FFmpegJNI.construct()`
 - `LiveView.draw()` at the start of `FFmpegScreen.drawScreen()`, on the player thread. When it returns 1 the original code draws the frame
 - `Review.shotDone()` at the end of `DeviceController.shotAct()`: records what the camera answered
