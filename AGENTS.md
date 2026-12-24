@@ -76,7 +76,7 @@ Things to know before changing `ReflexHud.java`:
 - No new runtime dependencies.
 - Sizes are in dp, converted with `px()` or `dp()`. Do not hard-code pixels.
 - Text shown to the user goes through `tr(french, english)`.
-- `patch.py` also changes a few instructions of the native player (frame format, queue length). Each one is found by a byte pattern that must match exactly once.
+- `patch.py` also changes a few instructions of the native player (frame format, queue length, frames shown at once). Each one is found by a byte pattern that must match exactly once.
 - `patch.py` must fail loudly when an anchor is missing. Keep its assertions.
 - Do not rewrite `.9.png` files in `recolor.py`: they would lose their stretch data.
 - Pin every tool downloaded by `build.sh` to a version and a SHA-256.

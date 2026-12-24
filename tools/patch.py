@@ -125,11 +125,13 @@ i = s.index('.method private static onInitPictureQueue('); j = s.index('.end met
 assert b.count('const/16 v2, 0x1b') == 1
 s = s[:i] + b.replace('const/16 v2, 0x1b', 'const/16 v2, 0x1c') + s[j:]; open(f, 'w').write(s)
 
-# the same for other frame rates, which take the value of the command line
+# the same for other frame rates, which take the value of the command line. One decoding
+# thread: with several, the decoder holds back one frame per processor core
 f = P + 'LiveShutter.smali'; s = open(f).read()
 i = s.index('.method private getInitialUserInput()'); j = s.index('.end method', i); b = s[i:j]
-assert b.count('const/16 v1, 0xf\n') == 1 and '-pictqsize ' in b
-open(f, 'w').write(s[:i] + b.replace('const/16 v1, 0xf\n', 'const/16 v1, 0x4\n') + s[j:])
+assert b.count('const/16 v1, 0xf\n') == 1 and b.count('"ffplay -livestreaming ') == 1 and '-pictqsize ' in b
+b = b.replace('const/16 v1, 0xf\n', 'const/16 v1, 0x4\n').replace('"ffplay ', '"ffplay -threads 1 ')
+open(f, 'w').write(s[:i] + b + s[j:])
 
 
 def words(*w):
@@ -147,7 +149,9 @@ def native(name, changes):
 QUEUE = [(words(0xe3a02010, 0xe3a00c03), words(0xe3a02004, 0xe3a00c03)),   # 29 to 31 fps
          (words(0xe3a02009, 0xe3a00e1b), words(0xe3a02004, 0xe3a00e1b))]   # 14 to 16 fps
 native('libffplay-neon-jni.so', QUEUE + [
-    (words(0xe3a0c02c, 0xe3a03001, 0xe1a01005), words(0xe3a0c01c, 0xe3a03001, 0xe1a01005))])
+    (words(0xe3a0c02c, 0xe3a03001, 0xe1a01005), words(0xe3a0c01c, 0xe3a03001, 0xe1a01005)),
+    # video_refresh(): show a frame as soon as it is decoded, do not wait for its time
+    (words(0xeeb48be0, 0xeef1fa10, 0x4a000270), words(0xeeb48be0, 0xeef1fa10, 0xe320f000))])
 native('libffplay-jni.so', QUEUE)
 
 print('patch: ok')

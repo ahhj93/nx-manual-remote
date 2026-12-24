@@ -13,7 +13,7 @@ A DSLR-style manual exposure interface for the Remote Viewfinder of the old Sams
 - Flash, white balance, metering, drive, AF, quality, size, movie, stream and storage sit in tiles around the image.
 - Separate layouts for portrait and landscape.
 - The photo is shown for 3 seconds after each shot. Tap to close it, long press to keep it. The Review tile turns this on or off. Cameras such as the NX3000 do not send RAW files to the phone: with RAW quality, a button offers RAW + JPEG, which keeps the RAW file.
-- Faster live view in better colours: 32-bit instead of 16-bit, less work per frame, a shorter waiting queue, and no Wi-Fi power saving. The 640x480 stream is chosen by itself unless you pick the small one. A long press on the Stream tile shows the size and frame rate.
+- Faster live view in better colours: 32-bit instead of 16-bit, less work per frame, no frames held back by the decoder or the player, and no Wi-Fi power saving. The 640x480 stream is chosen by itself unless you pick the small one. A long press on the Stream tile shows the size and frame rate.
 - The app stays on the camera's Wi-Fi even though it has no internet access, and each session starts from a clean state.
 - The new labels are in French when the phone is set to French, and in English otherwise.
 
