@@ -37,7 +37,7 @@ body=body.replace(m,'    invoke-static/range {p0 .. p0}, '+C+'ReflexHud;->adjust
 s=s[:i]+body+s[j:]
 # public wrappers for private methods
 w=''
-for name,arg,target in [('hudTimer','I','setTimer(I)V'),('hudPanel','I','setSmartPanelVisibility(I)V'),('hudOsd','I','setVisibilityOSD(I)V'),('hudResetAF','','resetVisibilityTouchAFFrame()V'),('hudCheck','','checkphonecamtype()V')]:
+for name,arg,target in [('hudTimer','I','setTimer(I)V'),('hudPanel','I','setSmartPanelVisibility(I)V'),('hudOsd','I','setVisibilityOSD(I)V'),('hudResetAF','','resetVisibilityTouchAFFrame()V'),('hudCheck','','checkphonecamtype()V'),('hudReload','','Createchanged()V')]:
     assert '.method private '+target in s,target
     r='{p0, p1}' if arg else '{p0}'
     w+='\n.method public %s(%s)V\n    .locals 0\n\n    invoke-direct %s, %sLiveShutter;->%s\n\n    return-void\n.end method\n'%(name,arg,r,C,target)

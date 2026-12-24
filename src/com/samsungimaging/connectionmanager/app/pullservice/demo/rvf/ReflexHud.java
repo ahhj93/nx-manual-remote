@@ -16,6 +16,8 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -23,6 +25,7 @@ import android.view.SurfaceView;
 import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -32,6 +35,7 @@ import android.widget.TextView;
 import com.samsungimaging.connectionmanager.app.pullservice.controller.DeviceController;
 import com.samsungimaging.connectionmanager.app.pullservice.demo.rvf.dialog.CustomDialogWheelMenu;
 import java.util.ArrayList;
+import java.util.ConcurrentModificationException;
 import java.util.List;
 import java.util.Locale;
 
@@ -108,7 +112,13 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
 
     // -------------------------------------------------------- hooks from LiveShutter
 
+    /** Set when the interface failed: the original screen is used until the app restarts. */
+    private static boolean disabled;
+
     static boolean supported(LiveShutter a) {
+        if (disabled) {
+            return false;
+        }
         DeviceController dc = a.getDeviceController();
         return dc != null && RVFFunctionManager.isSupportedSmartPanel(dc.getVersionPrefix(), dc.getVersion());
     }
@@ -161,9 +171,29 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         try {
             attachTo(a);
         } catch (RuntimeException e) {
-            // a problem in the interface must not cut the connection with the camera
-            Log.e(Journal.TAG, "interface not attached", e);
+            fail(a, "attach", e);
         }
+    }
+
+    /**
+     * A problem in the interface must not cut the connection with the camera:
+     * go back to the original screen and keep streaming.
+     */
+    private static void fail(final LiveShutter a, String where, Throwable e) {
+        Log.e(Journal.TAG, "interface failed in " + where, e);
+        if (disabled) {
+            return;
+        }
+        disabled = true;
+        new Handler(Looper.getMainLooper()).post(new Runnable() {
+            @Override
+            public void run() {
+                if (!a.isFinishing()) {
+                    a.hudReload();
+                    a.hudCheck();
+                }
+            }
+        });
     }
 
     private static void attachTo(LiveShutter a) {
@@ -280,9 +310,12 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         public void run() {
             try {
                 refresh();
-            } catch (RuntimeException e) {
+            } catch (ConcurrentModificationException e) {
                 // the lists are refilled by the network thread, the next tick will do
                 Log.w(Journal.TAG, "refresh", e);
+            } catch (RuntimeException e) {
+                fail(a, "refresh", e);
+                return;
             }
             postDelayed(this, TICK_MS);
         }
@@ -302,8 +335,19 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
     private final Runnable resize = new Runnable() {
         @Override
         public void run() {
-            applyLiveView();
-            a.hudCheck();
+            try {
+                applyLiveView();
+                a.hudCheck();
+            } catch (RuntimeException e) {
+                fail(a, "resize", e);
+            }
+        }
+    };
+    private final Runnable relayout = new Runnable() {
+        @Override
+        public void run() {
+            requestLayout();
+            invalidate();
         }
     };
 
@@ -622,6 +666,37 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         }
     }
 
+    // ------------------------------------------------------------------ threads
+
+    // The original code sometimes updates its settings buttons from a background
+    // thread. That is harmless in the original panel, which is hidden and never laid
+    // out, but here the buttons are on screen and Android would stop the app. So
+    // changes that come from another thread wait here for the main one.
+
+    private static boolean onMainThread() {
+        return Looper.myLooper() == Looper.getMainLooper();
+    }
+
+    @Override
+    public void requestLayout() {
+        if (onMainThread()) {
+            super.requestLayout();
+        } else {
+            Log.w(Journal.TAG, "layout asked by thread " + Thread.currentThread().getName());
+            post(relayout);
+        }
+    }
+
+    @Override
+    public ViewParent invalidateChildInParent(int[] location, Rect dirty) {
+        if (onMainThread()) {
+            return super.invalidateChildInParent(location, dirty);
+        }
+        Log.w(Journal.TAG, "redraw asked by thread " + Thread.currentThread().getName());
+        postInvalidate();
+        return null;
+    }
+
     // ------------------------------------------------------------------- layout
 
     @Override
@@ -637,6 +712,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         removeCallbacks(commit);
         removeCallbacks(autoClose);
         removeCallbacks(resize);
+        removeCallbacks(relayout);
         if (anim != null) {
             anim.cancel();
             anim = null;
@@ -719,6 +795,14 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
 
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        try {
+            arrange();
+        } catch (RuntimeException e) {
+            fail(a, "layout", e);
+        }
+    }
+
+    private void arrange() {
         if (g.land) {
             layoutLand();
         } else {
@@ -873,6 +957,16 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         if (g == null || icons == null) {
             return;
         }
+        try {
+            paint(c);
+        } catch (ConcurrentModificationException e) {
+            postInvalidate();
+        } catch (RuntimeException e) {
+            fail(a, "draw", e);
+        }
+    }
+
+    private void paint(Canvas c) {
         // everything around the live image stays black
         fill.setColor(BLACK);
         c.drawRect(0, 0, g.w, g.img.top, fill);
@@ -1033,6 +1127,16 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         if (icons == null) {
             return;
         }
+        int save = c.save();
+        try {
+            paintOver(c);
+        } catch (RuntimeException e) {
+            fail(a, "labels", e);
+        }
+        c.restoreToCount(save);
+    }
+
+    private void paintOver(Canvas c) {
         for (Icon i : icons) {
             if (i.view.getVisibility() == View.VISIBLE && hasLabel(i.r)) {
                 text.setColor(recording || !i.view.isEnabled() ? DIM : GREY);
@@ -1283,6 +1387,15 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        try {
+            return touch(e);
+        } catch (RuntimeException ex) {
+            fail(a, "touch", ex);
+            return true;
+        }
+    }
+
+    private boolean touch(MotionEvent e) {
         float x = e.getX();
         float y = e.getY();
         switch (e.getActionMasked()) {

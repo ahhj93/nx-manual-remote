@@ -1,16 +1,25 @@
 package com.samsungimaging.connectionmanager.app.pullservice.demo.rvf;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Application;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.DialogInterface;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.media.MediaScannerConnection;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.SystemClock;
 import android.util.Log;
+import android.widget.Toast;
+import com.samsungimaging.connectionmanager.app.cm.Main;
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -18,6 +27,10 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.io.Writer;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -46,6 +59,16 @@ public final class Journal {
             "((?:(?<!B)SSID\\w*(?:\\(\\))?\\s*(?:[=:]|is )|\\bextra:)\\s*)(\"[^\"]*\"|[^,;\\]\\s][^,;\\]]*)",
             Pattern.CASE_INSENSITIVE);
 
+    /** The last lines, for the report shown after a session that ended too soon. */
+    private static final int REPORT_LINES = 220;
+    private static final long SHORT_SESSION_MS = 25000;
+    private static final String PREFS = "nxmr";
+    private static final String SESSION = "session";
+
+    private static final ArrayDeque<String> last = new ArrayDeque<String>();
+    private static boolean crashed;
+    private static long sessionStart;
+
     private static boolean started;
     private static int activities;
     private static Writer out;
@@ -66,6 +89,7 @@ public final class Journal {
                 watchActivities((Application) c);
                 watchCrashes(c);
                 open(c);
+                checkLastSession(c);
                 readLog();
             } else if (file != null && !inDownloads(file) && canWriteDownloads(c)) {
                 // the storage permission has been granted since
@@ -143,11 +167,16 @@ public final class Journal {
     }
 
     private static synchronized void write(String line) {
+        String masked = mask(line);
+        last.add(masked.length() > 260 ? masked.substring(0, 260) : masked);
+        if (last.size() > REPORT_LINES) {
+            last.remove();
+        }
         if (out == null || written > MAX_BYTES) {
             return;
         }
         try {
-            String s = mask(line) + "\n";
+            String s = masked + "\n";
             out.write(s);
             out.flush();
             written += s.length();
@@ -187,6 +216,102 @@ public final class Journal {
         return b.toString();
     }
 
+    // ------------------------------------------------------------------- report
+
+    private static String tr(String french, String english) {
+        return "fr".equals(Locale.getDefault().getLanguage()) ? french : english;
+    }
+
+    private static File reportFile(Context c) {
+        return new File(c.getFilesDir(), "nxmr-report.txt");
+    }
+
+    private static synchronized void saveReport(Context c, String title, Iterable<String> lines) {
+        try {
+            Writer w = new OutputStreamWriter(new FileOutputStream(reportFile(c)), "UTF-8");
+            w.write(title + "\n" + Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE + "\n");
+            for (String line : lines) {
+                w.write(line + "\n");
+            }
+            w.close();
+        } catch (IOException e) {
+            Log.w(TAG, "report", e);
+        }
+    }
+
+    private static List<String> read(File f) {
+        ArrayList<String> lines = new ArrayList<String>();
+        try {
+            BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
+            for (String line = in.readLine(); line != null; line = in.readLine()) {
+                lines.add(line);
+            }
+            in.close();
+        } catch (IOException e) {
+            // no file, no lines
+        }
+        return lines;
+    }
+
+    /** A crash in native code leaves no Java trace: the session mark is all that is left of it. */
+    private static void checkLastSession(Context c) {
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (!p.contains(SESSION)) {
+            return;
+        }
+        p.edit().remove(SESSION).commit();
+        if (!reportFile(c).exists() && file != null) {
+            List<String> old = read(name(file.getParentFile(), 1));
+            saveReport(c, tr("L'app s'est arrêtée d'un coup pendant la connexion.", "The app stopped suddenly while connected."),
+                    old.subList(Math.max(0, old.size() - REPORT_LINES), old.size()));
+        }
+    }
+
+    private static void sessionStarted(Context c) {
+        sessionStart = SystemClock.elapsedRealtime();
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(SESSION, System.currentTimeMillis()).commit();
+    }
+
+    private static void sessionEnded(final Context c) {
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(SESSION).commit();
+        long ms = SystemClock.elapsedRealtime() - sessionStart;
+        if (!crashed && ms < SHORT_SESSION_MS) {
+            synchronized (Journal.class) {
+                saveReport(c, tr("La connexion a été fermée au bout de ", "The connection was closed after ")
+                        + ms / 1000 + " s.", new ArrayList<String>(last));
+            }
+        }
+    }
+
+    /** On the first screen: what happened, with a button to copy it. */
+    private static void showReport(final Activity a) {
+        final File f = reportFile(a);
+        List<String> lines = read(f);
+        if (lines.isEmpty()) {
+            return;
+        }
+        f.delete();
+        final StringBuilder all = new StringBuilder();
+        for (String line : lines) {
+            all.append(line).append('\n');
+        }
+        new AlertDialog.Builder(a)
+                .setTitle("NX Manual Remote")
+                .setMessage(lines.get(0) + "\n\n" + tr("Copie le rapport et colle-le dans la conversation pour trouver la cause. "
+                        + "Position, mots de passe et autres Wi-Fi sont masqués.",
+                        "Copy the report and send it to find the cause. Position, passwords and other Wi-Fi names are masked."))
+                .setPositiveButton(tr("Copier le rapport", "Copy the report"), new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        ClipboardManager cb = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
+                        cb.setPrimaryClip(ClipData.newPlainText("NX Manual Remote", all.toString()));
+                        Toast.makeText(a, tr("Rapport copié", "Report copied"), Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(tr("Fermer", "Close"), null)
+                .show();
+    }
+
     // ------------------------------------------------------------------ sources
 
     /** An app may read its own log lines, native ones included, without any permission. */
@@ -216,11 +341,18 @@ public final class Journal {
             @Override
             public void uncaughtException(Thread t, Throwable e) {
                 try {
+                    crashed = true;
                     StringWriter s = new StringWriter();
                     e.printStackTrace(new PrintWriter(s, true));
+                    // let the log reader catch up
+                    Thread.sleep(400);
                     write("**** CRASH in thread " + t.getName());
                     for (String line : s.toString().split("\n")) {
                         write(line);
+                    }
+                    synchronized (Journal.class) {
+                        saveReport(c, tr("L'app a planté : ", "The app crashed: ") + e.getClass().getSimpleName(),
+                                new ArrayList<String>(last));
                     }
                     publish(c);
                 } catch (Throwable ignored) {
@@ -244,6 +376,9 @@ public final class Journal {
             public void onActivityCreated(Activity a, Bundle b) {
                 activities++;
                 log("created", a);
+                if (a instanceof LiveShutter) {
+                    sessionStarted(app);
+                }
                 WifiKeeper.start(app);
             }
 
@@ -251,6 +386,9 @@ public final class Journal {
             public void onActivityDestroyed(Activity a) {
                 activities--;
                 log("destroyed", a);
+                if (a instanceof LiveShutter) {
+                    sessionEnded(app);
+                }
                 publish(app);
                 if (activities <= 0 && !a.isChangingConfigurations()) {
                     activities = 0;
@@ -265,6 +403,13 @@ public final class Journal {
             @Override
             public void onActivityResumed(Activity a) {
                 log("resumed", a);
+                if (a instanceof Main) {
+                    try {
+                        showReport(a);
+                    } catch (RuntimeException e) {
+                        Log.w(TAG, "report", e);
+                    }
+                }
             }
 
             @Override

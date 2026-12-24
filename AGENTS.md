@@ -54,6 +54,8 @@ There is no automated test suite. The Java code compiles only against classes ex
 Things to know before changing `ReflexHud.java`:
 
 - The original buttons are moved into the interface, not recreated. Views that are no longer shown are detached but kept, because the original activity still calls `setVisibility()` and `setEnabled()` on them.
+- The original code may update its buttons from a background thread. `ReflexHud.requestLayout()` and `invalidateChildInParent()` hand these changes to the main thread; without them Android stops the app.
+- Code called by Android (layout, drawing, touch, timers) goes through `fail()`: on an error the original screen comes back and the connection stays up.
 - Settings are sent with `LiveShutter.doAction()`, using the ids at the top of the class (`TV`, `AV`, `EV`, `ISO`, `MODE`). Keep the camera protocol, shutter, autofocus and recording logic in the original app.
 - Call `busy()` before sending a setting, and `prepare()` before opening a dial or a list. They follow the original app's own checks.
 - `Geo` computes the layout for four cases: phone upright or on its side, with the camera level or turned. Check all four when you change it.
