@@ -17,7 +17,13 @@ A DSLR-style manual exposure interface for the Remote Viewfinder of the old Sams
 
 ## Project status
 
-The interface was tested in a home-made simulator, and the code of the resulting APK was verified. A first test on a real phone (Energizer Power Max P600S with a Samsung NX3000) showed the connection dropping after about 3 seconds, which the original app does not do. The current code fixes a likely cause, **but this has not been confirmed on a real phone yet**.
+Tested by a user on a real phone: the connection with the camera stays up.
+
+| Phone | Android | Camera | Result |
+| --- | --- | --- | --- |
+| Energizer Power Max P600S | 7 | Samsung NX3000 | Connects and stays connected |
+
+An earlier version dropped the connection after about 3 seconds on this phone. The layouts were checked in a home-made simulator, but not every setting has been tried with a real camera yet. Feedback with other phones and cameras is welcome in the issues.
 
 ## Journal
 
