@@ -56,6 +56,10 @@ L'APK est signé avec une clé de débogage publique. Gardez-le pour votre usage
 
 La communication avec l'appareil photo, le déclenchement, l'autofocus et l'enregistrement vidéo restent ceux de l'application d'origine.
 
+## Contribuer
+
+Voir [CONTRIBUTING.md](CONTRIBUTING.md) (en anglais). Les messages de commit suivent la convention [Conventional Commits](https://www.conventionalcommits.org/fr/v1.0.0/).
+
 ## Licence
 
 MIT pour le contenu de ce dépôt (voir `LICENSE`). Cette licence ne couvre pas l'application d'origine.
