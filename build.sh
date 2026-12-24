@@ -78,5 +78,5 @@ echo "5/5 Assemblage et signature"
 rm -rf "$W/app/build"
 "${APKTOOL[@]}" b -q -o "$W/unsigned.apk" "$W/app"
 java -jar "$T/signer.jar" -a "$W/unsigned.apk" -o "$W/signed" >/dev/null
-cp "$W/signed/"*-aligned-debugSigned.apk dist/reflex-viewfinder.apk
-echo "Terminé : dist/reflex-viewfinder.apk"
+cp "$W/signed/"*-aligned-debugSigned.apk dist/nx-manual-remote.apk
+echo "Terminé : dist/nx-manual-remote.apk"

@@ -1,4 +1,4 @@
-# Reflex Viewfinder Mod
+# NX Manual Remote
 
 Une interface de réglages manuels, façon appareil reflex, pour le Remote Viewfinder de l'ancienne application Android Samsung Smart Camera App (version 1.4.0_180703).
 
@@ -36,12 +36,12 @@ Récupérez l'APK d'origine par vos propres moyens (version `1.4.0_180703`, vari
 ./build.sh chemin/vers/original.apk
 ```
 
-Le script vérifie l'APK, télécharge les outils nécessaires depuis GitHub et crée `dist/reflex-viewfinder.apk`.
+Le script vérifie l'APK, télécharge les outils nécessaires depuis GitHub et crée `dist/nx-manual-remote.apk`.
 
 ## Installer
 
 1. Désinstallez l'application d'origine : la signature est différente, Android refuse donc la mise à jour.
-2. Installez `dist/reflex-viewfinder.apk` en autorisant les sources inconnues.
+2. Installez `dist/nx-manual-remote.apk` en autorisant les sources inconnues.
 
 L'APK est signé avec une clé de débogage publique. Gardez-le pour votre usage personnel et ne le redistribuez pas : il contient du code et des images de Samsung.
 
