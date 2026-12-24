@@ -52,13 +52,14 @@ echo "1/5 Decoding the original APK"
 echo "2/5 Adding the hooks"
 python3 tools/patch.py "$W/app"
 python3 tools/recolor.py "$W/app"
+python3 tools/manifest.py "$W/app"
 
 echo "3/5 Compiling the interface"
 "${APKTOOL[@]}" b -q -o "$W/stub.apk" "$W/app"
 unzip -q -o "$W/stub.apk" classes.dex -d "$W"
 sh "$T/dex-tools-v2.4/d2j-dex2jar.sh" -f -o "$W/stub.jar" "$W/classes.dex" >/dev/null 2>&1
 javac --release 8 -encoding UTF-8 -nowarn -Xlint:-options -cp "$W/stub.jar:$ANDROID_JAR" \
-    -d "$W/classes" "src/$PKG/ReflexHud.java"
+    -d "$W/classes" "src/$PKG/"*.java
 dalvik-exchange --dex --min-sdk-version=17 --output="$W/hud/classes.dex" "$W/classes"
 
 echo "4/5 Inserting it into the app"
@@ -72,7 +73,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) 
     b.write(dex, 'classes.dex')
 PY
 "${APKTOOL[@]}" d -q -r -f -o "$W/hud_smali" "$W/hud.apk"
-cp "$W/hud_smali/smali/$PKG/"ReflexHud*.smali "$W/app/smali/$PKG/"
+cp "$W/hud_smali/smali/$PKG/"*.smali "$W/app/smali/$PKG/"
 
 echo "5/5 Assembling and signing"
 rm -rf "$W/app/build"

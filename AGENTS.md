@@ -19,8 +19,12 @@ NX Manual Remote adds a DSLR-style manual exposure interface to the Remote Viewf
 | Path | Role |
 | --- | --- |
 | `src/.../ReflexHud.java` | the whole interface: geometry, drawing, touch dial, state |
+| `src/.../WifiKeeper.java` | keeps the process on the camera's Wi-Fi |
+| `src/.../StreamReset.java` | clears the static state of the video player before a session |
+| `src/.../Journal.java` | copies the app's log to a text file, with private data masked |
 | `tools/patch.py` | adds the hooks to the decoded app and makes the needed members public |
 | `tools/recolor.py` | turns the blue "pressed" icons orange in the decoded app |
+| `tools/manifest.py` | widens `configChanges` in the compiled manifest |
 | `build.sh` | decodes, patches, compiles, assembles and signs |
 | `build/`, `dist/` | generated and ignored by git |
 
@@ -35,15 +39,17 @@ bash -n build.sh
 PYTHONDONTWRITEBYTECODE=1 python3 tools/patch.py       # prints its usage and exits with 1
 ```
 
-There is no automated test suite. `ReflexHud.java` compiles only against classes extracted from the patched app, so without the APK it cannot be compiled. Say so instead of reporting the change as verified.
+There is no automated test suite. The Java code compiles only against classes extracted from the patched app, so without the APK it cannot be compiled. Say so instead of reporting the change as verified.
 
 ## How it works
 
-`patch.py` adds three calls to the original app:
+`patch.py` adds these calls to the original app:
 
 - `ReflexHud.attach()` at the end of `LiveShutter.initLayout()`: puts the interface over the freshly inflated layout
 - `ReflexHud.adjust()` in `LiveShutter.screenConfigChange()`: fits the live image in the space left free
 - `ReflexHud.styleDialog()` at the end of `CustomDialogListMenu.onCreate()`: colours the pick lists
+- `StreamReset.begin()` in `LiveShutter.onCreate()`, right after `FFmpegJNI.construct()`
+- `Journal.start()` in `Main.onCreate()` and `PullService.onCreate()`: starts the journal and `WifiKeeper`
 
 Things to know before changing `ReflexHud.java`:
 
@@ -58,6 +64,8 @@ Things to know before changing `ReflexHud.java`:
 
 - The app runs from Android 4.2 (API 17). The code is compiled against API 23, so guard any call newer than API 17.
 - Java 8 syntax at most. **No lambdas or method references**: the dex compiler rejects them for this API level. Use anonymous classes.
+- Keep types newer than API 17 in a nested class that old phones never load, as in `WifiKeeper`.
+- Anything new written to the log must go through `Journal.mask()` safely: no position, password, address or network name in a form it does not catch.
 - No new runtime dependencies.
 - Sizes are in dp, converted with `px()` or `dp()`. Do not hard-code pixels.
 - Text shown to the user goes through `tr(french, english)`.

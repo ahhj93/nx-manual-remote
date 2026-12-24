@@ -16,6 +16,7 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.util.Log;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.SurfaceView;
@@ -157,6 +158,15 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
 
     /** End of initLayout(): put the interface over the freshly inflated layout. */
     public static void attach(LiveShutter a) {
+        try {
+            attachTo(a);
+        } catch (RuntimeException e) {
+            // a problem in the interface must not cut the connection with the camera
+            Log.e(Journal.TAG, "interface not attached", e);
+        }
+    }
+
+    private static void attachTo(LiveShutter a) {
         if (!supported(a) || a.rvf_live_shutter == null) {
             return;
         }
@@ -173,6 +183,8 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         if (hud == null) {
             hud = new ReflexHud(a);
             hud.takeOver(root);
+            Log.i(Journal.TAG, "interface attached, type " + hud.g.type + ", " + hud.g.w + "x" + hud.g.h
+                    + ", image " + hud.g.img.width() + "x" + hud.g.img.height());
         }
         // A rotation with a list open makes the original code re-open its own panel.
         if (a.mSmartPanelVisibility == View.VISIBLE) {
@@ -266,7 +278,12 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            refresh();
+            try {
+                refresh();
+            } catch (RuntimeException e) {
+                // the lists are refilled by the network thread, the next tick will do
+                Log.w(Journal.TAG, "refresh", e);
+            }
             postDelayed(this, TICK_MS);
         }
     };
@@ -635,6 +652,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         // Always use the layout that matches the real window.
         boolean land = g.type >= 3;
         if (w > 0 && h > 0 && (w != g.w || h != g.h) && land == (w > h)) {
+            Log.i(Journal.TAG, "window is " + w + "x" + h + ", not " + g.w + "x" + g.h);
             sActual[land ? 1 : 0] = new int[] {w, h};
             g = new Geo(g.type, w, h, d);
             removeCallbacks(resize);

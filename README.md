@@ -12,11 +12,16 @@ A DSLR-style manual exposure interface for the Remote Viewfinder of the old Sams
 - Touch dial: tap a value, then swipe or use the arrows. The setting is sent to the camera when you stop.
 - Flash, white balance, metering, drive, AF, quality, size, movie, stream and storage sit in tiles around the image.
 - Separate layouts for portrait and landscape.
+- The app stays on the camera's Wi-Fi even though it has no internet access, and each session starts from a clean state.
 - The new labels are in French when the phone is set to French, and in English otherwise.
 
 ## Project status
 
-The interface was tested in a home-made simulator, and the code of the resulting APK was verified. **It has not been tested yet on a real phone connected to a camera.** Feedback is welcome in the issues.
+The interface was tested in a home-made simulator, and the code of the resulting APK was verified. A first test on a real phone showed the connection dropping after about 3 seconds; the cause is not confirmed yet.
+
+## Journal
+
+To help find problems, the app writes its log to `Download/nx-remote-journal.txt` (the last runs are kept as `-1`, `-2` and `-3`). If the storage permission is refused, the file goes to the app's own folder. Nothing is sent anywhere. Position, passwords, hardware addresses and the names of Wi-Fi networks other than the camera's are masked, but read the file before sharing it.
 
 ## Limits
 
@@ -51,8 +56,12 @@ The APK is signed with a public debug key. Keep it for personal use and do not r
 | File | Role |
 | --- | --- |
 | `src/.../ReflexHud.java` | The whole new interface: layout, drawing, touch dial |
-| `tools/patch.py` | Adds three calls to `ReflexHud` in the decoded app |
+| `src/.../WifiKeeper.java` | Keeps the app on the camera's Wi-Fi |
+| `src/.../StreamReset.java` | Clears what an earlier session left in the video player |
+| `src/.../Journal.java` | Writes the journal |
+| `tools/patch.py` | Adds the calls to these classes in the decoded app |
 | `tools/recolor.py` | Turns the "pressed" icons from blue to orange |
+| `tools/manifest.py` | Stops Android from restarting a screen when the phone rotates |
 | `build.sh` | Decodes, compiles, assembles and signs |
 
 Communication with the camera, shutter release, autofocus and movie recording are still those of the original app.

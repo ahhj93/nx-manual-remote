@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add the three ReflexHud hooks to an APK decoded with `apktool d -r`.
+"""Add the hooks of NX Manual Remote to an APK decoded with `apktool d -r`.
 
 Usage: patch.py <decoded-apk-folder>
 """
@@ -18,7 +18,7 @@ mShotStateEx mSmartPanelCustomDialogWheel mSmartPanelVisibility nTimerCount nShu
 rvf_live_shutter rvf_smart_panel rvf_indicator_bar rvf_smart_panel_icon rvf_menu_button rvf_mode_button rvf_shutter_button rvf_rec_stop_button
 rvf_camcorder_button rvf_gallery rvf_rec_title rvf_rec_time rvf_camera_btn_af rvf_progress rvf_smart_panel_flash rvf_smart_panel_wb rvf_smart_panel_metering
 rvf_smart_panel_drive rvf_smart_panel_afArea rvf_smart_panel_touchAF rvf_smart_panel_quality rvf_smart_panel_photoSize rvf_smart_panel_movieSize
-rvf_smart_panel_streaming_quality rvf_smart_panel_save'''.split()
+rvf_smart_panel_streaming_quality rvf_smart_panel_save codec_init'''.split()
 for n in fields:
     s,k=re.subn(r'^\.field private ((?:static )?)'+n+':',lambda m:'.field public '+m.group(1)+n+':',s,flags=re.M)
     assert k==1,(n,k)
@@ -47,4 +47,33 @@ f=P+'dialog/CustomDialogListMenu.smali'; s=open(f).read()
 i=s.index('.method protected onCreate('); j=s.index('.end method',i); b=s[i:j]; assert b.count('return-void')==1
 b=b.replace('return-void','iget-object v0, p0, '+C+'dialog/CustomDialogListMenu;->rvf_itemListView:Landroid/widget/ListView;\n\n    invoke-static {p0, v0}, '+C+'ReflexHud;->styleDialog(Landroid/app/Dialog;Landroid/widget/ListView;)V\n\n    return-void')
 s=s[:i]+b+s[j:]; open(f,'w').write(s)
+
+# the video player state, for StreamReset
+R = os.path.join(sys.argv[1], 'smali/com/samsungimaging/')
+f = R + 'asphodel/multimedia/FFmpegJNI.smali'; s = open(f).read()
+for n in ('m_ffmpegMainThread', 'm_frameCount'):
+    s, k = re.subn(r'^\.field private static ' + n + ':', '.field public static ' + n + ':', s, flags=re.M)
+    assert k == 1, (n, k)
+open(f, 'w').write(s)
+
+
+def after(path, method_sig, anchor, call):
+    """Insert a static call right after the only line of the method that contains the anchor."""
+    s = open(path).read()
+    i = s.index('.method ' + method_sig); j = s.index('.end method', i)
+    lines = s[i:j].split('\n')
+    hits = [k for k, l in enumerate(lines) if anchor in l]
+    assert len(hits) == 1, (path, anchor, len(hits))
+    assert 'move-result' not in next(l for l in lines[hits[0] + 1:] if l.strip()), anchor
+    lines.insert(hits[0] + 1, '\n    ' + call)
+    open(path, 'w').write(s[:i] + '\n'.join(lines) + s[j:])
+
+
+ON_CREATE = 'protected onCreate(Landroid/os/Bundle;)V'
+JOURNAL = 'invoke-static/range {p0 .. p0}, ' + C + 'Journal;->start(Landroid/content/Context;)V'
+after(R + 'connectionmanager/app/cm/Main.smali', ON_CREATE, 'BaseGalleryActivity;->onCreate(', JOURNAL)
+after(R + 'connectionmanager/app/pullservice/PullService.smali', ON_CREATE, 'BaseActivity;->onCreate(', JOURNAL)
+after(P + 'LiveShutter.smali', 'public onCreate(Landroid/os/Bundle;)V', 'FFmpegJNI;->construct(',
+      'invoke-static/range {p0 .. p0}, ' + C + 'StreamReset;->begin(' + C + 'LiveShutter;)V')
+
 print('patch: ok')
