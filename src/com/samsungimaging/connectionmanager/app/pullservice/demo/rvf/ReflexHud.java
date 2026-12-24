@@ -360,10 +360,14 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         super(a);
         this.a = a;
         this.d = a.getResources().getDisplayMetrics().density;
-        this.fr = "fr".equals(Locale.getDefault().getLanguage());
+        this.fr = french();
         setWillNotDraw(false);
         stroke.setStyle(Paint.Style.STROKE);
         text.setTextAlign(Paint.Align.CENTER);
+    }
+
+    static boolean french() {
+        return "fr".equals(Locale.getDefault().getLanguage());
     }
 
     private String tr(String french, String english) {
@@ -472,6 +476,9 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
                 reviewDown = false;
                 review.hold = true;
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                if (review.report != null) {
+                    Journal.copy(a, review.report);
+                }
                 invalidate();
             }
         }
@@ -531,6 +538,19 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         RectF r = reviewRect;
         fill.setColor(BLACK);
         c.drawRect(r, fill);
+        if (review.bitmap == null) {
+            text.setColor(WHITE);
+            textFit(tr("Aperçu impossible", "No preview"), BOLD, 20f * d, r.width() * 0.9f);
+            centred(c, tr("Aperçu impossible", "No preview"), r.centerX(), r.centerY() - 40f * d);
+            text.setColor(GREY);
+            textFit(review.info, REGULAR, 15f * d, r.width() * 0.94f);
+            centred(c, review.info, r.centerX(), r.centerY() - 8f * d);
+            text.setColor(ORANGE);
+            String help = tr("Appui long : copier le rapport.  Appui court : fermer", "Long press: copy the report.  Tap: close");
+            textFit(help, REGULAR, 15f * d, r.width() * 0.94f);
+            centred(c, help, r.centerX(), r.centerY() + 28f * d);
+            return;
+        }
         float bw = review.bitmap.getWidth();
         float bh = review.bitmap.getHeight();
         boolean turned = review.rotation % 180 != 0;

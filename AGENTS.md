@@ -50,6 +50,7 @@ There is no automated test suite. The Java code compiles only against classes ex
 - `ReflexHud.adjust()` in `LiveShutter.screenConfigChange()`: fits the live image in the space left free
 - `ReflexHud.styleDialog()` at the end of `CustomDialogListMenu.onCreate()`: colours the pick lists
 - `StreamReset.begin()` in `LiveShutter.onCreate()`, right after `FFmpegJNI.construct()`
+- `Review.shotDone()` at the end of `DeviceController.shotAct()`: records what the camera answered
 - `Review.fetch()` in `ShotPrepareTask.doInBackground()` and `Review.saved()` in `Graph.getThumbnail()`: get the photo after a shot. `fetch()` runs before the live view starts again, so keep its deadline short
 - `Journal.start()` in `Main.onCreate()` and `PullService.onCreate()`: starts the journal and `WifiKeeper`
 

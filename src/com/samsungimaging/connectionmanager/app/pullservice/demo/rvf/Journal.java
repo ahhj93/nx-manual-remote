@@ -226,6 +226,22 @@ public final class Journal {
         return new File(c.getFilesDir(), "nxmr-report.txt");
     }
 
+    /** A report to copy at once: the details, then the last lines of the log. */
+    static synchronized String snapshot(String title, String details) {
+        StringBuilder b = new StringBuilder(title).append('\n').append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
+                .append(", Android ").append(Build.VERSION.RELEASE).append('\n').append(details).append("----\n");
+        for (String line : last) {
+            b.append(line).append('\n');
+        }
+        return b.toString();
+    }
+
+    static void copy(Context c, String text) {
+        ClipboardManager cb = (ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+        cb.setPrimaryClip(ClipData.newPlainText("NX Manual Remote", text));
+        Toast.makeText(c, tr("Rapport copié", "Report copied"), Toast.LENGTH_SHORT).show();
+    }
+
     private static synchronized void saveReport(Context c, String title, Iterable<String> lines) {
         try {
             Writer w = new OutputStreamWriter(new FileOutputStream(reportFile(c)), "UTF-8");
@@ -303,9 +319,7 @@ public final class Journal {
                 .setPositiveButton(tr("Copier le rapport", "Copy the report"), new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int which) {
-                        ClipboardManager cb = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
-                        cb.setPrimaryClip(ClipData.newPlainText("NX Manual Remote", all.toString()));
-                        Toast.makeText(a, tr("Rapport copié", "Report copied"), Toast.LENGTH_SHORT).show();
+                        copy(a, all.toString());
                     }
                 })
                 .setNegativeButton(tr("Fermer", "Close"), null)

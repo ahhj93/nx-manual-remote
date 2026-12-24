@@ -81,6 +81,8 @@ TASK = 'LiveShutter$ShotPrepareTask'
 after(P + TASK + '.smali', 'protected varargs doInBackground([Ljava/lang/String;)Ljava/lang/Boolean;', 'Trace;->d(',
       'iget-object v0, p0, ' + C + TASK + ';->this$0:' + C + 'LiveShutter;\n\n'
       '    invoke-static {v0}, ' + C + 'Review;->fetch(' + C + 'LiveShutter;)V')
+after(R + 'connectionmanager/app/pullservice/controller/DeviceController.smali', 'public shotAct(Ljava/lang/String;)V', 'const/16 v9, 0x1d',
+      'invoke-static/range {p0 .. p0}, ' + C + 'Review;->shotDone(' + 'Lcom/samsungimaging/connectionmanager/app/pullservice/controller/DeviceController;)V')
 after(R + 'connectionmanager/app/pullservice/util/Graph.smali', 'public static getThumbnail(Ljava/lang/String;)', '.prologue',
       'invoke-static/range {p0 .. p0}, ' + C + 'Review;->saved(Ljava/lang/String;)V')
 

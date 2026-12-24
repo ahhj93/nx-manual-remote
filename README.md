@@ -24,7 +24,7 @@ Tested by a user on a real phone: the connection with the camera stays up.
 | --- | --- | --- | --- |
 | Energizer Power Max P600S | 7 | Samsung NX3000 | Connects and stays connected |
 
-An earlier version dropped the connection after about 3 seconds on this phone. The layouts were checked in a home-made simulator, but not every setting has been tried with a real camera yet. The photo review was tested with RAW files from an NX3000, not with the camera itself. It does not work in continuous shooting. Feedback with other phones and cameras is welcome in the issues.
+An earlier version dropped the connection after about 3 seconds on this phone. The layouts were checked in a home-made simulator, but not every setting has been tried with a real camera yet. The photo review was tested with RAW files from an NX3000, but a first try with the camera itself showed nothing in RAW; the current code looks for the file in more ways and says why when it finds none. It does not work in continuous shooting. Feedback with other phones and cameras is welcome in the issues.
 
 ## Journal
 

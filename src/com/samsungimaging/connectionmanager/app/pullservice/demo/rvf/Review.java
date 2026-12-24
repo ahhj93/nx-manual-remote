@@ -42,6 +42,8 @@ public final class Review {
         final Bitmap bitmap;
         final int rotation;
         final String info;
+        /** Only when there is no photo to show: the details, to be copied. */
+        String report;
         boolean hold;
         long until;
 
@@ -55,6 +57,10 @@ public final class Review {
     private static volatile Shot current;
     private static WeakReference<LiveShutter> screen = new WeakReference<LiveShutter>(null);
     private static String lastName = "";
+    private static long lastTime;
+    private static final StringBuilder notes = new StringBuilder();
+    /** Photos shown and failures reported so far. */
+    private static volatile int results;
 
     private Review() {
     }
@@ -95,24 +101,83 @@ public final class Review {
      * background, before the live view starts again, like the original download.
      */
     public static void fetch(LiveShutter a) {
+        if (ReflexHud.supported(a) && enabled(a) && !continuous(a.getDeviceController())) {
+            fetchFrom(a, a.getDeviceController().getAFShotResult());
+        }
+    }
+
+    private static boolean continuous(DeviceController dc) {
+        return String.valueOf(dc.getDriveValue()).toUpperCase(Locale.ENGLISH).contains("CONTINUOUS");
+    }
+
+    private static void fetchFrom(LiveShutter a, String url) {
         try {
-            if (!ReflexHud.supported(a) || !enabled(a)) {
-                return;
+            if (url == null || !url.startsWith("http")) {
+                note("no address: '" + url + "'");
+                return; // shotDone() reports it
             }
-            DeviceController dc = a.getDeviceController();
-            String url = dc.getAFShotResult();
-            if (url == null || !url.startsWith("http") || isLast(url)
-                    || String.valueOf(dc.getDriveValue()).toUpperCase(Locale.ENGLISH).contains("CONTINUOUS")) {
+            if (isLast(url)) {
                 return;
             }
             long t = System.nanoTime();
             byte[][] data = new byte[1][];
-            int[] jpeg = download(url, data);
-            Log.i(Journal.TAG, "review: " + url + " quality=" + dc.getQualityValue() + " -> " + Arrays.toString(jpeg)
-                    + " in " + (System.nanoTime() - t) / 1000000 + " ms");
-            show(a, data[0], jpeg);
+            int[] jpeg = download(addresses(url, a.getDeviceController().getQualityValue()), data);
+            note(Arrays.toString(jpeg) + " in " + (System.nanoTime() - t) / 1000000 + " ms");
+            if (jpeg == null) {
+                fail(a, "no image in the file");
+            } else {
+                show(a, data[0], jpeg);
+            }
         } catch (Throwable e) {
             // no preview then, but the live view must come back
+            Log.w(Journal.TAG, "review", e);
+            fail(a, e instanceof IOException ? String.valueOf(e.getMessage()) : e.toString());
+        }
+    }
+
+    /**
+     * The camera may announce a JPEG although it only wrote a RAW file, so the same
+     * photo is also looked for with the other extension.
+     */
+    static String[] addresses(String url, String quality) {
+        int dot = url.lastIndexOf('.');
+        String ext = dot > url.lastIndexOf('/') ? url.substring(dot + 1) : "";
+        if (ext.equalsIgnoreCase("JPG")) {
+            String raw = url.substring(0, dot + 1) + (ext.equals("jpg") ? "srw" : "SRW");
+            return "RAW".equalsIgnoreCase(quality) ? new String[] {raw, url} : new String[] {url, raw};
+        }
+        if (ext.equalsIgnoreCase("SRW")) {
+            return new String[] {url, url.substring(0, dot + 1) + (ext.equals("srw") ? "jpg" : "JPG")};
+        }
+        return new String[] {url};
+    }
+
+    /** At the end of DeviceController.shotAct(): what the camera answered. */
+    public static void shotDone(DeviceController dc) {
+        try {
+            synchronized (notes) {
+                notes.setLength(0);
+            }
+            String url = dc.getAFShotResult();
+            note("shot: address='" + url + "' quality=" + dc.getQualityValue() + " drive=" + dc.getDriveValue()
+                    + " save=" + dc.getFileSaveValue() + " version=" + dc.getVersionPrefix() + dc.getVersion());
+            final LiveShutter a = screen.get();
+            if (a == null || !ReflexHud.supported(a) || !enabled(a) || continuous(dc) || url != null && url.startsWith("http")) {
+                return;
+            }
+            // the address may still come in an event
+            final int before = results;
+            new Thread("review") {
+                @Override
+                public void run() {
+                    pause(6000);
+                    if (results == before) {
+                        fail(a, ReflexHud.french() ? "l'appareil photo n'a pas donné l'adresse de la photo"
+                                : "the camera did not give the address of the photo");
+                    }
+                }
+            }.start();
+        } catch (RuntimeException e) {
             Log.w(Journal.TAG, "review", e);
         }
     }
@@ -120,7 +185,7 @@ public final class Review {
     /** At the start of Graph.getThumbnail(): the original app has just saved a photo on the phone. */
     public static void saved(final String file) {
         final LiveShutter a = screen.get();
-        if (a == null || file == null || !ReflexHud.supported(a) || !enabled(a) || isLast(file)) {
+        if (a == null || file == null || !ReflexHud.supported(a) || !enabled(a)) {
             return;
         }
         new Thread("review") {
@@ -140,8 +205,13 @@ public final class Review {
                         in.close();
                     }
                     int[] jpeg = find(d, len, true);
-                    Log.i(Journal.TAG, "review: " + f.getName() + " -> " + Arrays.toString(jpeg));
-                    show(a, d, jpeg);
+                    note("saved " + f.getName() + ", " + len + " bytes -> " + Arrays.toString(jpeg));
+                    if (jpeg == null) {
+                        // the original download found nothing at the announced address
+                        fetchFrom(a, a.getDeviceController().getAFShotResult());
+                    } else if (!isLast(file)) {
+                        show(a, d, jpeg);
+                    }
                 } catch (Throwable e) {
                     Log.w(Journal.TAG, "review", e);
                 }
@@ -155,11 +225,39 @@ public final class Review {
         if (name.lastIndexOf('.') > 0) {
             name = name.substring(0, name.lastIndexOf('.')); // RAW + JPEG is one photo
         }
-        if (name.equals(lastName)) {
+        long now = System.nanoTime() / 1000000;
+        if (name.equals(lastName) && now - lastTime < 30000) {
             return true;
         }
         lastName = name;
+        lastTime = now;
         return false;
+    }
+
+    /** What happened since the last shot, for the report. */
+    private static void note(String s) {
+        Log.i(Journal.TAG, "review: " + s);
+        synchronized (notes) {
+            if (notes.length() < 8000) {
+                notes.append(s).append('\n');
+            }
+        }
+    }
+
+    private static void fail(LiveShutter a, String why) {
+        note("failed: " + why);
+        results++;
+        if (screen.get() != a) {
+            return;
+        }
+        String detail;
+        synchronized (notes) {
+            detail = notes.toString();
+        }
+        Shot s = new Shot(null, 0, why);
+        s.report = Journal.snapshot("Review: " + why, detail);
+        s.hold = true;
+        current = s;
     }
 
     private static void show(LiveShutter a, byte[] d, int[] jpeg) {
@@ -179,9 +277,10 @@ public final class Review {
         o.inJustDecodeBounds = false;
         Bitmap b = BitmapFactory.decodeByteArray(d, off, len, o);
         if (b == null) {
-            Log.w(Journal.TAG, "review: not decoded");
+            fail(a, "JPEG not decoded");
             return;
         }
+        results++;
         DeviceController dc = a.getDeviceController();
         current = new Shot(b, jpeg[2], ReflexHud.label(ReflexHud.TV, dc.getShutterSpeedValue()) + "    "
                 + ReflexHud.label(ReflexHud.AV, dc.getApertureValue()) + "    ISO "
@@ -190,33 +289,61 @@ public final class Review {
 
     // ---------------------------------------------------------------------- download
 
-    /** Reads just enough of the file. Returns {start, end, rotation} of the JPEG in data[0], or null. */
-    static int[] download(String address, byte[][] data) throws IOException {
+    /**
+     * Reads just enough of the file at the first address that has one. Returns
+     * {start, end, rotation} of the JPEG in data[0], or null.
+     */
+    static int[] download(String[] addresses, byte[][] data) throws IOException {
         long deadline = System.nanoTime() + DEADLINE_MS * 1000000;
         byte[] buf = new byte[FIRST];
         int len = 0;
         int errors = 0;
+        int at = 0;
+        boolean ranges = true;
+        String last = "";
         while (true) {
+            if (System.nanoTime() > deadline) {
+                throw new IOException(last.length() > 0 ? last : "too slow");
+            }
+            String address = addresses[at];
+            String name = address.substring(address.lastIndexOf('/') + 1);
             int want = len == 0 ? FIRST : Math.min(MAX, len + NEXT);
             HttpURLConnection c = (HttpURLConnection) new URL(address).openConnection();
             c.setConnectTimeout(3000);
             c.setReadTimeout(3000);
             c.setUseCaches(false);
-            if (errors < 2) {
+            if (ranges) {
                 c.setRequestProperty("Range", "bytes=" + len + "-" + (want - 1));
             }
             boolean end = false;
             try {
-                int code = c.getResponseCode();
+                int code;
+                try {
+                    code = c.getResponseCode();
+                } catch (IOException e) {
+                    // refused or cut: some servers do that with a request they do not like
+                    code = -1;
+                    last = name + ": " + e.getMessage();
+                }
+                note(address + (ranges ? " from " + len : " whole") + " -> " + code + " type=" + c.getContentType()
+                        + " length=" + c.getContentLength() + " range=" + c.getHeaderField("Content-Range"));
                 if (code != 200 && code != 206) {
                     if (len > 0 && code == 416) {
                         return null; // nothing after what was read
                     }
-                    if (++errors > 2) {
-                        throw new IOException("HTTP " + code);
+                    if (code != -1) {
+                        last = name + ": HTTP " + code;
                     }
-                    // the camera may still be writing the file, or may not know about ranges
-                    pause(500);
+                    len = 0;
+                    errors++;
+                    if (code != 404) {
+                        ranges = !ranges;
+                    }
+                    if (code == 404 || errors % 2 == 0) {
+                        at = (at + 1) % addresses.length;
+                    }
+                    // a RAW file takes the camera a few seconds to write
+                    pause(errors < addresses.length ? 50 : 500);
                     continue;
                 }
                 boolean part = code == 206;
@@ -230,7 +357,7 @@ public final class Review {
                 try {
                     while (len < want) {
                         if (System.nanoTime() > deadline) {
-                            throw new IOException("too slow, " + len + " bytes read");
+                            throw new IOException(name + ": too slow, " + len / 1024 + " KB");
                         }
                         if (len == buf.length) {
                             buf = Arrays.copyOf(buf, Math.min(MAX, buf.length * 2));
@@ -256,12 +383,28 @@ public final class Review {
             } finally {
                 c.disconnect();
             }
+            note(name + ": " + len + " bytes, starts with " + hex(buf, len));
             int[] jpeg = find(buf, len, end);
-            if (jpeg != null || end || len >= MAX) {
+            if (jpeg != null || len >= MAX) {
                 data[0] = buf;
                 return jpeg;
             }
+            if (end) {
+                // empty, or still being written
+                last = name + ": " + len / 1024 + " KB, " + hex(buf, len);
+                len = 0;
+                at = (at + 1) % addresses.length;
+                pause(500);
+            }
         }
+    }
+
+    private static String hex(byte[] d, int len) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < Math.min(len, 8); i++) {
+            b.append(String.format("%02x", d[i]));
+        }
+        return b.toString();
     }
 
     private static void pause(long ms) {
