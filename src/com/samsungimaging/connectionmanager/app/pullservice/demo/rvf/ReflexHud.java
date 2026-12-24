@@ -52,7 +52,7 @@ import java.util.Locale;
 public final class ReflexHud extends ViewGroup implements View.OnClickListener {
 
     // ids understood by LiveShutter.doAction()
-    static final int TV = 21, AV = 22, EV = 23, ISO = 24, MODE = 32;
+    static final int TV = 21, AV = 22, EV = 23, ISO = 24, MODE = 32, QUALITY = 33;
 
     static final int BLACK = 0xFF000000;
     static final int TILE = 0xFF1B1B1E;
@@ -479,6 +479,8 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
     /** The photo just taken. It leaves the shutter free, so that shooting can go on. */
     private Review.Shot review;
     private final RectF reviewRect = new RectF();
+    /** The button of the message shown when there is no photo. */
+    private final RectF fixRect = new RectF();
     private final Matrix matrix = new Matrix();
     private boolean reviewDown;
     private final Runnable holdReview = new Runnable() {
@@ -533,7 +535,9 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
                 break;
             case MotionEvent.ACTION_UP:
                 if (reviewDown) {
+                    int fix = fixRect.contains(e.getX(), e.getY()) ? review.fix : 0;
                     closeReview();
+                    fix(fix);
                 }
                 break;
             case MotionEvent.ACTION_CANCEL:
@@ -546,21 +550,54 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         return true;
     }
 
+    private void fix(int what) {
+        if (what == Review.FIX_QUALITY) {
+            String quality = Review.rawAndJpeg(a.getDeviceController());
+            if (quality != null) {
+                a.doAction(QUALITY, quality);
+            }
+        } else if (what == Review.FIX_SAVE) {
+            a.rvf_smart_panel_save.performClick(); // the list of the original app
+        }
+    }
+
+    private void line(Canvas c, String s, Typeface face, int color, float size, float y) {
+        text.setColor(color);
+        textFit(s, face, size * d, reviewRect.width() * 0.94f);
+        centred(c, s, reviewRect.centerX(), y);
+    }
+
+    private void drawNoPhoto(Canvas c) {
+        float y = reviewRect.centerY();
+        String why = review.info;
+        String button = null;
+        if (review.fix == Review.FIX_QUALITY) {
+            why = tr("L'appareil photo n'envoie pas les fichiers RAW au téléphone", "The camera does not send RAW files to the phone");
+            button = tr("Passer en RAW + JPEG", "Switch to RAW + JPEG");
+        } else if (review.fix == Review.FIX_SAVE) {
+            why = tr("Essaie d'enregistrer aussi les photos sur le téléphone", "Try saving the photos on the phone too");
+            button = tr("Choisir l'enregistrement", "Choose where to save");
+        }
+        line(c, tr("Aperçu impossible", "No preview"), BOLD, WHITE, 20f, y - 64f * d);
+        line(c, why, REGULAR, GREY, 15f, y - 34f * d);
+        fixRect.setEmpty();
+        if (button != null) {
+            float w = Math.min(130f * d, reviewRect.width() * 0.46f);
+            fixRect.set(reviewRect.centerX() - w, y - 12f * d, reviewRect.centerX() + w, y + 36f * d);
+            fill.setColor(ORANGE);
+            c.drawRoundRect(fixRect, 6f * d, 6f * d, fill);
+            line(c, button, BOLD, BLACK, 16f, fixRect.centerY());
+        }
+        line(c, tr("Appui long : copier le rapport.  Appui court : fermer", "Long press: copy the report.  Tap: close"),
+                REGULAR, GREY, 13f, y + 62f * d);
+    }
+
     private void drawReview(Canvas c) {
         RectF r = reviewRect;
         fill.setColor(BLACK);
         c.drawRect(r, fill);
         if (review.bitmap == null) {
-            text.setColor(WHITE);
-            textFit(tr("Aperçu impossible", "No preview"), BOLD, 20f * d, r.width() * 0.9f);
-            centred(c, tr("Aperçu impossible", "No preview"), r.centerX(), r.centerY() - 40f * d);
-            text.setColor(GREY);
-            textFit(review.info, REGULAR, 15f * d, r.width() * 0.94f);
-            centred(c, review.info, r.centerX(), r.centerY() - 8f * d);
-            text.setColor(ORANGE);
-            String help = tr("Appui long : copier le rapport.  Appui court : fermer", "Long press: copy the report.  Tap: close");
-            textFit(help, REGULAR, 15f * d, r.width() * 0.94f);
-            centred(c, help, r.centerX(), r.centerY() + 28f * d);
+            drawNoPhoto(c);
             return;
         }
         float bw = review.bitmap.getWidth();
