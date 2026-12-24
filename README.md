@@ -12,7 +12,7 @@ A DSLR-style manual exposure interface for the Remote Viewfinder of the old Sams
 - Touch dial: tap a value, then swipe or use the arrows. The setting is sent to the camera when you stop.
 - Flash, white balance, metering, drive, AF, quality, size, movie, stream and storage sit in tiles around the image.
 - Separate layouts for portrait and landscape.
-- The photo is shown for 3 seconds after each shot, RAW included. Tap to close it, long press to keep it, long press on the thumbnail to turn this off.
+- The photo is shown for 3 seconds after each shot, RAW included. Tap to close it, long press to keep it. The Review tile turns this on or off.
 - The app stays on the camera's Wi-Fi even though it has no internet access, and each session starts from a clean state.
 - The new labels are in French when the phone is set to French, and in English otherwise.
 

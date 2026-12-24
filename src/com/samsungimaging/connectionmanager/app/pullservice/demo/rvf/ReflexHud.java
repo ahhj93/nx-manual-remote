@@ -427,6 +427,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             icon(a.rvf_smart_panel_movieSize, tr("Vidéo", "Movie")),
             icon(a.rvf_smart_panel_streaming_quality, tr("Flux", "Stream")),
             icon(a.rvf_smart_panel_save, tr("Stockage", "Storage")),
+            reviewTile(),
         };
 
         shutter = adopt(a.rvf_shutter_button);
@@ -436,8 +437,8 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         round(a.rvf_rec_stop_button, Round.STOP);
         round(a.rvf_camcorder_button, Round.REC);
         gallery = adopt(a.rvf_gallery);
-        a.rvf_gallery.setOnLongClickListener(switchReview);
-        a.rvf_thumbnail.setOnLongClickListener(switchReview);
+        a.rvf_gallery.setOnLongClickListener(thumbnailPress);
+        a.rvf_thumbnail.setOnLongClickListener(thumbnailPress);
         recTitle = adopt(a.rvf_rec_title);
         recTime = adopt(a.rvf_rec_time);
         afCancel = adopt(a.rvf_camera_btn_af);
@@ -582,13 +583,42 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         }
     }
 
-    /** Long press on the thumbnail: photo review on or off. */
-    private final OnLongClickListener switchReview = new OnLongClickListener() {
+    private PhotoGlyph reviewGlyph;
+
+    /** The only setting that is ours: photo review on or off. */
+    private Icon reviewTile() {
+        ImageButton b = new ImageButton(a);
+        addView(b, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+        reviewGlyph = new PhotoGlyph(d, Review.enabled(a));
+        b.setImageDrawable(reviewGlyph);
+        b.setBackgroundDrawable(new Tile(d, TILE, LINE, true));
+        b.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        b.setContentDescription(tr("Aperçu", "Review"));
+        b.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                a.hudTimer(7);
+                switchReview();
+            }
+        });
+        return new Icon(b, tr("Aperçu", "Review"));
+    }
+
+    private void switchReview() {
+        boolean on = Review.toggle(a);
+        if (!on && review != null) {
+            closeReview();
+        }
+        reviewGlyph.set(on);
+        Toast.makeText(a, on ? tr("Aperçu après la photo : activé", "Photo review: on")
+                : tr("Aperçu après la photo : désactivé", "Photo review: off"), Toast.LENGTH_SHORT).show();
+    }
+
+    /** Long press on the thumbnail does the same as the tile. */
+    private final OnLongClickListener thumbnailPress = new OnLongClickListener() {
         @Override
         public boolean onLongClick(View v) {
-            boolean on = Review.toggle(a);
-            Toast.makeText(a, on ? tr("Aperçu après la photo : activé", "Photo review: on")
-                    : tr("Aperçu après la photo : désactivé", "Photo review: off"), Toast.LENGTH_SHORT).show();
+            switchReview();
             return true;
         }
     };
@@ -1666,6 +1696,80 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             }
         }
         return false;
+    }
+
+    /** A small picture: orange when the review is on, grey and crossed out when it is off. */
+    static final class PhotoGlyph extends Drawable {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private final RectF r = new RectF();
+        private final float d;
+        private boolean on;
+
+        PhotoGlyph(float d, boolean on) {
+            this.d = d;
+            this.on = on;
+        }
+
+        void set(boolean on) {
+            this.on = on;
+            invalidateSelf();
+        }
+
+        @Override
+        public void draw(Canvas c) {
+            Rect b = getBounds();
+            float u = Math.min(b.width(), b.height()) / 48f;
+            float cx = b.exactCenterX();
+            float cy = b.exactCenterY();
+            p.setColor(on ? ORANGE : GREY);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2.4f * u);
+            r.set(cx - 14f * u, cy - 10.5f * u, cx + 14f * u, cy + 10.5f * u);
+            c.drawRoundRect(r, 2.5f * u, 2.5f * u, p);
+            p.setStyle(Paint.Style.FILL);
+            c.drawCircle(cx - 7f * u, cy - 4.5f * u, 2.3f * u, p);
+            path.reset();
+            path.moveTo(cx - 11.5f * u, cy + 8f * u);
+            path.lineTo(cx - 5f * u, cy + 0.5f * u);
+            path.lineTo(cx - 1.5f * u, cy + 4f * u);
+            path.lineTo(cx + 4.5f * u, cy - 4f * u);
+            path.lineTo(cx + 11.5f * u, cy + 8f * u);
+            path.close();
+            c.drawPath(path, p);
+            if (!on) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setColor(TILE);
+                p.setStrokeWidth(6f * u);
+                c.drawLine(cx - 13f * u, cy + 14f * u, cx + 13f * u, cy - 14f * u, p);
+                p.setColor(GREY);
+                p.setStrokeWidth(2.4f * u);
+                c.drawLine(cx - 13f * u, cy + 14f * u, cx + 13f * u, cy - 14f * u, p);
+            }
+        }
+
+        @Override
+        public int getIntrinsicWidth() {
+            return Math.round(48f * d);
+        }
+
+        @Override
+        public int getIntrinsicHeight() {
+            return Math.round(48f * d);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter f) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
     }
 
     /** Dark rounded tile; orange frame while pressed. */
