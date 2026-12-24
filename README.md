@@ -23,9 +23,9 @@ Tested by a user on a real phone: the connection with the camera stays up.
 
 | Phone | Android | Camera | Result |
 | --- | --- | --- | --- |
-| Energizer Power Max P600S | 7 | Samsung NX3000 | Connects and stays connected |
+| Energizer Power Max P600S | 7.1.1 | Samsung NX3000 | Connects and stays connected, live view at 27 fps, photo review with RAW + JPEG |
 
-An earlier version dropped the connection after about 3 seconds on this phone. The layouts were checked in a home-made simulator, but not every setting has been tried with a real camera yet. With RAW quality, the NX3000 gives the address of the photo but answers every request for it with an error, as its manual announces. The photo review has not been confirmed on the camera with RAW + JPEG yet, and it does not work in continuous shooting. Feedback with other phones and cameras is welcome in the issues.
+An earlier version dropped the connection after about 3 seconds on this phone. The layouts were checked in a home-made simulator, but not every setting has been tried with a real camera yet. With RAW quality, the NX3000 gives the address of the photo but answers every request for it with an error, as its manual announces. With RAW + JPEG, the photo review works. It does not work in continuous shooting. Feedback with other phones and cameras is welcome in the issues.
 
 ## Journal
 
