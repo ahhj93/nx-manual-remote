@@ -57,6 +57,15 @@ m=re.search(r'\n    '+label+r'\n(?:(?!\n    :pswitch|\n    goto)[\s\S])*?(    in
 assert m and body.count('\n    '+label+'\n')==1
 body=body[:m.start(1)]+'    invoke-virtual'+('/range' if '..' in m.group(2) else '')+' {'+m.group(2)+'}, '+C+'LiveShutter;->hudFocusing()V\n'+body[m.end(1):]
 open(f,'w').write(s[:i]+body+s[j:])
+# no autofocus when the first picture arrives: in the dark it fails, and the NX3000 then leaves
+# the remote viewfinder. What followed the autofocus, ReleaseSelfTimer, is sent at once instead.
+f=P+'LiveShutter$TimerTaskRun.smali'; s=open(f).read()
+i=s.index('.method public run()V'); j=s.index('.end method',i); body=s[i:j]
+assert body.count('LiveShutter;->doAction(ILjava/lang/String;)V')==3
+for af in ('0x9','0xa','0xc'): # AF, MULTIAF, touchAF
+    body,k=re.subn(r'^    const/16 v1, '+af+'$','    const/16 v1, 0xd',body,flags=re.M)
+    assert k==1,(af,k)
+open(f,'w').write(s[:i]+body+s[j:])
 f=P+'dialog/CustomDialogListMenu.smali'; s=open(f).read()
 i=s.index('.method protected onCreate('); j=s.index('.end method',i); b=s[i:j]; assert b.count('return-void')==1
 b=b.replace('return-void','iget-object v0, p0, '+C+'dialog/CustomDialogListMenu;->rvf_itemListView:Landroid/widget/ListView;\n\n    invoke-static {p0, v0}, '+C+'ReflexHud;->styleDialog(Landroid/app/Dialog;Landroid/widget/ListView;)V\n\n    return-void')
