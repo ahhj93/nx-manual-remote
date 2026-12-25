@@ -34,7 +34,7 @@ An earlier version dropped the connection after about 3 seconds on this phone. T
 
 To help find problems, the app writes its log to `Download/nx-remote-journal.txt` (the last runs are kept as `-1`, `-2` and `-3`). If the storage permission is refused, the file goes to the app's own folder. Nothing is sent anywhere. Position, passwords, hardware addresses and the names of Wi-Fi networks other than the camera's are masked, but read the file before sharing it.
 
-If a session crashes or ends within 25 seconds, the first screen also offers to copy a short report, masked in the same way.
+If a session crashes or ends within 25 seconds, the first screen also offers to copy a short report, masked in the same way. If the camera closed the connection because it could not focus, the first screen says so instead.
 
 ## Limits
 

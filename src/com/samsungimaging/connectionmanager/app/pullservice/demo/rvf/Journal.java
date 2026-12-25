@@ -60,14 +60,23 @@ public final class Journal {
             Pattern.CASE_INSENSITIVE);
 
     /** The last lines, for the report shown after a session that ended too soon. */
-    private static final int REPORT_LINES = 220;
+    private static final int REPORT_LINES = 300;
+    /** Lines that say nothing about the connection: they stay in the file, not in the report. */
+    private static final Pattern NOISE = Pattern.compile("setImageResource|isDimMenu|text size :|setSmartPanel|getDriveValue"
+            + "|\\[HTTPStatus\\]|HTTPRequest\\.java|shutterSpeed W :|action Name :|OptionsMenu\\(\\)|requeryForGroupCursor"
+            + "|isSupportZoomButton|isAvailShot\\(\\)|start setTimer\\(\\)|>>>>>|\\tat |FFmpegNative\\]:\\s*$|System\\.out:\\s*$");
     private static final long SHORT_SESSION_MS = 25000;
+    /** A goodbye this close to a failed focus comes from it. */
+    private static final long FOCUS_MS = 2000;
     private static final String PREFS = "nxmr";
     private static final String SESSION = "session";
 
     private static final ArrayDeque<String> last = new ArrayDeque<String>();
     private static boolean crashed;
     private static long sessionStart;
+    /** The camera is looking for focus; when it answered that it could not; when it said goodbye. */
+    private static boolean focusing;
+    private static long focusFailedAt, goodbyeAt;
 
     private static boolean started;
     private static int activities;
@@ -169,10 +178,32 @@ public final class Journal {
 
     private static synchronized void write(String line) {
         String masked = mask(line);
+        watchFocus(line);
+        if (NOISE.matcher(line).find() && !crashed) {
+            toFile(masked);
+            return;
+        }
         last.add(masked.length() > 260 ? masked.substring(0, 260) : masked);
         if (last.size() > REPORT_LINES) {
             last.remove();
         }
+        toFile(masked);
+    }
+
+    /** The NX3000 answers error 501 when it cannot focus, then leaves the remote viewfinder. */
+    private static void watchFocus(String line) {
+        if (line.contains("FOCUS_ACTION_START")) {
+            focusing = true;
+        } else if (focusing && line.contains("<errorCode>501</errorCode>")) {
+            focusFailedAt = SystemClock.elapsedRealtime();
+        } else if (line.contains("FOCUS_ACTION_END")) {
+            focusing = false;
+        } else if (line.contains("subType : ssdp:byebye")) {
+            goodbyeAt = SystemClock.elapsedRealtime();
+        }
+    }
+
+    private static void toFile(String masked) {
         if (out == null || written > MAX_BYTES) {
             return;
         }
@@ -301,14 +332,24 @@ public final class Journal {
 
     private static void sessionStarted(Context c) {
         sessionStart = SystemClock.elapsedRealtime();
+        focusFailedAt = 0;
+        goodbyeAt = 0;
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(SESSION, System.currentTimeMillis()).commit();
     }
 
     private static void sessionEnded(final Context c) {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(SESSION).commit();
-        long ms = SystemClock.elapsedRealtime() - sessionStart;
-        if (!crashed && ms < SHORT_SESSION_MS) {
-            synchronized (Journal.class) {
+        synchronized (Journal.class) {
+            long ms = SystemClock.elapsedRealtime() - sessionStart;
+            if (crashed) {
+                return;
+            }
+            if (focusFailedAt != 0 && goodbyeAt != 0 && Math.abs(goodbyeAt - focusFailedAt) < FOCUS_MS) {
+                saveReport(c, tr("L'appareil photo n'a pas réussi à faire la mise au point et a fermé la connexion. "
+                        + "Vérifie le capuchon et la lumière, puis relance la télécommande sur l'appareil.",
+                        "The camera could not focus and closed the connection. "
+                        + "Check the lens cap and the light, then start the remote mode on the camera again."), new ArrayList<String>());
+            } else if (ms < SHORT_SESSION_MS) {
                 saveReport(c, tr("La connexion a été fermée au bout de ", "The connection was closed after ")
                         + ms / 1000 + " s.", new ArrayList<String>(last));
             }
@@ -323,13 +364,17 @@ public final class Journal {
             return;
         }
         f.delete();
+        AlertDialog.Builder box = new AlertDialog.Builder(a).setTitle("NX Manual Remote");
+        if (lines.size() <= 2) {
+            // no log: the first line already says why
+            box.setMessage(lines.get(0)).setPositiveButton(android.R.string.ok, null).show();
+            return;
+        }
         final StringBuilder all = new StringBuilder();
         for (String line : lines) {
             all.append(line).append('\n');
         }
-        new AlertDialog.Builder(a)
-                .setTitle("NX Manual Remote")
-                .setMessage(lines.get(0) + "\n\n" + tr("Copie le rapport et colle-le dans la conversation pour trouver la cause. "
+        box.setMessage(lines.get(0) + "\n\n" + tr("Copie le rapport et colle-le dans la conversation pour trouver la cause. "
                         + "Position, mots de passe et autres Wi-Fi sont masqués.",
                         "Copy the report and send it to find the cause. Position, passwords and other Wi-Fi names are masked."))
                 .setPositiveButton(tr("Copier le rapport", "Copy the report"), new DialogInterface.OnClickListener() {
@@ -407,6 +452,9 @@ public final class Journal {
 
     private static void watchActivities(final Application app) {
         app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+            /** The home screen while it is in front: it comes back before the session is destroyed. */
+            private Activity home;
+
             private void log(String what, Activity a) {
                 Log.i(TAG, what + " " + a.getClass().getSimpleName() + "@" + Integer.toHexString(System.identityHashCode(a))
                         + (a.isFinishing() ? " finishing" : "") + (a.isChangingConfigurations() ? " changing configuration" : ""));
@@ -428,6 +476,7 @@ public final class Journal {
                 log("destroyed", a);
                 if (a instanceof LiveShutter) {
                     sessionEnded(app);
+                    report();
                 }
                 publish(app);
                 if (activities <= 0 && !a.isChangingConfigurations()) {
@@ -444,17 +493,28 @@ public final class Journal {
             public void onActivityResumed(Activity a) {
                 log("resumed", a);
                 if (a instanceof Main) {
-                    try {
-                        showReport(a);
-                    } catch (RuntimeException e) {
-                        Log.w(TAG, "report", e);
-                    }
+                    home = a;
+                    report();
+                }
+            }
+
+            private void report() {
+                if (home == null || home.isFinishing()) {
+                    return;
+                }
+                try {
+                    showReport(home);
+                } catch (RuntimeException e) {
+                    Log.w(TAG, "report", e);
                 }
             }
 
             @Override
             public void onActivityPaused(Activity a) {
                 log("paused", a);
+                if (a == home) {
+                    home = null;
+                }
             }
 
             @Override
