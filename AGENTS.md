@@ -104,7 +104,7 @@ Things to know before changing `ReflexHud.java`:
 - Never open or close the live view while the camera takes a photo (`Listener.liveView()`).
 - It runs from Android 5 (API 21) and is compiled against API 23: newer calls go through reflection or plain strings, behind a version check. No lambdas here either.
 - The key of the released app is not in the repository. Without it, `build.sh` signs with a throwaway key, and Android refuses to install the result over the released app.
-- `.github/workflows/app.yml` builds the APK, and publishes a release when a tag such as `v1.0.0` is pushed: push one only when the maintainer asks. The key is in the secrets of the repository. Never print it, and never give it to a pull request.
+- `.github/workflows/app.yml` builds the APK, and publishes a release when it is run by hand with the box ticked: only when the maintainer asks. The key is in the secrets of the repository. Never print it, and never give it to a pull request.
 
 ## Code constraints
 
