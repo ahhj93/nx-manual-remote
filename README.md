@@ -35,6 +35,10 @@ Taken in a home-made simulator, not on a phone. The landscapes, the focus frame,
 - The rest of the app follows the same dark and orange look: a home screen with a button to connect, the cameras found in a panel at the bottom, photos sorted by day in a square grid with sharper thumbnails, a copy button that says how many photos are chosen, and one style for every message, menu and help window.
 - The new labels are in French when the phone is set to French, and in English otherwise. The other screens keep the languages of the original app; their shorter texts exist in French and English only.
 
+## Standalone app
+
+[`app/`](app/) holds a second version, written from scratch: an app that talks to the camera itself, without anything from the original one. It has not been tried with a real camera yet.
+
 ## Project status
 
 Tested by a user on a real phone: the connection with the camera stays up.

@@ -6,10 +6,13 @@ Instructions for AI coding agents working in this repository. Human contributors
 
 NX Manual Remote adds a DSLR-style manual exposure interface to the Remote Viewfinder of the old Samsung Smart Camera App for Android (version 1.4.0_180703). It also gives the other screens the same look. The repository holds only our own code, layouts and icons, and the scripts that add them to a copy of the APK supplied by the user.
 
+`app/` is a second version: a standalone app with the same interface, written from scratch. See [Standalone app](#standalone-app). The other sections are about the modified app.
+
 ## Hard rules
 
 - **Never commit, upload or paste anything from the original app**: APKs, `.dex`, `.jar` or `.smali` files, decompiled code, layouts, icons, sounds or texts. The files of `res/` are written from scratch: do not paste original ones there. Do not weaken `.gitignore` to get around this.
-- Never publish a built APK, including in GitHub releases.
+- Never publish a built APK of the modified app, including in GitHub releases. An APK of `app/` holds only our own work: it can be released when the maintainer asks for it.
+- Never commit a signing key or its password.
 - Do not download the original APK. If you need it and it was not provided, ask for it.
 - Do not add camera brand logos, or icons or artwork copied from another manufacturer.
 - The pictures of `docs/images/` must show our own interface only. The frame around the thumbnail, the default thumbnail and the focus frame come from the original app: replace them before taking a picture.
@@ -91,6 +94,16 @@ Things to know before changing `ReflexHud.java`:
 - `Geo` computes the layout for four cases: phone upright or on its side, with the camera level or turned. Check all four when you change it.
 - If the camera does not support manual control, `attach()` and `adjust()` must do nothing, so that the original screen stays in place.
 - To use another private member of `LiveShutter`, add the field to the list in `patch.py`, or add a public `hud...` wrapper for a method.
+
+## Standalone app
+
+- **Write `app/` from `docs/PROTOCOL.md` only.** Do not read decompiled code of the original app while working on it, and do not copy anything from it. When something is missing, watch what goes over the network, then add it to the notes.
+- Mark as "(seen)" in the notes only what was recorded with a real camera.
+- `app/build.sh` builds it and `app/test/test.sh` runs a whole session against `app/test/fake_camera.py`. Both work without the original APK: run them after a change.
+- `cam/` must not use Android. Commands go to the camera one at a time, from the thread of `Camera`, with every argument the camera declares and no other.
+- Never open or close the live view while the camera takes a photo (`Listener.liveView()`).
+- It runs from Android 5 (API 21) and is compiled against API 23: newer calls go through reflection or plain strings, behind a version check. No lambdas here either.
+- The key of the released app is not in the repository. Without it, `build.sh` signs with a throwaway key, and Android refuses to install the result over the released app.
 
 ## Code constraints
 
