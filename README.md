@@ -33,12 +33,13 @@ An earlier version dropped the connection after about 3 seconds on this phone. T
 
 ## AI contribution stats
 
-The workflow refreshes these totals after each push to `main`. A commit is counted when it includes a `Co-authored-by` trailer using a recognized AI provider address. Line totals cover the complete diffs of those commits; they do not identify which individual lines were written by AI.
+The workflow refreshes this table after each push to `main`. It groups commits by the display name in each recognized AI `Co-authored-by` trailer. Line totals cover each commit's complete diff; they do not identify which individual lines were written by AI.
 
 <!-- ai-stats:start -->
-| AI-assisted commits | Lines added | Lines removed |
-| ---: | ---: | ---: |
-| 23 | 7232 | 357 |
+| AI co-author | Commits | Lines added | Lines removed |
+| --- | ---: | ---: | ---: |
+| Claude | 22 | 7088 | 357 |
+| GPT-6 Luna | 2 | 179 | 24 |
 <!-- ai-stats:end -->
 
 ## Journal
