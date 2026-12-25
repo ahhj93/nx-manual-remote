@@ -42,12 +42,16 @@ The rest was tried in a home-made simulator, against fake cameras that follow th
 ## Build and test
 
 ```bash
-sudo apt install aapt2 dalvik-exchange zipalign apksigner default-jdk-headless libandroid-23-java librsvg2-bin zip
+sudo apt install aapt dalvik-exchange zipalign apksigner default-jdk-headless libandroid-23-java librsvg2-bin zip
 ./build.sh          # build/nx-manual-remote.apk, signed with a throwaway key
 ./test/test.sh      # a whole session with the fake camera, on a computer (needs ffmpeg and python3)
 ```
 
 `test/test.sh` takes the options of the fake camera: `--model NX1000 --turn L`, `--model WB250F --turn L`, `--mode MobileLink`, `--mode SelectivePush`, `--model NX300 --mode MobileLink`. `--live keep` and `--live stall` try the other ways a camera can treat the live view during a photo, and `--switch restart`, `tell`, `silent`, `refuse` and `stay` what it can do when it is asked for its other mode.
+
+GitHub does the same after each change of `app/`: open the last run of [Build the app](https://github.com/ahhj93/nx-manual-remote/actions/workflows/app.yml), the APK is at the bottom of its page (GitHub asks to sign in). The APK of a pull request, named `nx-manual-remote-test.apk`, is signed with a throwaway key: Android only installs it after the released app is removed.
+
+To release a version, set it in `AndroidManifest.xml`, with a higher `versionCode`, then push a tag with the same name, such as `v1.0.0`. This needs the key of the app in the secrets of the repository, as [the workflow](../.github/workflows/app.yml) says.
 
 ## How it is made
 

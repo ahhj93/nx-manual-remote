@@ -1,0 +1,86 @@
+# Builds the APK of the standalone app, in app/. Never the modified app: it needs Samsung's APK.
+#
+# The APK is at the bottom of the page of each run. A tag such as v1.0.0 also puts it in a release.
+#
+# Two secrets of the repository hold the key of the released app:
+#   NXMR_KEYSTORE_BASE64   the .p12 file, in base64
+#   NXMR_PASSWORD          its password
+# Without them, and in pull requests, the APK is signed with a throwaway key. Its name then ends
+# with -test, and Android refuses to install it over the released app.
+name: Build the app
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+    paths:
+      - "app/**"
+      - ".github/workflows/app.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - ".github/workflows/app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag is the version of the app
+        if: github.ref_type == 'tag'
+        run: grep -F "android:versionName=\"${GITHUB_REF_NAME#v}\"" app/AndroidManifest.xml
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends aapt apksigner dalvik-exchange ffmpeg libandroid-23-java librsvg2-bin zip zipalign
+      - name: Run a session with the fake camera
+        run: |
+          app/test/test.sh
+          app/test/test.sh --mode MobileLink
+      - name: Build the APK
+        env:
+          KEY: ${{ github.event_name != 'pull_request' && secrets.NXMR_KEYSTORE_BASE64 || '' }}
+          NXMR_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.NXMR_PASSWORD || '' }}
+        run: |
+          mkdir apk
+          if [ -n "$KEY" ]; then
+            printf '%s' "$KEY" | base64 -d > "$RUNNER_TEMP/key.p12"
+            NXMR_KEYSTORE="$RUNNER_TEMP/key.p12" app/build.sh "$PWD/apk/nx-manual-remote.apk"
+            rm "$RUNNER_TEMP/key.p12"
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "::error::A release needs the key of the app: set the secrets NXMR_KEYSTORE_BASE64 and NXMR_PASSWORD."
+            exit 1
+          else
+            app/build.sh "$PWD/apk/nx-manual-remote-test.apk"
+          fi
+          apksigner verify --print-certs apk/*.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          path: apk/*.apk
+          archive: false
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: apk
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: nx-manual-remote.apk
+          # an APK is a zip file too
+          skip-decompress: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" nx-manual-remote.apk --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "NX Manual Remote ${GITHUB_REF_NAME#v}" --generate-notes
