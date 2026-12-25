@@ -18,7 +18,9 @@ NX Manual Remote adds a DSLR-style manual exposure interface to the Remote Viewf
 
 | Path | Role |
 | --- | --- |
-| `src/.../ReflexHud.java` | the whole interface: geometry, drawing, touch dial, state |
+| `src/.../ReflexHud.java` | the interface: geometry, drawing, touch dial, strips of choices, state |
+| `src/.../Choice.java` | turns a value of the camera into an icon, a short text and a name |
+| `src/.../Glyph.java` | the icons of the settings, as vectors on a grid of 24 |
 | `src/.../Review.java` | finds the photo to show after a shot, in a JPEG or a RAW file |
 | `src/.../LiveView.java` | draws the live view and picks the large stream |
 | `src/.../LiveDelay.java` | measures the delay in the phone, from the lines the player logs for each frame |
@@ -54,7 +56,7 @@ There is no automated test suite. The Java code compiles only against classes ex
 
 - `ReflexHud.attach()` at the end of `LiveShutter.initLayout()`: puts the interface over the freshly inflated layout
 - `ReflexHud.adjust()` in `LiveShutter.screenConfigChange()`: fits the live image in the space left free
-- `ReflexHud.styleDialog()` at the end of `CustomDialogListMenu.onCreate()`: colours the pick lists
+- `ReflexHud.styleDialog()` at the end of `CustomDialogListMenu.onCreate()`: shows a list of the original app as a strip of choices, or only colours it when the interface is off
 - `LiveShutter.hudFocusing()`, added by `patch.py`, instead of `actionStart()` at the start of a touch AF: same thing without the loading window
 - `LiveShutter$TimerTaskRun` sends `ReleaseSelfTimer` (13) instead of an autofocus (9, 10 or 12) when the first frame arrives. The end of that action finishes the start of the session, so one action must be sent there. Do not bring the autofocus back: when it fails, the NX3000 answers error 501 and leaves the remote viewfinder
 - `StreamReset.begin()` in `LiveShutter.onCreate()`, right after `FFmpegJNI.construct()`
@@ -81,6 +83,8 @@ Things to know before changing `ReflexHud.java`:
 - The original code may update its buttons from a background thread. `ReflexHud.requestLayout()` and `invalidateChildInParent()` hand these changes to the main thread; without them Android stops the app.
 - Code called by Android (layout, drawing, touch, timers) goes through `fail()`: on an error the original screen comes back and the connection stays up.
 - Settings are sent with `LiveShutter.doAction()`, using the ids at the top of the class (`TV`, `AV`, `EV`, `ISO`, `MODE`). Keep the camera protocol, shutter, autofocus and recording logic in the original app.
+- The strip of choices (`Quick`) stands in for a list of the original app. That list stays open, empty and invisible, because its click listener holds the rules for each setting, and it hides itself once the camera has answered (`Watch` tells). The original code opens a list only when the last one is closed, so opening another one is posted.
+- `Choice` must accept any value: the lists come from the camera and change with the model. An unknown value keeps the camera's own words.
 - Call `busy()` before sending a setting, and `prepare()` before opening a dial or a list. They follow the original app's own checks.
 - `Geo` computes the layout for four cases: phone upright or on its side, with the camera level or turned. Check all four when you change it.
 - If the camera does not support manual control, `attach()` and `adjust()` must do nothing, so that the original screen stays in place.

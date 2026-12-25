@@ -21,6 +21,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.SurfaceView;
 import android.view.VelocityTracker;
@@ -28,6 +29,8 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -36,7 +39,9 @@ import android.widget.RelativeLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import com.samsungimaging.connectionmanager.app.pullservice.controller.DeviceController;
+import com.samsungimaging.connectionmanager.app.pullservice.datatype.DSCResolution;
 import com.samsungimaging.connectionmanager.app.pullservice.demo.rvf.dialog.CustomDialogWheelMenu;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
 import java.util.List;
@@ -58,6 +63,11 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
     static final int TILE = 0xFF1B1B1E;
     static final int LINE = 0xFF4C4C52;
     static final int FAINT = 0xFF26262A;
+    /** Tiles over the live image, then the blocks of the exposure bar and their frame. */
+    static final int GLASS = 0xA0242428;
+    static final int BLOCK = 0xA0000000;
+    static final int EDGE = 0x96C8C8CD;
+    static final int DENSE = 0xD8141416;
     static final int WHITE = 0xFFF4F4F4;
     static final int GREY = 0xFF9C9CA3;
     static final int DIM = 0xFF62626A;
@@ -76,11 +86,17 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
 
     // ------------------------------------------------------------------ geometry
 
+    /**
+     * On its side, the live image fills the screen beside the release button, and the
+     * settings lie over it. Upright, there is room under the image for everything.
+     */
     static final class Geo {
         final int type, w, h;
         final boolean land;
+        /** The unit of the drawings: about 1 dp on a phone. */
+        final float u;
         final Rect img = new Rect();
-        int bar, cell, shutterCol, strip, panelTop, ctrlTop;
+        int shutterCol, strip, bar, ctrlTop;
 
         Geo(int type, int w, int h, float d) {
             this.type = type;
@@ -88,18 +104,18 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             this.h = h;
             this.land = type >= 3;
             if (land) {
-                bar = clamp(Math.round(h * 0.155f), dp(d, 44), dp(d, 68));
+                u = Math.min(h / 360f, 1.35f * d);
                 shutterCol = Math.min(dp(d, 84), w / 7);
-                cell = clamp(Math.round((w - (h - bar) * 1.5f - shutterCol) / 2f), dp(d, 54), dp(d, 84));
-                cell = Math.min(cell, w / 9);
-                img.set(cell, 0, w - cell - shutterCol, h - bar);
+                bar = Math.round(40 * u);
+                img.set(0, 0, w - shutterCol, h);
             } else {
+                u = Math.min(w / 360f, 1.35f * d);
                 strip = Math.min(dp(d, 36), Math.round(h * 0.055f));
+                bar = Math.round(52 * u);
                 int ctrl = clamp(Math.round(h * 0.125f), dp(d, 72), dp(d, 104));
                 int imgH = type == 1 ? w * 3 / 4 : Math.min(w * 4 / 3, h - strip - ctrl - dp(d, 196));
                 imgH = Math.max(imgH, dp(d, 80));
                 img.set(0, strip, w, strip + imgH);
-                panelTop = img.bottom;
                 ctrlTop = h - ctrl;
             }
         }
@@ -218,6 +234,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             hud = new ReflexHud(a);
             hud.takeOver(root);
             Review.attach(a);
+            current = new WeakReference<ReflexHud>(hud);
             Log.i(Journal.TAG, "interface attached, type " + hud.g.type + ", " + hud.g.w + "x" + hud.g.h
                     + ", image " + hud.g.img.width() + "x" + hud.g.img.height());
         }
@@ -231,9 +248,18 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         hud.refresh();
     }
 
-    /** End of CustomDialogListMenu.onCreate(): same colours for the pick lists. */
+    private static WeakReference<ReflexHud> current = new WeakReference<ReflexHud>(null);
+
+    /**
+     * End of CustomDialogListMenu.onCreate(). The list keeps its content and its answers;
+     * the interface shows it as a strip. Without the interface, it only gets our colours.
+     */
     public static void styleDialog(Dialog dialog, ListView list) {
+        ReflexHud hud = current.get();
         try {
+            if (hud != null && !disabled && hud.openQuick(dialog, list)) {
+                return;
+            }
             Resources r = dialog.getContext().getResources();
             float d = r.getDisplayMetrics().density;
             dialog.getWindow().setBackgroundDrawable(new Tile(d, 0xF2141416, LINE, false));
@@ -266,11 +292,16 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
 
     private static final class Icon {
         final ImageButton view;
+        /** One of Choice, or 0 for the photo review, which is ours. */
+        final int setting;
         final String label;
         final Rect r = new Rect();
+        String raw = "";
+        Choice shown;
 
-        Icon(ImageButton view, String label) {
+        Icon(ImageButton view, int setting, String label) {
             this.view = view;
+            this.setting = setting;
             this.label = label;
         }
     }
@@ -285,11 +316,12 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint photo = new Paint();
     private final Path path = new Path();
+    private ImageButton infoButton;
+    /** What lies over the image when the phone is on its side: 0 all, 1 no settings, 2 nothing. */
+    private static int info;
     private final RectF tmp = new RectF();
-    private final Rect bounds = new Rect();
 
     private final Param[] params = {new Param(MODE), new Param(TV), new Param(AV), new Param(EV), new Param(ISO)};
-    private final RectF shotsRect = new RectF();
     private Icon[] icons;
 
     private View shutter, recStop, camcorder, gallery, zoom, recTitle, recTime, afCancel, progress;
@@ -415,21 +447,24 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         detach(a.rvf_smart_panel);
 
         zoom = adopt(LiveShutter.rvf_zoomMain);
+        LiveShutter.rvf_zoomMain.setBackgroundDrawable(new Tile(g.u, g.land ? DENSE : TILE, 0, false));
 
+        // Upright: three rows of four. On its side: the first six on the left, the others on the right.
         icons = new Icon[] {
-            icon(a.rvf_smart_panel_flash, tr("Flash", "Flash")),
-            icon(a.rvf_smart_panel_wb, tr("Bal. blancs", "White bal.")),
-            icon(a.rvf_smart_panel_metering, tr("Mesure", "Metering")),
-            icon(a.rvf_smart_panel_drive, tr("Acquisition", "Drive")),
-            icon(a.rvf_smart_panel_afArea, tr("Zone AF", "AF area")),
-            icon(a.rvf_smart_panel_touchAF, tr("AF tactile", "Touch AF")),
-            icon(a.rvf_smart_panel_quality, tr("Qualité", "Quality")),
-            icon(a.rvf_smart_panel_photoSize, tr("Taille", "Size")),
-            icon(a.rvf_smart_panel_movieSize, tr("Vidéo", "Movie")),
-            icon(a.rvf_smart_panel_streaming_quality, tr("Flux", "Stream")),
-            icon(a.rvf_smart_panel_save, tr("Stockage", "Storage")),
+            icon(a.rvf_smart_panel_afArea, Choice.AREA, tr("Zone AF", "AF area")),
+            icon(a.rvf_smart_panel_touchAF, Choice.TOUCH, tr("AF tactile", "Touch AF")),
+            icon(a.rvf_smart_panel_drive, Choice.DRIVE, tr("Acquisition", "Drive")),
+            icon(a.rvf_smart_panel_metering, Choice.METERING, tr("Mesure", "Metering")),
+            icon(a.rvf_smart_panel_quality, Choice.QUALITY, tr("Qualité", "Quality")),
+            icon(a.rvf_smart_panel_photoSize, Choice.SIZE, tr("Taille", "Size")),
+            icon(a.rvf_smart_panel_wb, Choice.WB, tr("Bal. blancs", "White bal.")),
+            icon(a.rvf_smart_panel_flash, Choice.FLASH, tr("Flash", "Flash")),
+            icon(a.rvf_smart_panel_movieSize, Choice.MOVIE, tr("Vidéo", "Movie")),
+            icon(a.rvf_smart_panel_streaming_quality, Choice.STREAM, tr("Flux", "Stream")),
+            icon(a.rvf_smart_panel_save, Choice.STORAGE, tr("Stockage", "Storage")),
             reviewTile(),
         };
+        infoButton();
 
         shutter = adopt(a.rvf_shutter_button);
         recStop = adopt(a.rvf_rec_stop_button);
@@ -462,13 +497,38 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         root.addView(this, new RelativeLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     }
 
-    private Icon icon(ImageButton b, String label) {
+    private Icon icon(ImageButton b, int setting, String label) {
         adopt(b);
-        b.setBackgroundDrawable(new Tile(d, TILE, LINE, true));
-        b.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        b.setContentDescription(label);
+        cell(b, label);
         b.setOnClickListener(this);
-        return new Icon(b, label);
+        return new Icon(b, setting, label);
+    }
+
+    /** The button keeps the touches and the state; its drawing is replaced by ours. */
+    private void cell(ImageButton b, String label) {
+        b.setImageAlpha(0);
+        b.setPadding(0, 0, 0, 0);
+        b.setBackgroundDrawable(new Tile(g.u, g.land ? GLASS : TILE, 0, true));
+        b.setContentDescription(label);
+    }
+
+    /** Hides what lies over the live image, one step at a time. */
+    private void infoButton() {
+        infoButton = new ImageButton(a);
+        addView(infoButton, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+        infoButton.setBackgroundDrawable(new Tile(g.u, TILE, LINE, true));
+        infoButton.setContentDescription(tr("Informations à l'écran", "Information on screen"));
+        infoButton.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                a.hudTimer(7);
+                closeDial();
+                closeQuick();
+                info = (info + 1) % 3;
+                requestLayout();
+                invalidate();
+            }
+        });
     }
 
     private void round(ImageButton b, int kind) {
@@ -634,25 +694,20 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         }
     }
 
-    private PhotoGlyph reviewGlyph;
-
     /** The only setting that is ours: photo review on or off. */
     private Icon reviewTile() {
         ImageButton b = new ImageButton(a);
         addView(b, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
-        reviewGlyph = new PhotoGlyph(d, Review.enabled(a));
-        b.setImageDrawable(reviewGlyph);
-        b.setBackgroundDrawable(new Tile(d, TILE, LINE, true));
-        b.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        b.setContentDescription(tr("Aperçu", "Review"));
+        cell(b, tr("Aperçu", "Review"));
         b.setOnClickListener(new OnClickListener() {
             @Override
             public void onClick(View v) {
                 a.hudTimer(7);
+                closeQuick();
                 switchReview();
             }
         });
-        return new Icon(b, tr("Aperçu", "Review"));
+        return new Icon(b, 0, tr("Aperçu", "Review"));
     }
 
     private void switchReview() {
@@ -660,7 +715,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         if (!on && review != null) {
             closeReview();
         }
-        reviewGlyph.set(on);
+        refresh();
         Toast.makeText(a, on ? tr("Aperçu après la photo : activé", "Photo review: on")
                 : tr("Aperçu après la photo : désactivé", "Photo review: off"), Toast.LENGTH_SHORT).show();
     }
@@ -680,7 +735,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         lp.topMargin = g.img.top;
         a.rvf_live_shutter.setLayoutParams(lp);
         // The AF grids have fixed pixel sizes: shrink them like the image itself.
-        float k = g.land ? g.img.height() / (float) g.h : g.type == 2 ? g.img.height() / (g.w * 4f / 3f) : 1f;
+        float k = g.type == 2 ? g.img.height() / (g.w * 4f / 3f) : 1f;
         for (int i = 0; i < a.rvf_live_shutter.getChildCount(); i++) {
             View v = a.rvf_live_shutter.getChildAt(i);
             if (!(v instanceof SurfaceView) && v != LiveShutter.rvf_touchAutoFocus) {
@@ -711,14 +766,15 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         focus = nn(dc.getDefaultFocusState()).toUpperCase(Locale.ENGLISH);
         movie = nn(dc.getRemainRecTimeValue());
         recording = a.mShotStateEx == 7;
-        if (recording && dialId != 0) {
+        if (recording) {
             closeDial();
+            closeQuick();
         }
         LiveView.quality(a, !busy() && a.mActionState != 1 && review == null
                 && (a.streampro == null || !a.streampro.isShowing()));
         syncDial();
         String s = mode + '|' + tv + '|' + av + '|' + ev + '|' + iso + '|' + shots + '|' + focus + '|' + movie + '|'
-                + recording + '|' + editable(TV) + editable(AV) + editable(EV) + editable(ISO) + editable(MODE);
+                + recording + '|' + editable(TV) + editable(AV) + editable(EV) + editable(ISO) + editable(MODE) + settings(dc);
         if (!s.equals(signature)) {
             signature = s;
             if (icons != null) {
@@ -727,6 +783,56 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
                 }
             }
             invalidate();
+        }
+    }
+
+    /** Updates the tiles; the result changes when one of them does. */
+    private String settings(DeviceController dc) {
+        if (icons == null) {
+            return "";
+        }
+        StringBuilder all = new StringBuilder();
+        for (Icon i : icons) {
+            String raw = nn(setting(dc, i.setting));
+            if (i.shown == null || !raw.equals(i.raw)) {
+                i.raw = raw;
+                i.shown = i.setting != 0 ? Choice.of(i.setting, raw)
+                        : Choice.icon(raw.equals("on") ? Glyph.PHOTO : Glyph.PHOTO_OFF, i.label);
+            }
+            all.append('|').append(raw).append(i.view.isEnabled() ? '+' : '-');
+        }
+        return all.toString();
+    }
+
+    private String setting(DeviceController dc, int id) {
+        switch (id) {
+            case Choice.AREA: return dc.getAFAreaValue();
+            case Choice.TOUCH: return focus.equals("MF") ? "OFF" : dc.getTouchAFValue();
+            case Choice.DRIVE: return dc.getDriveValue();
+            case Choice.METERING: return dc.getMeteringValue();
+            case Choice.QUALITY: return dc.getQualityValue();
+            case Choice.WB: return dc.getWBValue();
+            case Choice.MOVIE: return dc.getMovieResolutionValue();
+            case Choice.STREAM: return dc.getCurrentStreamQuality();
+            case Choice.STORAGE: return dc.getFileSaveValue();
+            case Choice.FLASH:
+                // like the original button: off when the flash is not there
+                return nn(dc.getDefaultFlash()).length() == 0 || nn(dc.getFlashStrobeStatus()).equalsIgnoreCase("DETACHED")
+                        ? "OFF" : dc.getDefaultFlash();
+            case Choice.SIZE: {
+                int n = -1;
+                try {
+                    n = Integer.parseInt(nn(dc.getDefaultResolutionIndex()));
+                } catch (NumberFormatException e) {
+                    // not received yet
+                }
+                if (n < 0 || n >= dc.getResolutionMenuItems().size()) {
+                    return "";
+                }
+                DSCResolution size = dc.getResolutionMenuItems().get(n);
+                return size.getWidth() + "x" + size.getHeight();
+            }
+            default: return Review.enabled(a) ? "on" : "off";
         }
     }
 
@@ -783,14 +889,37 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
     }
 
     @Override
-    public void onClick(View v) {
+    public void onClick(final View v) {
         a.hudTimer(7);
         if (busy()) {
             return;
         }
+        Icon icon = null;
+        for (Icon i : icons) {
+            if (i.view == v) {
+                icon = i;
+            }
+        }
+        boolean same = quick != null && quick.icon == icon;
+        boolean wait = quick != null;
         closeDial();
+        closeQuick();
+        if (same) {
+            return;
+        }
         prepare();
-        a.onClick(v);
+        asked = icon;
+        if (wait) {
+            // the original code opens a list only once it knows that the last one is closed
+            post(new Runnable() {
+                @Override
+                public void run() {
+                    a.onClick(v);
+                }
+            });
+        } else {
+            a.onClick(v);
+        }
     }
 
     // ------------------------------------------------------------------- labels
@@ -827,16 +956,6 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             case AV: return apertureLabel(s);
             case ISO: return s.length() == 0 ? "––" : s.toUpperCase(Locale.ENGLISH).replace("ISO", "").trim();
             default: return s.length() == 0 ? "––" : s;
-        }
-    }
-
-    private String title(int id) {
-        switch (id) {
-            case TV: return tr("Vitesse d'obturation", "Shutter speed");
-            case AV: return tr("Ouverture", "Aperture");
-            case EV: return tr("Correction d'exposition", "Exposure comp.");
-            case ISO: return tr("Sensibilité ISO", "ISO speed");
-            default: return tr("Mode de prise de vue", "Shooting mode");
         }
     }
 
@@ -944,6 +1063,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             anim.cancel();
             anim = null;
         }
+        closeQuick();
         super.onDetachedFromWindow();
     }
 
@@ -1009,15 +1129,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
 
     private void placeIcon(Icon i, int l, int t, int r, int b) {
         i.r.set(l, t, r, b);
-        int label = hasLabel(i.r) ? px(13) : 0;
-        int side = Math.round((r - l) * 0.06f);
-        // The glyphs come with a wide empty border, so they may bleed over the tile padding.
-        i.view.setPadding(side, 0, side, label);
         exact(i.view, l, t, r, b);
-    }
-
-    private boolean hasLabel(Rect r) {
-        return r.height() >= px(42) && r.width() >= px(44);
     }
 
     @Override
@@ -1035,61 +1147,102 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         } else {
             layoutPort();
         }
-        fit(afCancel, g.img.left, g.img.top + px(6), g.img.right, g.img.top + px(54), 1);
+        int top = g.img.top + (g.land ? Math.round(40 * g.u) : px(6));
+        fit(afCancel, g.img.left, top, g.img.right, top + px(48), 1);
         int cx = g.img.centerX();
         int cy = g.img.centerY();
         fit(progress, cx - px(24), cy - px(24), cx + px(24), cy + px(24), 1);
-        dialRect.set(g.img.left, g.img.bottom - px(78), g.img.right, g.img.bottom);
-        reviewRect.set(0, 0, g.land ? g.w - g.shutterCol : g.w, g.land ? g.h : g.ctrlTop);
+        float u = g.u;
+        float side = g.land ? columns() : 4 * u;
+        float bottom = g.land ? g.h - g.bar - 2 * u : g.img.bottom - 3 * u;
+        dialRect.set(g.img.left + side, bottom - 46 * u, g.img.right - side, bottom);
+        reviewRect.set(0, 0, g.img.right, g.land ? g.h : g.ctrlTop);
+        if (quick != null) {
+            quick.place();
+        }
+    }
+
+    /** Width of a column of settings over the image, with its margins. */
+    private float columns() {
+        return 60 * g.u;
+    }
+
+    /** The exposure bar: speed, aperture, scale and ISO, between x and x + w. */
+    private void layoutBar(float x, float w, float top, float bottom) {
+        float gap = 4 * g.u;
+        float[] weight = {118, 80, 188, 118};
+        float unit = (w + gap) / 504f;
+        for (int i = 0; i < weight.length; i++) {
+            params[i + 1].r.set(x, top, x + weight[i] * unit - gap, bottom);
+            x += weight[i] * unit;
+        }
+    }
+
+    /** What the info button leaves over the image. */
+    private boolean showSettings() {
+        return !g.land || info == 0;
+    }
+
+    private boolean showExposure() {
+        return !g.land || info < 2;
     }
 
     private void layoutLand() {
+        float u = g.u;
         int gap = px(3);
-        int area = g.h - g.bar;
-        int rows = 6;
-        int right = g.w - g.shutterCol - g.cell;
+
+        // settings: two columns over the sides of the image
+        int cw = Math.round(48 * u);
+        int margin = Math.round(6 * u);
+        float top = 41 * u;
+        float step = Math.min((g.h - g.bar - 2 * u - top) / 6f, 56 * u);
         for (int i = 0; i < icons.length; i++) {
-            int col = i < rows ? 0 : 1;
-            int n = col == 0 ? rows : icons.length - rows;
-            int row = col == 0 ? i : i - rows;
-            int x = col == 0 ? 0 : right;
-            int top = area * row / n;
-            int bot = area * (row + 1) / n;
-            placeIcon(icons[i], x + gap, top + gap, x + g.cell - gap, bot - gap);
+            if (!showSettings()) {
+                placeIcon(icons[i], 0, 0, 0, 0);
+                continue;
+            }
+            int x = i < 6 ? margin : g.img.right - margin - cw;
+            float y = top + i % 6 * step;
+            placeIcon(icons[i], x, Math.round(y), x + cw, Math.round(y + step - 5 * u));
         }
 
-        int sx = g.w - g.shutterCol;
-        int cx = sx + g.shutterCol / 2;
+        // exposure: the mode at the top, the rest at the bottom
+        if (showExposure()) {
+            params[0].r.set(8 * u, 6 * u, 46 * u, 34 * u);
+            layoutBar(6 * u, g.img.right - 12 * u, g.h - g.bar + 2 * u, g.h - 4 * u);
+        } else {
+            for (Param p : params) {
+                p.r.setEmpty();
+            }
+        }
+
+        // beside the image: thumbnail, information, release button, movie
+        int cx = g.img.right + g.shutterCol / 2;
         int big = Math.min(px(72), g.shutterCol - 2 * gap);
-        int cy = area / 2;
+        int cy = g.h / 2;
         exact(shutter, cx - big / 2, cy - big / 2, cx + big / 2, cy + big / 2);
         exact(recStop, cx - big / 2, cy - big / 2, cx + big / 2, cy + big / 2);
-        int free = (area - big) / 2;
-        int small = Math.min(px(52), Math.min(free - 2 * gap, big));
-        fit(gallery, cx - small / 2, free / 2 - small / 2, cx + small / 2, free / 2 + small / 2, 1);
-        int ry = area - free / 2;
+        int free = (g.h - big) / 2;
+        int small = Math.min(px(52), free * 2 / 5);
+        int gy = Math.round(free * 0.28f);
+        fit(gallery, cx - small / 2, gy - small / 2, cx + small / 2, gy + small / 2, 1);
+        int iy = Math.round(free * 0.72f);
+        int ih = Math.min(px(30), free / 4);
+        exact(infoButton, cx - big / 3, iy - ih / 2, cx + big / 3, iy + ih / 2);
+        int ry = g.h - free / 2;
         exact(camcorder, cx - small / 2, ry - small / 2, cx + small / 2, ry + small / 2);
 
-        fit(zoom, g.img.left + px(6), px(6), g.img.left + px(76), area - px(6), 0);
-        int used = fit(recTitle, g.img.left + px(10), px(6), g.img.centerX(), px(36), 0);
-        fit(recTime, g.img.left + used + px(20), px(6), g.img.right - px(6), px(36), 0);
-
-        // bottom bar
-        float[] weight = {0.85f, 1.35f, 1.1f, 2.5f, 1.3f, 0.95f};
-        float sum = 0f;
-        for (float w : weight) {
-            sum += w;
-        }
-        float x = gap;
-        float unit = (g.w - 2 * gap) / sum;
-        for (int i = 0; i < weight.length; i++) {
-            RectF out = i < params.length ? params[i].r : shotsRect;
-            out.set(x + gap / 2f, area + gap / 2f, x + unit * weight[i] - gap / 2f, g.h - gap);
-            x += unit * weight[i];
-        }
+        int left = Math.round(columns());
+        fit(zoom, left, Math.round(top), left + px(70), g.h - g.bar - gap, 0);
+        int x = Math.round(54 * u);
+        int y0 = Math.round(8 * u);
+        int y1 = Math.round(32 * u);
+        int used = fit(recTitle, x + px(6), y0, g.img.centerX(), y1, 0);
+        fit(recTime, x + used + px(16), y0, g.img.right - left, y1, 0);
     }
 
     private void layoutPort() {
+        float u = g.u;
         int gap = px(3);
         int bottom = g.ctrlTop;
         boolean zoomRow = g.type == 1 && shown(zoom);
@@ -1098,37 +1251,24 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             fit(zoom, px(12), bottom - zh, g.w - px(12), bottom, 1);
             bottom -= zh;
         } else {
-            fit(zoom, px(12), g.img.bottom - px(140), g.w - px(12), g.img.bottom - px(84), 1);
+            fit(zoom, px(12), g.img.bottom - px(120), g.w - px(12), g.img.bottom - px(64), 1);
         }
 
-        int top = g.panelTop + gap;
-        int cols = bottom - top < px(236) ? 6 : 4;
-        int iconRows = (icons.length + cols - 1) / cols;
-        float weights = 1.2f + 1.1f + iconRows;
-        float unit = Math.min((bottom - top) / weights, px(84));
-        float y = top + ((bottom - top) - unit * weights) / 2f;
+        float my = (g.strip - 28 * u) / 2f;
+        params[0].r.set(8 * u, my, 46 * u, my + 28 * u);
+        layoutBar(4 * u, g.w - 8 * u, g.img.bottom + 4 * u, g.img.bottom + g.bar);
 
-        float x0 = gap;
-        float w = g.w - 2f * gap;
-        float half = gap / 2f;
-        cellRow(params[0].r, x0, y, w * 0.24f, unit * 1.2f, half);
-        cellRow(params[1].r, x0 + w * 0.24f, y, w * 0.40f, unit * 1.2f, half);
-        cellRow(params[2].r, x0 + w * 0.64f, y, w * 0.36f, unit * 1.2f, half);
-        y += unit * 1.2f;
-        cellRow(params[3].r, x0, y, w * 0.64f, unit * 1.1f, half);
-        cellRow(params[4].r, x0 + w * 0.64f, y, w * 0.36f, unit * 1.1f, half);
-        y += unit * 1.1f;
-
-        int slots = iconRows * cols;
+        int top = g.img.bottom + g.bar + gap;
+        int cols = bottom - top < px(180) ? 6 : 4;
+        int rows = (icons.length + cols - 1) / cols;
+        float unit = Math.min((bottom - top) / (float) rows, 76 * u);
+        float y0 = top + (bottom - top - unit * rows) / 2f;
+        float w = (g.w - 2f * gap) / cols;
+        float half = gap / 2f + 0.5f * u;
         for (int i = 0; i < icons.length; i++) {
-            int col = i % cols;
-            float cw = w / cols;
-            // the last icon takes the free slot next to it
-            float span = i == icons.length - 1 ? slots - icons.length + 1 : 1;
-            float x = x0 + col * cw;
-            float yy = y + (i / cols) * unit;
-            placeIcon(icons[i], Math.round(x + half), Math.round(yy + half),
-                    Math.round(x + cw * span - half), Math.round(yy + unit - half));
+            float x = gap + i % cols * w;
+            float y = y0 + i / cols * unit;
+            placeIcon(icons[i], Math.round(x + half), Math.round(y + half), Math.round(x + w - half), Math.round(y + unit - half));
         }
 
         int ch = g.h - g.ctrlTop;
@@ -1142,14 +1282,11 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         fit(gallery, gx - small / 2, cy - small / 2, gx + small / 2, cy + small / 2, 1);
         int rx = Math.round(g.w * 0.83f);
         exact(camcorder, rx - small / 2, cy - small / 2, rx + small / 2, cy + small / 2);
+        exact(infoButton, 0, 0, 0, 0);
 
-        fit(recTitle, px(10), px(3), g.w / 2, g.strip - px(3), 0);
-        fit(recTime, g.w / 2, px(3), g.w - px(10), g.strip - px(3), 2);
-        shotsRect.set(0, 0, g.w, g.strip);
-    }
-
-    private static void cellRow(RectF out, float x, float y, float w, float h, float half) {
-        out.set(x + half, y + half, x + w - half, y + h - half);
+        int x = Math.round(54 * u);
+        fit(recTitle, x, px(3), g.w / 2, g.strip - px(3), 0);
+        fit(recTime, g.w / 2, px(3), g.w - Math.round(48 * u), g.strip - px(3), 2);
     }
 
     // ------------------------------------------------------------------ drawing
@@ -1165,19 +1302,40 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         return size;
     }
 
-    /** Text centred on (cx, cy), using the digits' height so every tile lines up. */
+    /** Text centred on (cx, cy), the same way whatever its letters are. */
     private void centred(Canvas c, String s, float cx, float cy) {
-        text.getTextBounds("0", 0, 1, bounds);
-        c.drawText(s, cx, cy + bounds.height() / 2f, text);
+        c.drawText(s, cx, cy - (text.ascent() + text.descent()) / 2f, text);
     }
 
-    private void tile(Canvas c, RectF r, boolean selected, boolean active) {
-        float rad = px(4);
-        fill.setColor(selected ? 0xFF3A2610 : TILE);
-        c.drawRoundRect(r, rad, rad, fill);
-        stroke.setStrokeWidth(selected ? 2f * d : Math.max(1f, d));
-        stroke.setColor(selected ? ORANGE : active ? LINE : FAINT);
-        c.drawRoundRect(r, rad, rad, stroke);
+    private void put(Canvas c, String s, float cx, float cy, float size, int color, float maxWidth) {
+        text.setColor(color);
+        textFit(s, BOLD, size, maxWidth);
+        centred(c, s, cx, cy);
+    }
+
+    private void box(Canvas c, RectF r, int color, float radius) {
+        fill.setColor(color);
+        c.drawRoundRect(r, radius, radius, fill);
+    }
+
+    private void frame(Canvas c, RectF r, int color, float width, float radius) {
+        stroke.setColor(color);
+        stroke.setStrokeWidth(width);
+        c.drawRoundRect(r, radius, radius, stroke);
+    }
+
+    /** Points to the right, turned by deg clockwise. */
+    private void triangle(Canvas c, float cx, float cy, float size, float deg, int color) {
+        path.reset();
+        path.moveTo(cx + size * 0.6f, cy);
+        path.lineTo(cx - size * 0.4f, cy - size * 0.6f);
+        path.lineTo(cx - size * 0.4f, cy + size * 0.6f);
+        path.close();
+        c.save();
+        c.rotate(deg, cx, cy);
+        fill.setColor(color);
+        c.drawPath(path, fill);
+        c.restore();
     }
 
     @Override
@@ -1197,156 +1355,171 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
     private void paint(Canvas c) {
         // everything around the live image stays black
         fill.setColor(BLACK);
-        c.drawRect(0, 0, g.w, g.img.top, fill);
-        c.drawRect(0, g.img.bottom, g.w, g.h, fill);
-        c.drawRect(0, g.img.top, g.img.left, g.img.bottom, fill);
-        c.drawRect(g.img.right, g.img.top, g.w, g.img.bottom, fill);
-
-        for (Icon i : icons) {
-            if (i.view.getVisibility() != View.VISIBLE) {
-                tmp.set(i.r);
-                stroke.setStrokeWidth(Math.max(1f, d));
-                stroke.setColor(FAINT);
-                c.drawRoundRect(tmp, px(4), px(4), stroke);
+        if (g.land) {
+            c.drawRect(g.img.right, 0, g.w, g.h, fill);
+        } else {
+            c.drawRect(0, 0, g.w, g.img.top, fill);
+            c.drawRect(0, g.img.bottom, g.w, g.h, fill);
+        }
+        if (g.land && quick != null) {
+            fill.setColor(0x50000000);
+            c.drawRect(g.img, fill);
+        }
+        if (recording && g.land && shown(recTime)) {
+            // the texts of the original app, readable over a bright image
+            float u = g.u;
+            tmp.set(recTitle.getX() - 6 * u, recTime.getY() - 2 * u,
+                    recTime.getX() + recTime.getWidth() * recTime.getScaleX() + 8 * u,
+                    recTime.getY() + recTime.getHeight() * recTime.getScaleY() + 2 * u);
+            box(c, tmp, DENSE, 3 * u);
+        }
+        if (showExposure()) {
+            drawTop(c);
+            if (!g.land || quick == null) {
+                drawBar(c);
             }
         }
+    }
 
-        for (Param p : params) {
-            boolean sel = dialId == p.id;
-            boolean on = editable(p.id);
-            tile(c, p.r, sel || pressed == p, on);
-            int color = sel ? ORANGE : on ? WHITE : GREY;
+    private int color(Param p) {
+        // a value that the camera sets itself is greyed, but must stay readable over the image
+        return dialId == p.id || pressed == p ? ORANGE : editable(p.id) ? WHITE : g.land ? 0xFFC0C0C6 : GREY;
+    }
+
+    /** Mode, photos left, movie time, focus. */
+    private void drawTop(Canvas c) {
+        float u = g.u;
+        RectF m = params[0].r;
+        float cy = m.centerY();
+        int glass = g.land ? GLASS : TILE;
+        int color = color(params[0]);
+        box(c, m, glass, 3 * u);
+        frame(c, m, color, 1.4f * u, 3 * u);
+        put(c, modeLabel(mode), m.centerX(), cy, 19 * u, color, m.width() - 6 * u);
+
+        String n = shotsLabel();
+        String t = movieLabel();
+        if (!recording && n.length() + t.length() > 0) {
+            text.setTypeface(REGULAR);
+            text.setTextSize(15 * u);
+            float wn = n.length() == 0 ? 0 : text.measureText(n) + 16 * u;
+            float wt = t.length() == 0 ? 0 : text.measureText(t) + 26 * u;
+            tmp.set(52 * u, m.top + 2 * u, 52 * u + wn + wt, m.bottom - 2 * u);
+            box(c, tmp, glass, 3 * u);
+            text.setColor(WHITE);
+            if (wn > 0) {
+                centred(c, n, tmp.left + wn / 2f, cy);
+            }
+            if (wt > 0) {
+                fill.setColor(RED);
+                c.drawCircle(tmp.left + wn + 8 * u, cy, 3.5f * u, fill);
+                centred(c, t, tmp.left + wn + 6 * u + wt / 2f, cy);
+            }
+        }
+        if (focus.length() > 0) {
+            float right = g.img.right - 6 * u;
+            tmp.set(right - 34 * u, m.top + 2 * u, right, m.bottom - 2 * u);
+            box(c, tmp, glass, 3 * u);
+            put(c, focus, tmp.centerX(), cy, 15 * u, focus.equals("MF") ? ORANGE : WHITE, 30 * u);
+        }
+    }
+
+    private void drawBar(Canvas c) {
+        float u = g.u;
+        for (int i = 1; i < params.length; i++) {
+            Param p = params[i];
+            RectF r = p.r;
+            boolean sel = dialId == p.id || pressed == p;
+            int color = color(p);
+            box(c, r, g.land ? BLOCK : TILE, 4 * u);
+            frame(c, r, sel ? ORANGE : g.land ? EDGE : LINE, (sel ? 2f : 1.1f) * u, 4 * u);
             if (p.id == EV) {
                 // in M the scale is the exposure level indicator, so it stays bright
-                drawScale(c, p.r, !sel && !recording && mode.equalsIgnoreCase("M") ? WHITE : color);
+                drawScale(c, r, !sel && !recording && mode.equalsIgnoreCase("M") ? WHITE : color);
             } else if (p.id == ISO) {
-                drawIso(c, p.r, color);
+                drawIso(c, r, color);
             } else {
-                String s = label(p.id, value(p.id));
-                text.setColor(color);
-                textFit(s, BOLD, p.r.height() * (p.id == MODE ? 0.62f : 0.58f), p.r.width() * 0.86f);
-                centred(c, s, p.r.centerX(), p.r.centerY());
+                put(c, label(p.id, value(p.id)), r.centerX(), r.centerY(), 23 * u, color, r.width() - 10 * u);
             }
-        }
-        if (g.land) {
-            drawShotsLand(c);
-        } else if (!recording) {
-            drawStrip(c);
         }
     }
 
     private void drawIso(Canvas c, RectF r, int color) {
-        String v = label(ISO, iso);
-        float big = r.height() * 0.52f;
-        float small = r.height() * 0.27f;
-        text.setTypeface(BOLD);
-        text.setTextSize(small);
-        float wl = text.measureText("ISO");
-        text.setTextSize(big);
-        float wv = text.measureText(v);
-        float gap = 5f * d;
-        float k = Math.min(1f, r.width() * 0.88f / (wl + gap + wv));
-        big *= k;
-        small *= k;
-        float total = (wl + gap + wv) * k;
-        float x = r.centerX() - total / 2f;
-        text.setColor(color);
-        text.setTextAlign(Paint.Align.LEFT);
-        text.setTextSize(big);
-        text.getTextBounds("0", 0, 1, bounds);
-        float base = r.centerY() + bounds.height() / 2f;
-        c.drawText(v, x + (wl + gap) * k, base, text);
-        text.setTextSize(small);
-        c.drawText("ISO", x, base, text);
-        text.setTextAlign(Paint.Align.CENTER);
+        float u = g.u;
+        float left = r.left + 6 * u;
+        tmp.set(left, r.centerY() - 6.5f * u, left + 23 * u, r.centerY() + 6.5f * u);
+        box(c, tmp, color, 2 * u);
+        put(c, "ISO", tmp.centerX(), tmp.centerY(), 11 * u, BLACK, 21 * u);
+        put(c, label(ISO, iso), (tmp.right + r.right) / 2f, r.centerY(), 23 * u, color, r.right - tmp.right - 8 * u);
     }
 
-    /** Exposure level indicator, -3 to +3 in thirds. */
+    /** "-3..2..1..0..1..2..3+" and the marker underneath. */
     private void drawScale(Canvas c, RectF r, int color) {
-        float cx = r.centerX();
-        float half = r.width() * 0.40f;
-        float step = half / 9f;
-        float mid = r.top + r.height() * 0.60f;
-        float tall = r.height() * 0.13f;
-        float numSize = Math.min(r.height() * 0.30f, step * 2.6f);
-
-        text.setColor(color);
+        float u = g.u;
+        boolean mark = editable(EV);
+        float left = r.left + 5 * u;
+        float right = r.right - (mark ? 24 : 5) * u;
+        float mid = (left + right) / 2f;
+        float unit = Math.min((right - left) / 7.2f, 30 * u);
+        float cy = r.centerY();
+        float y = cy - 6 * u;
         text.setTypeface(BOLD);
-        text.setTextSize(numSize);
-        for (int i = -3; i <= 3; i++) {
-            String s = i == -3 ? "–3" : i == 3 ? "+3" : String.valueOf(Math.abs(i));
-            c.drawText(s, cx + i * 3 * step, mid - tall - 3f * d, text);
-        }
-        stroke.setColor(color);
         for (int i = -9; i <= 9; i++) {
-            boolean full = i % 3 == 0;
-            stroke.setStrokeWidth(full ? 2f * d : Math.max(1f, d));
-            float x = cx + i * step;
-            c.drawLine(x, mid - (full ? tall : tall * 0.55f), x, mid, stroke);
+            float x = mid + unit * i / 3f;
+            if (i == 0) {
+                triangle(c, x, y, 9 * u, 90f, color);
+            } else if (i % 3 == 0) {
+                put(c, String.valueOf(Math.abs(i / 3)), x, y, 14 * u, color, unit * 0.7f);
+            } else {
+                fill.setColor(color);
+                c.drawRect(x - 0.8f * u, y + 3 * u, x + 0.8f * u, y + 4.6f * u, fill);
+            }
         }
-
+        put(c, "−", mid - unit * 3.42f, y - 3 * u, 10 * u, color, unit);
+        put(c, "+", mid + unit * 3.42f, y - 3 * u, 10 * u, color, unit);
+        if (mark) {
+            drawCompensation(c, r.right - 14 * u, y, 6 * u, color);
+        }
         float v = parseEv(ev);
         if (Float.isNaN(v)) {
             return;
         }
-        float m = r.height() * 0.13f;
-        float y = mid + 3f * d;
-        fill.setColor(ORANGE);
-        path.reset();
-        if (v > 3.05f || v < -3.05f) {
+        if (Math.abs(v) > 3.05f) {
             // off the scale: arrow at the end
-            float s = v > 0 ? 1f : -1f;
-            float x = cx + s * (half + step * 0.9f);
-            path.moveTo(x + s * m, y + m * 0.7f);
-            path.lineTo(x - s * m * 0.4f, y);
-            path.lineTo(x - s * m * 0.4f, y + m * 1.4f);
+            triangle(c, mid + unit * (v > 0 ? 3.2f : -3.2f), cy + 9 * u, 9 * u, v > 0 ? 0f : 180f, ORANGE);
         } else {
-            float x = cx + v * 3f * step;
-            path.moveTo(x, y);
-            path.lineTo(x - m * 0.75f, y + m * 1.4f);
-            path.lineTo(x + m * 0.75f, y + m * 1.4f);
-        }
-        path.close();
-        c.drawPath(path, fill);
-    }
-
-    private void drawShotsLand(Canvas c) {
-        RectF r = shotsRect;
-        text.setColor(WHITE);
-        String s = shotsLabel();
-        if (s.length() > 0) {
-            textFit(s, BOLD, r.height() * 0.38f, r.width() * 0.9f);
-            centred(c, s, r.centerX(), r.top + r.height() * 0.68f);
-        }
-        text.setColor(focus.equals("MF") ? ORANGE : GREY);
-        if (focus.length() > 0) {
-            textFit(focus, BOLD, r.height() * 0.28f, r.width() * 0.9f);
-            centred(c, focus, r.centerX(), r.top + r.height() * 0.27f);
+            float x = mid + unit * v;
+            tmp.set(x - 1.8f * u, cy + 4 * u, x + 1.8f * u, Math.min(cy + 14 * u, r.bottom - 2.5f * u));
+            box(c, tmp, ORANGE, 0.8f * u);
         }
     }
 
-    private void drawStrip(Canvas c) {
-        float cy = g.strip / 2f;
-        float size = g.strip * 0.44f;
-        text.setTypeface(BOLD);
-        text.setTextSize(size);
-        text.setTextAlign(Paint.Align.LEFT);
-        text.setColor(focus.equals("MF") ? ORANGE : WHITE);
-        centred(c, focus, px(12), cy);
-        String m = movieLabel();
-        if (m.length() > 0) {
-            text.setTextAlign(Paint.Align.CENTER);
-            float w = text.measureText(m);
-            float x = g.w / 2f;
-            text.setColor(GREY);
-            centred(c, m, x + size * 0.45f, cy);
-            fill.setColor(RED);
-            c.drawCircle(x - w / 2f - size * 0.15f, cy, size * 0.24f, fill);
+    /** The +/- symbol of exposure compensation. */
+    private void drawCompensation(Canvas c, float cx, float cy, float k, int color) {
+        tmp.set(cx - k, cy - k, cx + k, cy + k);
+        box(c, tmp, color, k * 0.2f);
+        stroke.setColor(BLACK);
+        stroke.setStrokeWidth(k * 0.17f);
+        c.drawLine(cx - k * 0.75f, cy + k * 0.75f, cx + k * 0.75f, cy - k * 0.75f, stroke);
+        c.drawLine(cx - k * 0.72f, cy - k * 0.38f, cx - k * 0.08f, cy - k * 0.38f, stroke);
+        c.drawLine(cx - k * 0.4f, cy - k * 0.7f, cx - k * 0.4f, cy - k * 0.06f, stroke);
+        c.drawLine(cx + k * 0.1f, cy + k * 0.45f, cx + k * 0.7f, cy + k * 0.45f, stroke);
+    }
+
+    /** A drawing, or one or two lines of text. */
+    private void drawChoice(Canvas c, Choice v, float cx, float cy, float width, int color) {
+        float u = g.u;
+        if (v.icon != Glyph.NONE) {
+            Glyph.draw(c, v.icon, v.tag, cx, cy, Math.min(25 * u, width), color);
+            return;
         }
-        text.setColor(WHITE);
-        text.setTextAlign(Paint.Align.RIGHT);
-        centred(c, shotsLabel(), g.w - px(12), cy);
-        text.setTextAlign(Paint.Align.CENTER);
+        int cut = v.text.indexOf('\n');
+        if (cut < 0) {
+            put(c, v.text, cx, cy, 15 * u, color, width - 6 * u);
+        } else {
+            put(c, v.text.substring(0, cut), cx, cy - 7 * u, 13 * u, color, width - 6 * u);
+            put(c, v.text.substring(cut + 1), cx, cy + 7 * u, 13 * u, color, width - 6 * u);
+        }
     }
 
     @Override
@@ -1365,15 +1538,37 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
     }
 
     private void paintOver(Canvas c) {
+        float u = g.u;
         for (Icon i : icons) {
-            if (i.view.getVisibility() == View.VISIBLE && hasLabel(i.r)) {
-                text.setColor(recording || !i.view.isEnabled() ? DIM : GREY);
-                textFit(i.label, REGULAR, 11f * d, i.r.width() * 0.94f);
-                c.drawText(i.label, i.r.centerX(), i.r.bottom - 5f * d, text);
+            if (i.view.getVisibility() != View.VISIBLE || i.r.isEmpty() || i.shown == null) {
+                continue;
             }
+            boolean on = i.view.isEnabled() && !recording;
+            boolean open = quick != null && quick.icon == i;
+            boolean label = !g.land && i.r.height() >= 46 * u && i.r.width() >= 44 * u;
+            float cy = i.r.exactCenterY() - (label ? 7 * u : 0);
+            int color = open ? ORANGE : !on || i.shown.icon == Glyph.PHOTO_OFF ? DIM : WHITE;
+            drawChoice(c, i.shown, i.r.exactCenterX(), cy, i.r.width(), color);
+            if (label) {
+                text.setColor(on ? GREY : DIM);
+                textFit(i.label, REGULAR, 11f * u, i.r.width() * 0.94f);
+                c.drawText(i.label, i.r.exactCenterX(), i.r.bottom - 6 * u, text);
+            }
+            if (open) {
+                tmp.set(i.r);
+                tmp.inset(u, u);
+                frame(c, tmp, ORANGE, 2.2f * u, 4 * u);
+            }
+        }
+        if (g.land) {
+            put(c, "INFO", infoButton.getLeft() + infoButton.getWidth() / 2f, infoButton.getTop() + infoButton.getHeight() / 2f,
+                    12 * u, info == 0 ? WHITE : ORANGE, infoButton.getWidth());
         }
         if (dialId != 0) {
             drawDial(c);
+        }
+        if (quick != null) {
+            quick.draw(c);
         }
         if (review != null) {
             drawReview(c);
@@ -1385,36 +1580,30 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
     /** An odd number of values fits exactly between the arrows, so none is cut in half. */
     private float spacing() {
         float free = dialRect.width() - 2 * arrow();
-        int n = (int) (free / px(70));
+        int n = (int) (free / (56 * g.u));
         n = n % 2 == 0 ? n - 1 : n;
         return free / Math.max(3, n);
     }
 
     private float arrow() {
-        return px(44);
+        return 32 * g.u;
     }
 
+    /** The values move under a frame that stays in the middle. */
     private void drawDial(Canvas c) {
+        float u = g.u;
         RectF r = dialRect;
-        fill.setColor(0xE80C0C0E);
-        c.drawRect(r, fill);
-        fill.setColor(ORANGE);
-        c.drawRect(r.left, r.top, r.right, r.top + 2f * d, fill);
-
-        text.setColor(GREY);
-        textFit(title(dialId), REGULAR, 13f * d, r.width() * 0.9f);
-        c.drawText(title(dialId), r.centerX(), r.top + 18f * d, text);
+        box(c, r, g.land ? 0xB4000000 : 0xD20C0C0E, 5 * u);
 
         float cx = r.centerX();
-        float cy = r.top + r.height() * 0.62f;
+        float cy = r.centerY();
         float sp = spacing();
         float left = r.left + arrow();
         float right = r.right - arrow();
-
-        c.save();
-        c.clipRect(left, r.top, right, r.bottom);
         int n = dialItems.size();
         int near = Math.round(dialPos);
+        c.save();
+        c.clipRect(left, r.top, right, r.bottom);
         for (int i = 0; i < n; i++) {
             float x = cx + (i - dialPos) * sp;
             if (x < left - sp || x > right + sp) {
@@ -1423,32 +1612,15 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             float dist = Math.min(1f, Math.abs(i - dialPos));
             String s = label(dialId, dialItems.get(i));
             text.setColor(i == near ? ORANGE : WHITE);
-            textFit(s, BOLD, (26f - 8f * dist) * d, sp * 0.92f);
+            textFit(s, i == near ? BOLD : REGULAR, (21f - 5f * dist) * u, sp - 8 * u);
             centred(c, s, x, cy);
-            stroke.setColor(i == near ? ORANGE : LINE);
-            stroke.setStrokeWidth(2f * d);
-            c.drawLine(x, r.bottom - 9f * d, x, r.bottom - 2f * d, stroke);
-            for (int k = 1; k < 4 && i < n - 1; k++) {
-                float t = x + sp * k / 4f;
-                stroke.setColor(FAINT);
-                c.drawLine(t, r.bottom - 6f * d, t, r.bottom - 2f * d, stroke);
-            }
         }
         c.restore();
-
-        arrowHead(c, r.left + arrow() / 2f, cy, -1f, near > 0);
-        arrowHead(c, r.right - arrow() / 2f, cy, 1f, near < n - 1);
-    }
-
-    private void arrowHead(Canvas c, float x, float y, float s, boolean on) {
-        float k = 9f * d;
-        fill.setColor(on ? WHITE : LINE);
-        path.reset();
-        path.moveTo(x + s * k * 0.8f, y);
-        path.lineTo(x - s * k * 0.6f, y - k);
-        path.lineTo(x - s * k * 0.6f, y + k);
-        path.close();
-        c.drawPath(path, fill);
+        tmp.set(cx - sp / 2f + u, r.top + 5 * u, cx + sp / 2f - u, r.bottom - 5 * u);
+        frame(c, tmp, ORANGE, 1.8f * u, 4 * u);
+        frame(c, r, EDGE, 1.1f * u, 5 * u);
+        triangle(c, r.left + arrow() / 2f, cy, 12 * u, 180f, near > 0 ? ORANGE : DIM);
+        triangle(c, r.right - arrow() / 2f, cy, 12 * u, 0f, near < n - 1 ? ORANGE : DIM);
     }
 
     private boolean loadDial() {
@@ -1480,6 +1652,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             dialId = 0;
         }
         keepDial();
+        takeKeys(dialId != 0);
         invalidate();
     }
 
@@ -1496,6 +1669,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         dialPending = false;
         dialDrag = false;
         dialId = 0;
+        takeKeys(quick != null);
         invalidate();
     }
 
@@ -1600,6 +1774,226 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         a.doAction(dialId, v);
     }
 
+    // ------------------------------------------------------------------- strip
+
+    /** The tile that was touched: the list that opens next belongs to it. */
+    private Icon asked;
+    private Quick quick;
+
+    /** A list of the original app, shown as a strip over the bottom of the screen. */
+    private final class Quick {
+        final Dialog dialog;
+        final ListView list;
+        final Icon icon;
+        final ArrayList<Choice> choices = new ArrayList<Choice>();
+        final RectF r = new RectF();
+        private int cols = 1;
+        private float cw, ch;
+        private int down = -1;
+
+        Quick(Dialog dialog, ListView list, Icon icon) {
+            this.dialog = dialog;
+            this.list = list;
+            this.icon = icon;
+            for (int i = 0; i < list.getCount(); i++) {
+                choices.add(Choice.of(icon.setting, menu(i).getName()));
+            }
+        }
+
+        private Menu menu(int i) {
+            return (Menu) list.getAdapter().getItem(i);
+        }
+
+        void place() {
+            float u = g.u;
+            float left = g.land ? columns() : 4 * u;
+            float right = g.land ? g.img.right - columns() : g.w - 4 * u;
+            int n = Math.max(1, choices.size());
+            int fit = Math.max(1, (int) ((right - left - 8 * u) / (54 * u)));
+            int rows = (n + fit - 1) / fit;
+            cols = (n + rows - 1) / rows;
+            cw = Math.min(78 * u, (right - left - 8 * u) / cols);
+            ch = 48 * u;
+            float bottom = g.h - 4 * u;
+            r.set(left, bottom - 34 * u - rows * ch, right, bottom);
+        }
+
+        private void cell(int i, RectF out) {
+            float x = r.centerX() - cols * cw / 2f + i % cols * cw;
+            float y = r.top + 30 * g.u + i / cols * ch;
+            out.set(x + 2 * g.u, y + 2 * g.u, x + cw - 2 * g.u, y + ch - 2 * g.u);
+        }
+
+        private int at(float x, float y) {
+            for (int i = 0; i < choices.size(); i++) {
+                cell(i, tmp);
+                tmp.inset(-2 * g.u, -2 * g.u);
+                if (tmp.contains(x, y)) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        private boolean onClose(float x, float y) {
+            return x > r.right - 44 * g.u && y < r.top + 32 * g.u;
+        }
+
+        void draw(Canvas c) {
+            float u = g.u;
+            box(c, r, g.land ? 0xEE121214 : 0xFF121214, 5 * u);
+            frame(c, r, EDGE, 1.1f * u, 5 * u);
+            int chosen = -1;
+            for (int i = 0; i < choices.size(); i++) {
+                if (menu(i).isSelected()) {
+                    chosen = i;
+                }
+            }
+            float y = r.top + 16 * u;
+            text.setTextAlign(Paint.Align.LEFT);
+            text.setColor(GREY);
+            textFit(icon.label, REGULAR, 14 * u, r.width() * 0.4f);
+            centred(c, icon.label, r.left + 12 * u, y);
+            float x = r.left + 22 * u + text.measureText(icon.label);
+            if (chosen >= 0) {
+                text.setColor(WHITE);
+                String name = choices.get(chosen).name;
+                textFit(name, BOLD, 15 * u, r.right - 44 * u - x);
+                centred(c, name, x, y);
+            }
+            text.setTextAlign(Paint.Align.CENTER);
+            stroke.setColor(GREY);
+            stroke.setStrokeWidth(1.8f * u);
+            float k = 5 * u;
+            float cx = r.right - 18 * u;
+            c.drawLine(cx - k, y - k, cx + k, y + k, stroke);
+            c.drawLine(cx - k, y + k, cx + k, y - k, stroke);
+
+            for (int i = 0; i < choices.size(); i++) {
+                cell(i, tmp);
+                boolean on = i == chosen;
+                box(c, tmp, on || i == down ? 0xFF3A2610 : 0xFF26262A, 4 * u);
+                if (on) {
+                    frame(c, tmp, ORANGE, 2.2f * u, 4 * u);
+                }
+                drawChoice(c, choices.get(i), tmp.centerX(), tmp.centerY(), tmp.width(), WHITE);
+            }
+        }
+
+        void touch(int action, float x, float y) {
+            if (action == MotionEvent.ACTION_DOWN) {
+                down = at(x, y);
+                if (onClose(x, y)) {
+                    closeQuick();
+                }
+            } else if (action == MotionEvent.ACTION_UP) {
+                int i = down;
+                down = -1;
+                // the original code switches its list off until the camera has answered
+                if (i >= 0 && i == at(x, y) && list.isEnabled() && !busy()) {
+                    playSoundEffect(android.view.SoundEffectConstants.CLICK);
+                    list.getOnItemClickListener().onItemClick(list, null, i, i);
+                }
+            } else if (action == MotionEvent.ACTION_CANCEL) {
+                down = -1;
+            }
+            invalidate();
+        }
+    }
+
+    /** Tells when the original code hides or closes its list. */
+    private static final class Watch extends View {
+        private final ReflexHud hud;
+        private final Dialog dialog;
+
+        Watch(ReflexHud hud, Dialog dialog) {
+            super(hud.a);
+            this.hud = hud;
+            this.dialog = dialog;
+        }
+
+        @Override
+        protected void onWindowVisibilityChanged(int visibility) {
+            super.onWindowVisibilityChanged(visibility);
+            if (visibility == GONE) {
+                hud.quickGone(dialog);
+            }
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            hud.quickGone(dialog);
+        }
+    }
+
+    /**
+     * The list has just been filled and is about to show. Its window stays open for the
+     * original code, but empty and out of the way: the strip is drawn here.
+     */
+    private boolean openQuick(Dialog dialog, ListView list) {
+        Icon icon = asked;
+        asked = null;
+        if (icon == null || icon.setting == 0 || list.getCount() == 0 || getWindowToken() == null) {
+            return false;
+        }
+        Quick q = new Quick(dialog, list, icon);
+        dialog.setContentView(new Watch(this, dialog));
+        Window w = dialog.getWindow();
+        w.setBackgroundDrawable(new ColorDrawable(0));
+        w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
+        w.setWindowAnimations(0);
+        w.setLayout(1, 1);
+        w.getDecorView().setAlpha(0f);
+        quick = q;
+        q.place();
+        takeKeys(true);
+        invalidate();
+        return true;
+    }
+
+    private void closeQuick() {
+        Quick q = quick;
+        quick = null;
+        if (q != null) {
+            takeKeys(dialId != 0);
+            q.dialog.dismiss();
+            invalidate();
+        }
+    }
+
+    private void quickGone(Dialog dialog) {
+        if (quick != null && quick.dialog == dialog) {
+            quick = null;
+            takeKeys(dialId != 0);
+            invalidate();
+        }
+    }
+
+    /** The back key closes the ruler or the strip before it leaves the viewfinder. */
+    private void takeKeys(boolean on) {
+        setFocusableInTouchMode(on);
+        if (on) {
+            requestFocus();
+        } else {
+            clearFocus();
+        }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && (quick != null || dialId != 0)) {
+            if (e.getAction() == KeyEvent.ACTION_UP) {
+                closeDial();
+                closeQuick();
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
     // -------------------------------------------------------------------- touch
 
     @Override
@@ -1612,12 +2006,18 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
                 closeReview();
             }
         }
-        return dialId != 0 && dialRect.contains(e.getX(), e.getY());
+        float x = e.getX();
+        float y = e.getY();
+        if (quick != null) {
+            return quick.r.contains(x, y);
+        }
+        return dialId != 0 && dialRect.contains(x, y);
     }
 
     private Param paramAt(float x, float y) {
         for (Param p : params) {
-            if (p.r.contains(x, y)) {
+            float more = (p.id == MODE ? 7 : 2) * g.u;
+            if (!p.r.isEmpty() && x >= p.r.left - more && x < p.r.right + more && y >= p.r.top - more && y < p.r.bottom + more) {
                 return p;
             }
         }
@@ -1634,14 +2034,33 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         }
     }
 
+    private boolean quickTouched;
+
     private boolean touch(MotionEvent e) {
         if (review != null) {
             return touchReview(e);
         }
         float x = e.getX();
         float y = e.getY();
+        if (quickTouched && e.getActionMasked() != MotionEvent.ACTION_DOWN) {
+            if (quick != null) {
+                quick.touch(e.getActionMasked(), x, y);
+            }
+            return true;
+        }
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                quickTouched = quick != null && quick.r.contains(x, y);
+                if (quickTouched) {
+                    a.hudTimer(7);
+                    quick.touch(MotionEvent.ACTION_DOWN, x, y);
+                    return true;
+                }
+                if (quick != null) {
+                    // a tap elsewhere only closes the strip
+                    closeQuick();
+                    return true;
+                }
                 if (dialId != 0 && dialRect.contains(x, y)) {
                     keepDial();
                     stopAnim();
@@ -1751,81 +2170,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         return false;
     }
 
-    /** A small picture: orange when the review is on, grey and crossed out when it is off. */
-    static final class PhotoGlyph extends Drawable {
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path path = new Path();
-        private final RectF r = new RectF();
-        private final float d;
-        private boolean on;
-
-        PhotoGlyph(float d, boolean on) {
-            this.d = d;
-            this.on = on;
-        }
-
-        void set(boolean on) {
-            this.on = on;
-            invalidateSelf();
-        }
-
-        @Override
-        public void draw(Canvas c) {
-            Rect b = getBounds();
-            float u = Math.min(b.width(), b.height()) / 48f;
-            float cx = b.exactCenterX();
-            float cy = b.exactCenterY();
-            p.setColor(on ? ORANGE : GREY);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(2.4f * u);
-            r.set(cx - 14f * u, cy - 10.5f * u, cx + 14f * u, cy + 10.5f * u);
-            c.drawRoundRect(r, 2.5f * u, 2.5f * u, p);
-            p.setStyle(Paint.Style.FILL);
-            c.drawCircle(cx - 7f * u, cy - 4.5f * u, 2.3f * u, p);
-            path.reset();
-            path.moveTo(cx - 11.5f * u, cy + 8f * u);
-            path.lineTo(cx - 5f * u, cy + 0.5f * u);
-            path.lineTo(cx - 1.5f * u, cy + 4f * u);
-            path.lineTo(cx + 4.5f * u, cy - 4f * u);
-            path.lineTo(cx + 11.5f * u, cy + 8f * u);
-            path.close();
-            c.drawPath(path, p);
-            if (!on) {
-                p.setStyle(Paint.Style.STROKE);
-                p.setColor(TILE);
-                p.setStrokeWidth(6f * u);
-                c.drawLine(cx - 13f * u, cy + 14f * u, cx + 13f * u, cy - 14f * u, p);
-                p.setColor(GREY);
-                p.setStrokeWidth(2.4f * u);
-                c.drawLine(cx - 13f * u, cy + 14f * u, cx + 13f * u, cy - 14f * u, p);
-            }
-        }
-
-        @Override
-        public int getIntrinsicWidth() {
-            return Math.round(48f * d);
-        }
-
-        @Override
-        public int getIntrinsicHeight() {
-            return Math.round(48f * d);
-        }
-
-        @Override
-        public void setAlpha(int alpha) {
-        }
-
-        @Override
-        public void setColorFilter(ColorFilter f) {
-        }
-
-        @Override
-        public int getOpacity() {
-            return PixelFormat.TRANSLUCENT;
-        }
-    }
-
-    /** Dark rounded tile; orange frame while pressed. */
+    /** Dark rounded tile, with a frame unless line is 0; orange while pressed. */
     static final class Tile extends Drawable {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
@@ -1850,6 +2195,9 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             p.setStyle(Paint.Style.FILL);
             p.setColor(down ? 0xFF3A2610 : fill);
             c.drawRoundRect(r, 4f * d, 4f * d, p);
+            if (line == 0 && !down) {
+                return;
+            }
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(down ? 2f * d : Math.max(1f, d));
             p.setColor(down ? ORANGE : on ? line : FAINT);
