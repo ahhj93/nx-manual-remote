@@ -21,7 +21,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PatternMatcher;
 import android.provider.Settings;
-import io.github.ahhj93.nxmanualremote.cam.Camera;
+import io.github.ahhj93.nxmanualremote.cam.Contact;
 import java.io.IOException;
 import java.net.Inet4Address;
 import java.util.ArrayList;
@@ -62,11 +62,16 @@ final class Wifi {
 
         /** "AP_SSC_NX3000_0-AB:CD:EF" is an NX3000. */
         String name() {
-            String s = ssid.substring(PREFIX.length());
+            String s = ssid.startsWith(PREFIX) ? ssid.substring(PREFIX.length()) : ssid;
             int cut = s.indexOf('_');
             cut = cut < 0 ? s.indexOf('-') : cut;
             return cut > 0 ? s.substring(0, cut) : s;
         }
+    }
+
+    /** The first cameras do not write AP_SSC_ before their name. */
+    static boolean isCamera(String ssid) {
+        return ssid.startsWith(PREFIX) || ssid.matches("(NX|WB|ST|DV|EX|MV)\\d{1,4}[A-Z]?[_-].*");
     }
 
     /** Since Android 10 the phone looks for the camera itself. */
@@ -88,6 +93,7 @@ final class Wifi {
     private int added = -1;
     private boolean moved;
     private WifiManager.WifiLock awake;
+    private WifiManager.MulticastLock hearing;
 
     Wifi(Context c, Listener listener) {
         this.c = c.getApplicationContext();
@@ -193,7 +199,7 @@ final class Wifi {
             return;
         }
         for (ScanResult r : all) {
-            if (r.SSID != null && r.SSID.startsWith(PREFIX)) {
+            if (r.SSID != null && isCamera(r.SSID)) {
                 boolean known = false;
                 for (Spot s : spots) {
                     known |= s.ssid.equals(r.SSID);
@@ -395,8 +401,8 @@ final class Wifi {
         }
         WifiInfo info = wm.getConnectionInfo();
         String ssid = info == null || info.getSSID() == null ? "" : info.getSSID().replace("\"", "");
-        boolean named = !PANEL && ssid.startsWith(PREFIX);
-        boolean other = !PANEL && ssid.length() > 0 && !ssid.contains("unknown ssid") && !ssid.startsWith(PREFIX);
+        boolean named = !PANEL && isCamera(ssid);
+        boolean other = !PANEL && ssid.length() > 0 && !ssid.contains("unknown ssid") && !isCamera(ssid);
         Journal.d("wifi: on " + n + (other ? ", another network" : ", " + ssid + ", " + phone + " to " + camera));
         final int now = round;
         if ((phone.length() == 0 || other && joining != null) && turn < 20) {
@@ -417,7 +423,7 @@ final class Wifi {
         final String to = camera;
         final String from = phone;
         // a network without a name may be the one of the house: see whether a camera answers there
-        final boolean sure = named || PANEL && sought || phone.startsWith("192.168.107.");
+        final boolean sure = named || PANEL && sought || phone.matches("192\\.168\\.10[2-7]\\..*");
         final int turns = joining != null ? 8 : 1;
         if (sure) {
             joining = null;
@@ -431,7 +437,7 @@ final class Wifi {
                 // the camera may still be starting its mode
                 for (int i = 0; i < turns && !ok && now == round; i++) {
                     try {
-                        Camera.probe(to);
+                        Contact.probe(to);
                         ok = true;
                     } catch (IOException e) {
                         Journal.d("wifi: " + to + ", " + e.getMessage());
@@ -485,6 +491,18 @@ final class Wifi {
                 awake = wm.createWifiLock(PANEL ? lowLatency : WifiManager.WIFI_MODE_FULL_HIGH_PERF, Journal.TAG);
                 awake.setReferenceCounted(false);
             }
+            if (hearing == null && on) {
+                // the older cameras tell this way that they were turned
+                hearing = wm.createMulticastLock(Journal.TAG);
+                hearing.setReferenceCounted(false);
+            }
+            if (hearing != null && on != hearing.isHeld()) {
+                if (on) {
+                    hearing.acquire();
+                } else {
+                    hearing.release();
+                }
+            }
             if (awake != null && on != awake.isHeld()) {
                 if (on) {
                     awake.acquire();
@@ -525,7 +543,7 @@ final class Wifi {
         List<WifiConfiguration> known = wm.getConfiguredNetworks();
         if (known != null) {
             for (WifiConfiguration w : known) {
-                if (w.SSID == null || !w.SSID.startsWith("\"" + PREFIX)) {
+                if (w.SSID == null || !isCamera(w.SSID.replace("\"", ""))) {
                     wm.enableNetwork(w.networkId, false);
                 }
             }

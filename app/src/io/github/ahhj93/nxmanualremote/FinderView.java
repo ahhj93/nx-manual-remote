@@ -102,6 +102,8 @@ final class FinderView extends View {
     private final RectF pic = new RectF();
     private final RectF stream = new RectF();
     private int shutterCol, topBar, bar, ctrlTop;
+    /** The camera lets the phone choose at least one of the speed, the aperture, the exposure and the ISO. */
+    private boolean exposure;
     private int degrees;
 
     private final RectF shutter = new RectF(), record = new RectF(), thumb = new RectF(), infoButton = new RectF();
@@ -130,16 +132,27 @@ final class FinderView extends View {
         }
         boolean turned = degrees % 180 != 0;
         land = w > h;
+        exposure = false;
+        for (int i = 1; i < params.length; i++) {
+            exposure |= cam.has(params[i].id);
+        }
+        icons.clear();
+        for (Icon i : everyIcon) {
+            i.r.setEmpty();
+            if (i.id == null || cam.has(i.id)) {
+                icons.add(i);
+            }
+        }
         if (land) {
             u = Math.min(h / 360f, 1.35f * d);
             shutterCol = Math.min(px(84), w / 7);
-            bar = Math.round(40 * u);
+            bar = exposure ? Math.round(40 * u) : 0;
             img.set(0, 0, w - shutterCol, h);
             ctrlTop = h;
         } else {
             u = Math.min(w / 360f, 1.35f * d);
             topBar = Math.min(px(36), Math.round(h * 0.055f));
-            bar = Math.round(52 * u);
+            bar = exposure ? Math.round(52 * u) : 0;
             int ctrl = clamp(Math.round(h * 0.125f), px(72), px(104));
             int ih = turned ? Math.min(w * 4 / 3, h - topBar - ctrl - px(196)) : w * 3 / 4;
             img.set(0, topBar, w, topBar + Math.max(ih, px(80)));
@@ -202,14 +215,30 @@ final class FinderView extends View {
         r.set(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2);
     }
 
+    private void top(float y) {
+        if (cam.has(Setting.MODE)) {
+            params[0].r.set(8 * u, y, 46 * u, y + 28 * u);
+        } else {
+            params[0].r.set(2 * u, y, 2 * u, y + 28 * u); // only the line of what stands beside it
+        }
+    }
+
     /** The exposure bar: speed, aperture, scale and ISO, between x and x + width. */
     private void layoutBar(float x, float width, float top, float bottom) {
         float gap = 4 * u;
         float[] weight = {118, 80, 188, 118};
-        float unit = (width + gap) / 504f;
+        float sum = 0;
         for (int i = 0; i < weight.length; i++) {
-            params[i + 1].r.set(x, top, x + weight[i] * unit - gap, bottom);
-            x += weight[i] * unit;
+            weight[i] = cam.has(params[i + 1].id) ? weight[i] : 0;
+            sum += weight[i];
+        }
+        float unit = sum == 0 ? 0 : Math.min((width + gap) / sum, 1.6f * u);
+        x += (width + gap - unit * sum) / 2;
+        for (int i = 0; i < weight.length; i++) {
+            if (weight[i] > 0) {
+                params[i + 1].r.set(x, top, x + weight[i] * unit - gap, bottom);
+                x += weight[i] * unit;
+            }
         }
     }
 
@@ -219,18 +248,18 @@ final class FinderView extends View {
         float margin = 6 * u;
         float top = 41 * u;
         float step = Math.min((h - bar - 2 * u - top) / 6f, 56 * u);
-        for (int i = 0; i < icons.length; i++) {
+        for (int i = 0; i < icons.size(); i++) {
             if (!showSettings()) {
-                icons[i].r.setEmpty();
+                icons.get(i).r.setEmpty();
                 continue;
             }
             float x = i < 6 ? margin : img.right - margin - cw;
             float y = top + i % 6 * step;
-            icons[i].r.set(x, y, x + cw, y + step - 5 * u);
+            icons.get(i).r.set(x, y, x + cw, y + step - 5 * u);
         }
         // exposure: the mode at the top, the rest at the bottom
         if (showExposure()) {
-            params[0].r.set(8 * u, 6 * u, 46 * u, 34 * u);
+            top(6 * u);
             layoutBar(6 * u, img.right - 12 * u, h - bar + 2 * u, h - 4 * u);
         }
         // beside the image: photos, information, release button, movie
@@ -259,20 +288,20 @@ final class FinderView extends View {
     private void layoutPort() {
         float gap = px(3);
         float my = (topBar - 28 * u) / 2f;
-        params[0].r.set(8 * u, my, 46 * u, my + 28 * u);
+        top(my);
         layoutBar(4 * u, w - 8 * u, img.bottom + 4 * u, img.bottom + bar);
 
         float top = img.bottom + bar + gap;
         int cols = ctrlTop - top < px(180) ? 6 : 4;
-        int rows = (icons.length + cols - 1) / cols;
+        int rows = (icons.size() + cols - 1) / cols;
         float unit = Math.min((ctrlTop - top) / rows, 76 * u);
         float y0 = top + (ctrlTop - top - unit * rows) / 2f;
         float cw = (w - 2f * gap) / cols;
         float half = gap / 2f + 0.5f * u;
-        for (int i = 0; i < icons.length; i++) {
+        for (int i = 0; i < icons.size(); i++) {
             float x = gap + i % cols * cw;
             float y = y0 + i / cols * unit;
-            icons[i].r.set(x + half, y + half, x + cw - half, y + unit - half);
+            icons.get(i).r.set(x + half, y + half, x + cw - half, y + unit - half);
         }
         int ch = h - ctrlTop;
         float cy = ctrlTop + ch / 2f;
@@ -292,7 +321,12 @@ final class FinderView extends View {
     }
 
     private boolean zooms() {
-        return state.powerZoom() && cam.can("StartZoom") && cam.can("StopZoom");
+        return cam.zooms();
+    }
+
+    /** Whether a finger can choose where to focus. */
+    private boolean pointed() {
+        return cam.can("touchAF") || cam.can("touchAFPoint");
     }
 
     // ------------------------------------------------------------------------- state
@@ -322,7 +356,8 @@ final class FinderView extends View {
         new Param(Setting.EV), new Param(Setting.ISO)};
 
     /** Upright: three rows of four. On its side: the first six on the left, the others on the right. */
-    private final Icon[] icons = {
+    private final List<Icon> icons = new ArrayList<Icon>();
+    private final Icon[] everyIcon = {
         new Icon(Setting.AREA, Ui.tr("Zone AF", "AF area")),
         new Icon(Setting.TOUCH, Ui.tr("AF tactile", "Touch AF")),
         new Icon(Setting.DRIVE, Ui.tr("Acquisition", "Drive")),
@@ -663,9 +698,10 @@ final class FinderView extends View {
         float bottom = land ? r.bottom : Math.min(r.bottom, cy + bh * k / 2f + line);
         fill.setColor(0x99000000);
         c.drawRect(r.left, bottom - line, r.right, bottom, fill);
-        String s = label(Setting.SHUTTER, state.current(Setting.SHUTTER)) + "   " + apertureLabel(state.current(Setting.APERTURE)) + "   ISO "
-                + label(Setting.ISO, state.current(Setting.ISO)) + (review.notSaved != null ? "   " + Ui.tr("pas enregistrée", "not saved")
-                : review.saved != null ? "   " + Ui.tr("enregistrée", "saved") : "");
+        String s = !exposure ? review.name : label(Setting.SHUTTER, state.current(Setting.SHUTTER)) + "   " + apertureLabel(state.current(Setting.APERTURE))
+                + "   ISO " + label(Setting.ISO, state.current(Setting.ISO));
+        s += review.small ? "   " + Ui.tr("copie réduite", "small copy") : "";
+        s += review.notSaved != null ? "   " + Ui.tr("pas enregistrée", "not saved") : review.saved != null ? "   " + Ui.tr("enregistrée", "saved") : "";
         text.setColor(review.notSaved != null ? ORANGE : WHITE);
         textFit(s, Ui.BOLD, 17f * u, r.width() * 0.9f);
         centred(c, s, r.centerX(), bottom - line / 2f);
@@ -784,7 +820,7 @@ final class FinderView extends View {
             return;
         }
         Camera.Focus f = cam.focus();
-        boolean multi = state.current(Setting.AREA).toUpperCase(Locale.ENGLISH).startsWith("MULTI");
+        boolean multi = !pointed() || state.current(Setting.AREA).toUpperCase(Locale.ENGLISH).startsWith("MULTI");
         boolean recent = SystemClock.elapsedRealtime() < focusShownUntil || cam.phase() == Camera.Phase.FOCUSED;
         int color = f == Camera.Focus.BUSY ? ORANGE : f == Camera.Focus.GOOD && recent ? Ui.GREEN : f == Camera.Focus.BAD && recent ? RED : 0xB0FFFFFF;
         float hw = 24 * u;
@@ -864,18 +900,20 @@ final class FinderView extends View {
         RectF m = params[0].r;
         float cy = m.centerY();
         int glass = land ? GLASS : Ui.TILE;
-        int color = color(params[0]);
-        box(c, m, glass, 3 * u);
-        frame(c, m, color, 1.4f * u, 3 * u);
-        put(c, label(Setting.MODE, cam.value(Setting.MODE)), m.centerX(), cy, 19 * u, color, m.width() - 6 * u);
-
+        float left = m.right + 6 * u;
+        if (!m.isEmpty()) {
+            int color = color(params[0]);
+            box(c, m, glass, 3 * u);
+            frame(c, m, color, 1.4f * u, 3 * u);
+            put(c, label(Setting.MODE, cam.value(Setting.MODE)), m.centerX(), cy, 19 * u, color, m.width() - 6 * u);
+        }
         if (cam.phase() == Camera.Phase.RECORDING) {
-            drawRecording(c, 52 * u, cy);
+            drawRecording(c, left, cy);
         } else if (state.shots() >= 0) {
             String n = "[" + state.shots() + "]";
             text.setTypeface(Ui.REGULAR);
             text.setTextSize(15 * u);
-            tmp.set(52 * u, m.top + 2 * u, 68 * u + text.measureText(n), m.bottom - 2 * u);
+            tmp.set(left, m.top + 2 * u, left + 16 * u + text.measureText(n), m.bottom - 2 * u);
             box(c, tmp, glass, 3 * u);
             text.setColor(WHITE);
             centred(c, n, tmp.centerX(), cy);
@@ -904,6 +942,9 @@ final class FinderView extends View {
         for (int i = 1; i < params.length; i++) {
             Param p = params[i];
             RectF r = p.r;
+            if (r.isEmpty()) {
+                continue;
+            }
             boolean sel = dialId == p.id || pressed == p;
             int color = color(p);
             box(c, r, land ? BLOCK : Ui.TILE, 4 * u);
@@ -1608,6 +1649,10 @@ final class FinderView extends View {
         }
         if (state.manualFocus()) {
             say(Ui.tr("L'objectif est en mise au point manuelle", "The lens is in manual focus"));
+            return;
+        }
+        if (!pointed()) {
+            say(Ui.tr("Cet appareil choisit lui-même où faire la mise au point", "This camera chooses where to focus by itself"));
             return;
         }
         String option = cam.value(Setting.TOUCH).toUpperCase(Locale.ENGLISH);

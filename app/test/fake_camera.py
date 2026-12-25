@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A fake NX3000 to try the app without a camera. See docs/PROTOCOL.md.
+"""Fake cameras to try the app without a real one. See docs/PROTOCOL.md.
 
     fake_camera.py --host 192.168.107.1 --photo photo.jpg --video live.h264
 
@@ -14,11 +14,14 @@ p.add_argument('--host', default='192.168.107.1')
 p.add_argument('--log')
 p.add_argument('--photo')
 p.add_argument('--video')
-p.add_argument('--mode', default='RVF', help='what the camera says about itself')
+p.add_argument('--model', default='NX3000', choices=['NX3000', 'NX1000', 'WB250F', 'NX300'],
+               help='the last three have no server on port 7788; the settings of the exposure are only on the first')
+p.add_argument('--mode', default='RVF', choices=['RVF', 'MobileLink', 'SelectivePush', 'AutoShare'])
+p.add_argument('--files', type=int, default=230, help='photos on the card, in MobileLink mode')
 p.add_argument('--default', action='append', default=[], help='DriveValue=Continuous')
 p.add_argument('--zoom', type=int, default=0)
 p.add_argument('--slow', type=float, default=0, help='seconds before the answer to a setting')
-p.add_argument('--refuse', type=int, default=0, help='status of the first answer to the pairing, e.g. 401')
+p.add_argument('--refuse', type=int, default=0, help='status of the first answers to the pairing, e.g. 401')
 p.add_argument('--ask', type=float, default=0, help='seconds the owner needs to allow the phone')
 p.add_argument('--dark', action='store_true', help='focus fails and the camera leaves')
 p.add_argument('--blurred', action='store_true', help='focus fails')
@@ -28,6 +31,10 @@ p.add_argument('--live', default='end', choices=['end', 'keep', 'stall'],
 p.add_argument('--turn', default='', help='letters of RVF_ROTATION_STATUS sent every 3 s')
 A = p.parse_args()
 
+RECENT = A.model == 'NX3000'
+# how the phone must call itself
+GREETING = 'SEC_RVF_ML_' if RECENT else 'SEC_DSC_' if A.mode == 'MobileLink' else 'SEC_RVF_'
+REFUSALS = [3 if A.refuse else 0]
 T0 = time.time()
 OUT = open(A.log, 'w') if A.log else sys.stdout
 LOCK = threading.Lock()
@@ -47,6 +54,18 @@ ACTIONS = {
     'SetDialMode': 'DialModeValue', 'SetMovieResolution': 'MovieResolutionValue', 'StartRecord': '', 'StopRecord': '',
     'StartShot': 'DriveValue', 'StopShot': 'DriveValue', 'StartZoom': 'ZoomDirection', 'StopZoom': 'ZoomDirection',
     'SetFileSave': 'FileSaveValue', 'SetAFArea': 'AFAreaValue', 'touchAFPoint': 'AFPOSITION', 'HeartBeat': 'Duration'}
+BROWSE = 'ObjectID BrowseFlag Filter StartingIndex RequestedCount SortCriteria'
+if A.model == 'NX1000':
+    ACTIONS = {'Browse': BROWSE, 'GetIP': '', 'GetInfomation': '', 'SetResolution': 'RESOLUTION', 'ZoomIN': '', 'ZoomOUT': '', 'MULTIAF': '',
+               'Shot': '', 'ShotWithGPS': 'GPSINFO', 'ReleaseSelfTimer': 'RELEASETIMER', 'SetLED': 'LEDTIME', 'SetFlash': 'FLASHMODE'}
+elif A.model == 'WB250F':
+    ACTIONS = {'GetInfomation': '', 'AF': '', 'AFRELEASE': '', 'Shot': 'REQUESTIMAGE', 'ZoomIN': '', 'ZoomOUT': '', 'SetFlash': 'FLASHMODE',
+               'SetStreamQuality': 'Quality'}
+elif A.model == 'NX300':
+    ACTIONS = {'Browse': BROWSE}
+else:
+    ACTIONS['Browse'] = BROWSE
+    ACTIONS['SetTotalCopyItems'] = 'TotalNumber'
 
 
 def options(values, tag='S'):
@@ -68,6 +87,19 @@ PHOTO = [8842]
 GONE = threading.Event()
 SHOOTING = threading.Event()
 SUBSCRIBER = []
+
+
+def old_information():
+    """What the cameras before 2014 say: photo sizes, flash, zoom."""
+    sizes = ''.join('<Resolution><Width>%s</Width><Height>%s</Height></Resolution>' % tuple(s.split()[0].split('x')) for s in SIZES[:4])
+    zoom = '<ZoomInfo><DefaultZoom>%d</DefaultZoom><MaxZoom>%d</MaxZoom><MinZoom>0</MinZoom></ZoomInfo>' % (ZOOM[0], A.zoom or (18 if A.model == 'WB250F' else 1))
+    return ('<GETINFORMATIONRESULT>' + ('<Version>DSC_1.0</Version>' if A.model == 'WB250F' else '')
+            + '<Resolutions>%s<Default>%s</Default></Resolutions>' % (sizes, NOW['RESOLUTION'])
+            + '<Flash>%s<Defaultflash>%s</Defaultflash></Flash>' % (options(['off', 'auto', 'fillin'], 'Support'), NOW['FLASHMODE'].lower())
+            + zoom + '<AVAILSHOTS>%d</AVAILSHOTS><ROTATION>1</ROTATION></GETINFORMATIONRESULT>' % SHOTS[0])
+
+
+ZOOM = [0]
 
 
 def information():
@@ -107,12 +139,14 @@ def urls():
             '</QualityLowUrl></StreamUrl>' % (A.host, A.host))
 
 
-DESCRIPTION = ('<?xml version="1.0"?>\n<root xmlns="urn:schemas-upnp-org:device-1-0"><device><friendlyName>[Camera]NX3000</friendlyName><serviceList>'
+UDN = 'uuid:16a65700-0034-1000-8873-000000000000'
+DESCRIPTION = ('<?xml version="1.0"?>\n<root xmlns="urn:schemas-upnp-org:device-1-0"><device><friendlyName>[Camera]' + A.model
+               + '</friendlyName><UDN>' + UDN + '</UDN><serviceList>'
                '<service><serviceType>urn:schemas-upnp-org:service:ContentDirectory:1</serviceType><controlURL>/smp_4_</controlURL>'
                '<eventSubURL>/smp_5_</eventSubURL><SCPDURL>/smp_3_</SCPDURL></service></serviceList></device></root>')
 SCPD = ('<?xml version="1.0"?>\n<scpd xmlns="urn:schemas-upnp-org:service-1-0"><actionList>'
         + ''.join('<action><name>%s</name><argumentList>%s</argumentList></action>'
-                  % (a, '<argument><name>%s</name><direction>in</direction></argument>' % i if i else '') for a, i in ACTIONS.items())
+                  % (a, ''.join('<argument><name>%s</name><direction>in</direction></argument>' % x for x in i.split())) for a, i in ACTIONS.items())
         + '</actionList></scpd>')
 
 
@@ -123,7 +157,13 @@ class Fault(Exception):
 def run(action, value):
     """The content of the answer."""
     if action == 'GetInfomation':
-        return information() + urls()
+        if A.model == 'NX1000':
+            return old_information() + '<GETIPRESULT>http://%s:7679/livestream.avi</GETIPRESULT>' % A.host
+        return (information() if RECENT else old_information()) + urls()
+    if action in ('ZoomIN', 'ZoomOUT'):
+        time.sleep(0.15)
+        ZOOM[0] = max(0, min(A.zoom or 18, ZOOM[0] + (1 if action == 'ZoomIN' else -1)))
+        return '<CURRENTZOOM>%d</CURRENTZOOM>' % ZOOM[0]
     if action.startswith('Set') or action == 'setTouchAFOption':
         time.sleep(A.slow)
         NOW[ACTIONS[action]] = value
@@ -137,7 +177,7 @@ def run(action, value):
         if action == 'SetISO':
             threading.Thread(target=event, args=('<RVF_EV_SETUP_VALUE>-0.7</RVF_EV_SETUP_VALUE>',)).start()
         return ''
-    if action in ('touchAF', 'MULTIAF'):
+    if action in ('touchAF', 'MULTIAF', 'AF'):
         time.sleep(0.4)
         if A.dark:
             GONE.set()
@@ -225,6 +265,8 @@ def event(properties):
 
 def mode(c):
     q = read(c)
+    if not q:
+        return log('MODE nothing asked')
     bye = 'byebye' in q
     log('MODE', q.split('\r\n')[0], 'byebye' if bye else 'alive')
     time.sleep(0.3)
@@ -237,6 +279,111 @@ def mode(c):
              % ('IDLE' if bye else A.mode, '' if bye else '<e:property><DescriptionURL>http://%s:7676/smp_2_</DescriptionURL></e:property>' % A.host))
     if m and not bye:
         threading.Thread(target=call, daemon=True).start()
+
+
+def envelope(action, result):
+    return ('<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>'
+            '<u:%sResponse xmlns:u="urn:schemas-upnp-org:service:ContentDirectory:1">%s</u:%sResponse></s:Body></s:Envelope>' % (action, result, action))
+
+
+def res(name, kind, more):
+    return '<res protocolInfo="http-get:*:%s"%s>http://%s:7679/%s</res>' % (kind, more, A.host, name)
+
+
+def item(i):
+    """A photo in three sizes, or a movie. Some have no small version."""
+    day = time.strftime('%Y-%m-%d', time.gmtime(1798200000 - (A.files - i) // 40 * 86400))
+    if i % 23 == 22:
+        name, versions = 'SAM_%04d.MP4' % i, res('ORG_%d.MP4' % i, 'video/mp4:*', ' size="%d"' % len(movie()))
+    else:
+        name = 'SAM_%04d.JPG' % i
+        versions = res('ORG_%d.JPG' % i, 'image/jpeg:DLNA.ORG_PN=JPEG_LRG;DLNA.ORG_OP=01', ' size="%d" resolution="5472x3648"' % len(photo()))
+        if i % 7:
+            versions = (res('SM_%d.JPG' % i, 'image/jpeg:DLNA.ORG_PN=JPEG_SM;DLNA.ORG_CI=1', ' resolution="640x480"') + versions
+                        + res('TN_%d.JPG' % i, 'image/jpeg:DLNA.ORG_PN=JPEG_TN;DLNA.ORG_CI=1', ' resolution="160x120"'))
+    return ('<item id="I%d" parentID="D" restricted="1"><dc:title>%s</dc:title><dc:date>%s</dc:date><upnp:class>object.item</upnp:class>%s</item>'
+            % (i, name, day, versions))
+
+
+def browse(values):
+    """The same photos in two folders, as some servers do."""
+    ask = dict(re.findall(r'<(\w+)>([^<]*)', values))
+    first, count = int(ask['StartingIndex']), int(ask['RequestedCount'])
+    if ask['ObjectID'] == '0':
+        every = ['<container id="D%d" parentID="0" childCount="%d"><dc:title>%s</dc:title></container>' % (k, A.files, t)
+                 for k, t in enumerate(['All', 'By date'])]
+    else:
+        every = range(1, A.files + 1)
+    part = every[first:first + count]
+    if ask['ObjectID'] != '0':
+        part = [item(i) for i in part]
+    didl = ('<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" '
+            'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">%s</DIDL-Lite>' % ''.join(part))
+    return ('<Result>%s</Result><NumberReturned>%d</NumberReturned><TotalMatches>%d</TotalMatches><UpdateID>1</UpdateID>'
+            % (didl.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;'), len(part), len(every)))
+
+
+def photo():
+    return open(A.photo, 'rb').read() if A.photo else b'\xff\xd8\xff\xd9'
+
+
+def movie():
+    return b'\0' * 3000000
+
+
+def push(c):
+    """The camera sends two photos and a movie, then leaves."""
+    q = read(c)
+    alive = 'NTS : alive' in q
+    log('PUSH', q.split('\r\n')[0], 'alive' if alive else 'byebye')
+    c.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n')
+    m = re.search(r'Data-Server\s*:\s*([\d.]+):(\d+)', q)
+
+    def send(name, data):
+        s = socket.create_connection((m.group(1), int(m.group(2))), 5)
+        s.sendall(('POST /DCIM/101PHOTO/%s HTTP/1.1\r\nHost: %s\r\nContent-Length: %d\r\nExpect: 100-continue\r\n\r\n' % (name, m.group(1), len(data))).encode())
+        s.settimeout(10)
+        go = s.recv(200)
+        s.sendall(data)
+        log('PUSH', name, go.split(b'\r\n')[0], s.recv(200))
+        s.close()
+
+    def work():
+        time.sleep(1)
+        send('SAM_0001.JPG', photo())
+        send('SAM_0002.JPG', photo())
+        send('SAM_0003.MP4', movie())
+        s = socket.create_connection((m.group(1), int(m.group(2))), 5)
+        s.sendall(b'POST / HTTP/1.1\r\nCommand: Getout\r\nContent-Length: 0\r\n\r\n')
+        log('PUSH Getout', s.recv(200).split(b'\r\n')[0])
+    if m and alive:
+        threading.Thread(target=work, daemon=True).start()
+
+
+def announce(what):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(A.host))
+    s.bind((A.host, 0))
+    kind = 'urn:schemas-upnp-org:service:ConnectionManager:1'
+    s.sendto(('NOTIFY * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nLOCATION: http://%s:7676/smp_2_\r\nNT: %s\r\nNTS: %s\r\nUSN: %s::%s\r\n\r\n'
+              % (A.host, kind, what, UDN, kind)).encode(), ('239.255.255.250', 1900))
+    s.close()
+    log('ANNOUNCED', what)
+
+
+def search(port, place):
+    """Answers those who look for a camera."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(('239.255.255.250', port))
+    s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton('239.255.255.250') + socket.inet_aton(A.host))
+    back = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    back.bind((A.host, 0))
+    while True:
+        q, who = s.recvfrom(4096)
+        if q.startswith(b'M-SEARCH'):
+            log('SEARCHED on', port)
+            back.sendto(('HTTP/1.1 200 OK\r\nLOCATION: http://%s:%s\r\nST: upnp:rootdevice\r\nUSN: %s\r\n\r\n' % (A.host, place, UDN)).encode(), who)
 
 
 def upnp(c):
@@ -261,9 +408,11 @@ def upnp(c):
         return send('')
     if path == '/smp_2_':
         log(first, 'agent', re.findall(r'User-Agent: (.*)\r', q))
-        if A.refuse:
-            status, A.refuse = A.refuse, 0
-            return send('', '%d Refused' % status)
+        if not re.search(r'User-Agent: ' + GREETING + r'02:', q) or 'Access-Method: manual' not in q:
+            return send('', '401 Unauthorized')
+        if REFUSALS[0]:
+            REFUSALS[0] -= 1
+            return send('', '%d Refused' % A.refuse)
         time.sleep(A.ask)
         return send(DESCRIPTION)
     if path == '/smp_3_':
@@ -273,12 +422,13 @@ def upnp(c):
     values = re.search(r'<u:\w+[^>]*>(.*)</u:', q, re.S).group(1)
     log(action, re.sub(r'</\w+>', '', values))
     try:
-        if action not in ACTIONS or ('<%s>' % ACTIONS[action] not in values if ACTIONS[action] else values.strip()):
+        if action not in ACTIONS or re.findall(r'<(\w+)>', values) != ACTIONS[action].split():
             log('  BAD ARGUMENTS')
             raise Fault
+        if action == 'Browse':
+            return send(envelope(action, browse(values)))
         result = run(action, re.sub(r'<[^>]+>', '', values).replace('&amp;', '&'))
-        send('<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>'
-             '<u:%sResponse xmlns:u="urn:schemas-upnp-org:service:ContentDirectory:1">%s</u:%sResponse></s:Body></s:Envelope>' % (action, result, action))
+        send(envelope(action, result))
     except Fault:
         send('<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><detail><UPnPError '
              'xmlns="urn:schemas-upnp-org:control-1-0"><errorCode>501</errorCode><errorDescription>Action Failed</errorDescription></UPnPError>'
@@ -335,7 +485,14 @@ def media(c):
             t += 1001 / 30000
             time.sleep(max(0, t - time.time()))
         return log('LIVE ended after', i)
-    if path.endswith('.JPG') and A.photo:
+    if path.startswith('/ORG_') or path.startswith('/SM_') or path.startswith('/TN_'):
+        data = movie() if path.endswith('.MP4') else photo()
+        log('FILE', path)
+        return c.sendall(('HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n' % len(data)).encode() + data)
+    if A.model == 'NX1000' and not path.endswith('_SM'):
+        log('PHOTO', first, '-> 404, only a small copy')
+        return c.sendall(b'HTTP/1.1 404 Not Found\r\n\r\n')
+    if (path.endswith('.JPG') or path.endswith('_SM')) and A.photo:
         data = open(A.photo, 'rb').read()
         log('PHOTO', first, len(data))
         c.sendall(('HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n' % len(data)).encode() + data)
@@ -344,12 +501,21 @@ def media(c):
     c.sendall(b'HTTP/1.1 400 Bad Request\r\n\r\n')
 
 
-serve(7788, mode)
-serve(7676, upnp)
+if RECENT:
+    serve(7788, mode)
+if A.mode == 'SelectivePush':
+    serve(8100, push)
+# an old camera that shares photos is not where the others are: it has to be searched
+PLACE = 7676 if RECENT or A.mode == 'RVF' else 9000
+serve(PLACE, upnp)
 serve(7679, media)
+threading.Thread(target=search, args=(1901 if PLACE == 9000 else 1900, '%d/smp_2_' % PLACE), daemon=True).start()
 log('camera ready')
 while True:
     for letter in A.turn or ' ':
         time.sleep(3)
         if letter != ' ':
-            event('<RVF_ROTATION_STATUS>%s</RVF_ROTATION_STATUS>' % letter)
+            if RECENT:
+                event('<RVF_ROTATION_STATUS>%s</RVF_ROTATION_STATUS>' % letter)
+            else:
+                announce('ssdp:rotation' + letter)

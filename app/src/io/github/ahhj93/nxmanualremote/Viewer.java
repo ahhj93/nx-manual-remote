@@ -29,7 +29,9 @@ import java.util.concurrent.Executors;
 
 /** The photos received, one at a time. Two fingers or a double tap to look closer. */
 public final class Viewer extends Activity {
-    static final String INDEX = "index";
+    /** Which photo to show. Without it, the last one. */
+    static final String ID = "id";
+    private static final String INDEX = "index";
 
     private List<Store.Item> items;
     private int index;
@@ -40,7 +42,16 @@ public final class Viewer extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         items = Store.list(this);
-        index = state == null ? getIntent().getIntExtra(INDEX, 0) : state.getInt(INDEX);
+        long id = getIntent().getLongExtra(ID, -1);
+        for (int i = items.size() - 1; i >= 0; i--) {
+            if (items.get(i).movie) {
+                items.remove(i);
+            }
+        }
+        for (int i = 0; i < items.size(); i++) {
+            index = items.get(i).id == id ? i : index;
+        }
+        index = state == null ? index : state.getInt(INDEX);
         index = Math.min(index, items.size() - 1);
         if (index < 0) {
             finish();

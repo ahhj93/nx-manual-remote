@@ -55,7 +55,11 @@ public final class Http {
 
     /** head: everything before the body, without the empty line. */
     static Reply ask(String host, int port, String head, String body, int readMs) throws IOException {
-        Socket s = open(host, port, readMs);
+        return ask(open(host, port, readMs), head, body);
+    }
+
+    /** The same on a connection that is already open, and that this closes. */
+    static Reply ask(Socket s, String head, String body) throws IOException {
         try {
             byte[] h = bytes(head + "\r\n");
             byte[] b = bytes(body);
@@ -67,7 +71,7 @@ public final class Http {
             InputStream in = s.getInputStream();
             String answer = readHead(in);
             boolean empty = head.startsWith("HEAD");
-            return new Reply(status(answer), answer, empty ? new byte[0] : readBody(in, length(answer)));
+            return new Reply(status(answer), answer, empty ? new byte[0] : readBody(in, (int) Math.min(MAX, length(answer))));
         } finally {
             s.close();
         }
@@ -124,9 +128,10 @@ public final class Http {
         }
     }
 
-    static int length(String head) {
+    /** -1 when it is not known. */
+    static long length(String head) {
         try {
-            return Integer.parseInt(header(head, "Content-Length"));
+            return Long.parseLong(header(head, "Content-Length"));
         } catch (NumberFormatException e) {
             return -1;
         }

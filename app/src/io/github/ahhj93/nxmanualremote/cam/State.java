@@ -88,6 +88,19 @@ public final class State {
         return "";
     }
 
+    /** For a setting that only this app knows. */
+    synchronized void offer(Setting s, List<String> values) {
+        Option o = options.get(s);
+        o.values = Collections.unmodifiableList(new ArrayList<String>(values));
+        o.current = values.get(0);
+    }
+
+    /** The cameras of 2012 do not send whole photos in this mode. They also give no version. */
+    synchronized boolean onlySmallPhotos() {
+        String digits = version.replaceAll("[^0-9.]", "");
+        return digits.length() == 0 || digits.startsWith("0");
+    }
+
     /** Photos left on the card, or -1. */
     public synchronized int shots() {
         return shots;
@@ -133,13 +146,19 @@ public final class State {
     // --------------------------------------------------------------- for the network
 
     /** The answer to GetInfomation or SetDialMode: replaces everything it names. */
-    synchronized void read(Element answer) {
+    synchronized void read(Element answer, String model) {
         Element info = Xml.name(answer).equals("GETINFORMATIONRESULT") ? answer : first(answer, "GETINFORMATIONRESULT");
         Element urls = first(answer, "StreamUrl");
         if (urls != null) {
             String high = Xml.text(urls, "QualityHighUrl");
             highUrl = high.length() > 0 ? high : Xml.text(urls);
             lowUrl = Xml.text(urls, "QualityLowUrl");
+        }
+        for (Element e : Xml.all(answer, "GETIPRESULT")) {
+            // the cameras of 2012
+            if (highUrl.length() == 0 && Xml.text(e).startsWith("http")) {
+                highUrl = Xml.text(e);
+            }
         }
         if (info == null) {
             return;
@@ -157,7 +176,7 @@ public final class State {
         if (focus.length() > 0) {
             manualFocus = focus.equalsIgnoreCase("mf");
         }
-        turn(Xml.text(info, "ROTATION"));
+        turn(Xml.text(info, "ROTATION"), model);
         Element z = Xml.child(info, "ZoomInfo");
         if (z != null) {
             minZoom = number(Xml.text(z, "MinZoom"), 0);
@@ -199,7 +218,12 @@ public final class State {
             }
         }
         o.values = Collections.unmodifiableList(values);
-        o.current = Xml.text(block, "Default");
+        for (Element e : Xml.children(block)) {
+            // "Default", but also "Defaultflash"
+            if (Xml.name(e).toUpperCase(Locale.ENGLISH).startsWith("DEFAULT")) {
+                o.current = Xml.text(e);
+            }
+        }
         Element d = Xml.child(block, "Disable");
         if (d != null) {
             o.disabled = new HashMap<String, List<String>>();
@@ -247,6 +271,18 @@ public final class State {
             return false;
         }
         return true;
+    }
+
+    /** A number at the start of the session. The recent models only announce a letter, later. */
+    private void turn(String value, String model) {
+        int n = number(value, -1);
+        if (n < 0) {
+            turn(value);
+        } else if (model.startsWith("WB850")) {
+            rotation = n == 1 ? 'R' : n == 2 ? 'U' : n == 3 ? 'L' : 'D';
+        } else if (!version.startsWith("CSC")) {
+            rotation = n == 2 ? 'L' : n == 3 ? 'U' : n == 4 ? 'R' : 'D';
+        }
     }
 
     private void turn(String value) {

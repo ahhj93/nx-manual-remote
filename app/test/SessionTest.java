@@ -1,8 +1,11 @@
+import io.github.ahhj93.nxmanualremote.cam.Album;
 import io.github.ahhj93.nxmanualremote.cam.AviReader;
 import io.github.ahhj93.nxmanualremote.cam.Camera;
+import io.github.ahhj93.nxmanualremote.cam.Contact;
 import io.github.ahhj93.nxmanualremote.cam.Http;
 import io.github.ahhj93.nxmanualremote.cam.Log;
 import io.github.ahhj93.nxmanualremote.cam.Photo;
+import io.github.ahhj93.nxmanualremote.cam.Push;
 import io.github.ahhj93.nxmanualremote.cam.Setting;
 import io.github.ahhj93.nxmanualremote.cam.State;
 import java.io.BufferedInputStream;
@@ -54,9 +57,18 @@ public final class SessionTest implements Camera.Listener {
                 }
             }
         });
-        camera = Camera.connect(a[0], a[1], "02:12:34:56:78:9a", null);
+        Contact contact = Contact.open(a[0], a[1], "02:12:34:56:78:9a", null);
+        if (contact.mode() == Contact.Mode.ALBUM) {
+            album(contact);
+        } else if (contact.mode() == Contact.Mode.PUSH) {
+            push(contact);
+        }
+        camera = Camera.connect(contact);
         camera.start(new SessionTest());
         State state = camera.state();
+        if (!camera.has(Setting.SHUTTER)) {
+            simple(state);
+        }
         check("name", camera.name().equals("NX3000"));
         check("mode", state.current(Setting.MODE).equals("M"));
         check("speeds", state.available(Setting.SHUTTER) && state.values(Setting.SHUTTER).size() == 17);
@@ -128,9 +140,146 @@ public final class SessionTest implements Camera.Listener {
         set(Setting.MODE, "P");
         check("compensation in P", state.available(Setting.EV) && !state.available(Setting.SHUTTER));
         camera.close(true);
-        Thread.sleep(600);
+        end();
+    }
+
+    private static void end() throws InterruptedException {
+        Thread.sleep(700);
         System.out.println(failures == 0 ? "all fine" : failures + " failures");
         System.exit(failures == 0 ? 0 : 1);
+    }
+
+    /** A camera without settings for the exposure. */
+    private static void simple(State state) throws Exception {
+        boolean nx = camera.name().startsWith("NX");
+        check("name " + camera.name(), camera.name().equals("NX1000") || camera.name().equals("WB250F"));
+        check("flash", camera.has(Setting.FLASH) && state.current(Setting.FLASH).equals("off"));
+        check("self-timer of the phone", state.available(Setting.DRIVE) && camera.value(Setting.DRIVE).equals("Single"));
+        check("nothing else", !camera.has(Setting.ISO) && !camera.has(Setting.MODE) && !camera.has(Setting.STORAGE));
+        check("zoom", camera.zooms() != nx);
+        liveView();
+        set(Setting.FLASH, "auto");
+        camera.press();
+        camera.release(true);
+        idle();
+        check("photo", told().equals(nx ? "[live false, photo SAM_8843_SMALL.JPG, live true]" : "[live false, photo SAM_8843.JPG, live true]"));
+        if (!nx) {
+            camera.zoom(true, true);
+            Thread.sleep(700);
+            camera.zoom(true, false);
+            idle();
+        }
+        set(Setting.DRIVE, "Timer (2sec)");
+        camera.press();
+        camera.release(true);
+        Thread.sleep(900);
+        check("countdown", camera.countdown() == 2);
+        idle();
+        check("photo after it", photosTold(1));
+        for (int i = 0; i < 40 && state.rotation() != 'L'; i++) {
+            Thread.sleep(100);
+        }
+        check("turned", state.rotation() == 'L');
+        camera.close(true);
+        end();
+    }
+
+    private static boolean photosTold(int n) {
+        String s = told();
+        return s.split("photo ").length == n + 1 && !s.contains("failed");
+    }
+
+    private static void album(Contact contact) throws Exception {
+        final List<Album.Item> items = Collections.synchronizedList(new ArrayList<Album.Item>());
+        Album album = new Album(contact);
+        album.start(new Album.Listener() {
+            @Override
+            public void found(List<Album.Item> more, boolean all) {
+                items.addAll(more);
+                seen.add(more.size() + (all ? " all" : ""));
+            }
+
+            @Override
+            public void failed(String detail) {
+                seen.add("failed " + detail);
+            }
+
+            @Override
+            public void gone(String detail) {
+                seen.add("gone " + detail);
+            }
+        });
+        for (int i = 0; i < 100 && !seen.contains("0 all"); i++) {
+            Thread.sleep(50);
+        }
+        check("list " + items.size(), told().equals("[100, 100, 30, 0 all]"));
+        Album.Item first = items.get(0);
+        Album.Item movie = items.get(21);
+        check("photo", first.name.equals("SAM_0001.JPG") && first.type.equals("image/jpeg") && first.date.startsWith("20") && !first.movie());
+        check("movie", movie.name.equals("SAM_0022.MP4") && movie.movie() && movie.size == 3000000 && album.thumbnail(movie) == null);
+        check("small image", album.thumbnail(first) != null);
+        album.announce(2);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        check("copy", album.copy(first, out, null) == first.size && out.size() == first.size);
+        final int[] steps = {0};
+        out.reset();
+        album.copy(movie, out, new Album.Copying() {
+            @Override
+            public boolean copied(long bytes) {
+                steps[0]++;
+                return true;
+            }
+        });
+        check("copy of a movie", out.size() == 3000000 && steps[0] > 10);
+        try {
+            album.copy(movie, out, new Album.Copying() {
+                @Override
+                public boolean copied(long bytes) {
+                    return bytes < 1000000;
+                }
+            });
+            check("stopped", false);
+        } catch (java.io.IOException e) {
+            check("stopped", e.getMessage().equals("stopped"));
+        }
+        album.close(true);
+        end();
+    }
+
+    private static void push(Contact contact) throws Exception {
+        final Push push = new Push(contact);
+        push.start(new Push.Listener() {
+            @Override
+            public Push.Target begin(final String name, final long size) {
+                final java.io.ByteArrayOutputStream file = new java.io.ByteArrayOutputStream();
+                return new Push.Target() {
+                    @Override
+                    public java.io.OutputStream out() {
+                        return file;
+                    }
+
+                    @Override
+                    public void received(long bytes) {
+                    }
+
+                    @Override
+                    public void end(boolean complete) {
+                        seen.add(name + (complete && file.size() == size ? "" : " incomplete"));
+                    }
+                };
+            }
+
+            @Override
+            public void over(String detail) {
+                seen.add("over");
+            }
+        });
+        for (int i = 0; i < 100 && !seen.contains("over"); i++) {
+            Thread.sleep(50);
+        }
+        check("received", told().equals("[SAM_0001.JPG, SAM_0002.JPG, SAM_0003.MP4, over]"));
+        push.close(true);
+        end();
     }
 
     private static void liveView() throws Exception {

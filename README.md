@@ -37,7 +37,7 @@ Taken in a home-made simulator, not on a phone. The landscapes, the focus frame,
 
 ## Standalone app
 
-[`app/`](app/) holds a second version, written from scratch: an app that talks to the camera itself, without anything from the original one. It has not been tried with a real camera yet.
+[`app/`](app/) holds a second version, written from scratch: an app that talks to the camera itself, without anything from the original one. It is meant for all the Samsung cameras with *Remote Viewfinder* or *MobileLink*, and also copies photos from the card. It has not been tried with a real camera yet.
 
 ## Project status
 

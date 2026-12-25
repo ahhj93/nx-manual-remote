@@ -59,8 +59,7 @@ final class Callback {
                     s.setSoTimeout(3000);
                     InputStream in = s.getInputStream();
                     String head = Http.readHead(in);
-                    int length = Http.length(head);
-                    String body = Http.utf8(Http.readBody(in, Math.max(0, length)));
+                    String body = Http.utf8(Http.readBody(in, (int) Math.max(0, Math.min(1 << 20, Http.length(head)))));
                     s.getOutputStream().write(Http.bytes("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
                     s.getOutputStream().flush();
                     if (!closed) {

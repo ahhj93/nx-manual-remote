@@ -38,8 +38,11 @@ final class LivePlayer {
         void live(boolean on);
     }
 
-    /** Silence after which the stream is opened again. */
-    private static final int QUIET_MS = 3000;
+    /**
+     * Silence after which the stream is opened again. The older cameras need time to start it,
+     * and do not like it closed.
+     */
+    private static final int QUIET_MS = 3000, QUIET_OLD_MS = 30000;
     private static final int SLOW_MS = 60;
     private static final String[] ANDROID_DECODERS = {"OMX.google.h264.decoder", "c2.android.avc.decoder"};
 
@@ -230,7 +233,7 @@ final class LivePlayer {
                     quietSince = System.nanoTime();
                     return n;
                 } catch (SocketTimeoutException e) {
-                    if (!running() || allowed && System.nanoTime() - quietSince > QUIET_MS * 1000000L) {
+                    if (!running() || allowed && System.nanoTime() - quietSince > (camera.recent() ? QUIET_MS : QUIET_OLD_MS) * 1000000L) {
                         throw e;
                     }
                 }

@@ -1,10 +1,9 @@
 package io.github.ahhj93.nxmanualremote.cam;
 
 import java.io.IOException;
-import java.util.ArrayList;
+import java.net.DatagramSocket;
+import java.util.Arrays;
 import java.util.EnumMap;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -20,12 +19,7 @@ import org.w3c.dom.Element;
  * any thread.
  */
 public final class Camera {
-    private static final String SERVICE = "urn:schemas-upnp-org:service:ContentDirectory:1";
-    private static final int MODE_PORT = 7788;
-    private static final int UPNP_PORT = 7676;
-    private static final int READ_MS = 15000;
-    /** The owner has to press a button on the camera the first time. */
-    private static final int PAIRING_MS = 60000;
+    private static final int READ_MS = Contact.READ_MS;
     /** An exposure of 30 s, then as much to reduce the noise. */
     private static final int SHOT_MS = 90000;
     private static final int HOLD_MS = 60000;
@@ -50,51 +44,16 @@ public final class Camera {
         void gone(String detail);
     }
 
-    /** While connecting. */
-    public interface Progress {
-        void waitingForPermission();
-    }
-
     public enum Phase { READY, FOCUSING, FOCUSED, COUNTDOWN, SHOOTING, BURST, RECORDING }
 
     public enum Focus { NONE, BUSY, GOOD, BAD }
 
     public enum Problem { SETTING, FOCUS, SHOT, NO_PHOTO, RAW_NOT_SENT, MOVIE, NO_ANSWER }
 
-    /** Why the camera could not be reached. */
-    public static final class Refused extends IOException {
-        public static final int OTHER_MODE = 1, NOT_ALLOWED = 2, OTHER_PHONE = 3;
-        public final int reason;
-
-        Refused(int reason, String detail) {
-            super(detail);
-            this.reason = reason;
-        }
-    }
-
-    /** The camera answered with an error. */
-    static final class Fault extends IOException {
-        final int status, code;
-
-        Fault(int status, int code, String detail) {
-            super(detail);
-            this.status = status;
-            this.code = code;
-        }
-    }
-
-    private final String host;
-    private final String phone;
-    private final String id;
+    private final Contact contact;
     private final State state = new State();
     /** What was asked and not answered yet. */
     private final Map<Setting, String> asked = new EnumMap<Setting, String>(Setting.class);
-    /** Arguments of each action the camera declares. */
-    private final Map<String, List<String>> actions = new LinkedHashMap<String, List<String>>();
-    private String control = "/smp_4_";
-    private String eventPath = "/smp_5_";
-    private String name = "";
-
     private final ExecutorService worker = Executors.newSingleThreadExecutor(new ThreadFactory() {
         @Override
         public Thread newThread(Runnable r) {
@@ -118,31 +77,31 @@ public final class Camera {
     private volatile int taps;
     private volatile long blurredAt;
 
-    private Callback modeServer, eventServer;
+    private Callback eventServer;
+    private DatagramSocket announcements;
+    private volatile boolean zooming;
     private volatile String subscription = "";
     private volatile long renewAt = Long.MAX_VALUE;
-    private volatile String mode = "", described = "";
 
-    private Camera(String host, String phone, String id) {
-        this.host = host;
-        this.phone = phone;
-        this.id = id;
+    private Camera(Contact contact) {
+        this.contact = contact;
     }
 
     // -------------------------------------------------------------------- connection
 
-    /**
-     * Takes a few seconds, or as long as the owner needs to allow the phone.
-     *
-     * @param id looks like a MAC address, always the same for this phone
-     */
-    public static Camera connect(String host, String phone, String id, Progress progress) throws IOException {
-        Camera c = new Camera(host, phone, id);
+    /** The contact is closed when this fails. */
+    public static Camera connect(Contact contact) throws IOException {
+        Camera c = new Camera(contact);
         try {
-            c.hello();
-            c.describe(progress);
-            c.listen();
+            if (contact.talks()) {
+                c.listen();
+            }
             c.refresh();
+            c.hear();
+            if (!c.can(Setting.DRIVE.action)) {
+                // the phone counts anyway, so it can offer the self-timer when the camera does not
+                c.state.offer(Setting.DRIVE, Arrays.asList("Single", "Timer (2sec)", "Timer (10sec)"));
+            }
             return c;
         } catch (IOException e) {
             c.close(false);
@@ -153,157 +112,21 @@ public final class Camera {
         }
     }
 
-    /** Quick, to know whether a camera is there. Throws when it is not. */
-    public static void probe(String host) throws IOException {
-        Http.open(host, MODE_PORT, 1000).close();
-    }
-
-    private String knock(boolean alive) throws IOException {
-        return Http.ask(host, MODE_PORT, "HEAD /mode/control HTTP/1.1\r\nUser-Agent: SEC_MODE_" + id
-                + "\r\nConnection: Close\r\nNTS : " + (alive ? "alive" : "byebye") + "\r\nHOST-Mac : " + id
-                + "\r\nHOST-Address : " + phone + "\r\nHOST-port : " + MODE_PORT + "\r\nHOST-PNumber : none"
-                + "\r\nCALLBACK: <http://" + phone + ":" + (modeServer == null ? 7789 : modeServer.port())
-                + "/eventCallback>\r\n", "", READ_MS).head;
-    }
-
-    private void hello() throws IOException {
-        final Object lock = this;
-        modeServer = new Callback(7789, "mode", new Callback.Listener() {
+    /** The cameras also announce to everybody how they are held, and that they leave. */
+    private void hear() {
+        announcements = Search.listen(contact.host, contact.phone, contact.device(), new Search.Listener() {
             @Override
-            public void received(String method, String body) {
-                Log.d("mode: " + body);
-                String now = between(body, "<CurrentMode>", "<");
-                if (now.length() == 0) {
-                    return;
-                }
-                synchronized (lock) {
-                    mode = now;
-                    described = between(body, "<DescriptionURL>", "<");
-                    lock.notifyAll();
-                }
-                if (listener != null && !now.equalsIgnoreCase("RVF")) {
-                    leave("mode " + now);
+            public void announced(String what) {
+                String s = what.toUpperCase(Locale.ENGLISH);
+                if (s.startsWith("SSDP:ROTATION") && s.length() > 13) {
+                    Log.d("announced: " + what);
+                    state.put("RVF_ROTATION_STATUS", s.substring(13));
+                    changed();
+                } else if (s.equals("SSDP:BYEBYE")) {
+                    leave("byebye");
                 }
             }
         });
-        String head = null;
-        for (int turn = 0; head == null; turn++) {
-            try {
-                head = knock(true);
-            } catch (IOException e) {
-                // its server starts a moment after its network
-                Log.d("hello: " + e);
-                if (turn >= 9) {
-                    throw e;
-                }
-                sleep(700);
-            }
-        }
-        Log.d("hello: " + head.replace('\n', '|'));
-        String now = Http.header(head, "Operation-Mode");
-        String url = Http.header(head, "Default-URL");
-        if (now.length() > 0 && !now.toUpperCase(Locale.ENGLISH).contains("RVF")) {
-            throw new Refused(Refused.OTHER_MODE, now);
-        }
-        if (url.startsWith("http")) {
-            described = url;
-        }
-        // the camera calls back when its server is ready
-        long end = System.nanoTime() + 6000000000L;
-        synchronized (lock) {
-            while (described.length() == 0 && System.nanoTime() < end) {
-                pause(lock, 200);
-            }
-        }
-        if (described.length() == 0) {
-            Log.d("no call back, using the usual address");
-            described = "http://" + host + ":" + UPNP_PORT + "/smp_2_";
-        }
-    }
-
-    private void describe(Progress progress) throws IOException {
-        String[] at = Http.split(described, host, UPNP_PORT);
-        int port = Integer.parseInt(at[1]);
-        long end = System.nanoTime() + PAIRING_MS * 1000000L;
-        Http.Reply r = null;
-        boolean told = false;
-        while (r == null) {
-            final boolean[] waiting = {true};
-            final Progress p = progress;
-            Thread notice = null;
-            if (!told && p != null) {
-                // no answer after a moment: the camera is asking its owner
-                notice = new Thread("notice") {
-                    @Override
-                    public void run() {
-                        Camera.sleep(1500);
-                        synchronized (waiting) {
-                            if (waiting[0]) {
-                                p.waitingForPermission();
-                            }
-                        }
-                    }
-                };
-                notice.setDaemon(true);
-                notice.start();
-            }
-            try {
-                r = Http.ask(host, port, "GET " + at[2] + " HTTP/1.0\r\nUser-Agent: SEC_RVF_ML_" + id
-                        + "\r\nAccess-Method: manual\r\nHOST: " + host + ":" + port + "\r\nConnection: close\r\n", "", PAIRING_MS);
-            } catch (IOException e) {
-                Log.d("description: " + e);
-                if (System.nanoTime() > end) {
-                    throw e;
-                }
-                sleep(700);
-                continue;
-            } finally {
-                synchronized (waiting) {
-                    waiting[0] = false;
-                }
-            }
-            Log.d("description: " + r.head.replace('\n', '|'));
-            if (r.status == 401) {
-                throw new Refused(Refused.NOT_ALLOWED, "401");
-            } else if (r.status == 503) {
-                throw new Refused(Refused.OTHER_PHONE, "503");
-            } else if (!r.ok()) {
-                if (System.nanoTime() > end) {
-                    throw new IOException("description: " + r.status);
-                }
-                told = true;
-                r = null;
-                sleep(700);
-            }
-        }
-        String scpd = "/smp_3_";
-        Element root = Xml.parse(r.text());
-        for (Element s : Xml.all(root, "service")) {
-            if (Xml.text(s, "serviceType").contains("ContentDirectory")) {
-                control = or(Xml.text(s, "controlURL"), control);
-                eventPath = or(Xml.text(s, "eventSubURL"), eventPath);
-                scpd = or(Xml.text(s, "SCPDURL"), scpd);
-            }
-        }
-        for (Element e : Xml.all(root, "friendlyName")) {
-            name = Xml.text(e).replace("[Camera]", "").trim();
-        }
-        String[] list = Http.split(scpd, host, port);
-        Http.Reply a = Http.ask(host, port, "GET " + list[2] + " HTTP/1.0\r\nHOST: " + host + ":" + port
-                + "\r\nConnection: close\r\n", "", READ_MS);
-        for (Element action : Xml.all(Xml.parse(a.text()), "action")) {
-            List<String> in = new ArrayList<String>();
-            for (Element arg : Xml.all(action, "argument")) {
-                if (Xml.text(arg, "direction").equalsIgnoreCase("in")) {
-                    in.add(Xml.text(arg, "name"));
-                }
-            }
-            actions.put(Xml.text(action, "name"), in);
-        }
-        Log.d(name + ": " + actions);
-        if (!can("GetInfomation")) {
-            throw new Refused(Refused.OTHER_MODE, "no GetInfomation");
-        }
     }
 
     /** Events are not vital: the session goes on without them. */
@@ -315,7 +138,7 @@ public final class Camera {
                     event(body);
                 }
             });
-            subscribe("CALLBACK: <http://" + phone + ":" + eventServer.port() + "/events>\r\nNT: upnp:event");
+            subscribe("CALLBACK: <http://" + contact.phone + ":" + eventServer.port() + "/events>\r\nNT: upnp:event");
         } catch (IOException e) {
             Log.d("no events: " + e);
         }
@@ -323,9 +146,9 @@ public final class Camera {
 
     private void subscribe(String who) {
         try {
-            String[] at = Http.split(eventPath, host, UPNP_PORT);
-            Http.Reply r = Http.ask(host, Integer.parseInt(at[1]), "SUBSCRIBE " + at[2] + " HTTP/1.0\r\nHOST: " + host + ":" + at[1]
-                    + "\r\n" + who + "\r\nTIMEOUT: Second-1800\r\nContent-Length: 0\r\nConnection: close\r\n", "", 5000);
+            String[] at = Http.split(contact.events(), contact.host, contact.port());
+            Http.Reply r = Http.ask(contact.host, Integer.parseInt(at[1]), "SUBSCRIBE " + at[2] + " HTTP/1.0\r\nContent-Length: 0\r\nHOST: "
+                    + contact.host + "\r\n" + who + "\r\nTIMEOUT: infinite\r\nConnection: close\r\n", "", 5000);
             Log.d("events: " + r.head.replace('\n', '|'));
             if (r.ok()) {
                 subscription = r.header("SID");
@@ -366,17 +189,21 @@ public final class Camera {
 
     private void refresh() throws IOException {
         Element answer = call("GetInfomation", READ_MS, "GPSINFO", "UNKNOWN");
-        state.read(answer);
+        state.read(answer, contact.name());
         Log.d("state: version " + state.version() + ", mode " + state.current(Setting.MODE) + ", " + state.streamUrl());
     }
 
     /** From now on the listener is told what happens. */
     public void start(Listener l) {
         listener = l;
+        contact.watch(new Contact.Leaving() {
+            @Override
+            public void left(String mode) {
+                leave(mode);
+            }
+        });
         if (gone) {
             l.gone("");
-        } else if (mode.length() > 0 && !mode.equalsIgnoreCase("RVF")) {
-            leave("mode " + mode);
         }
     }
 
@@ -388,6 +215,7 @@ public final class Camera {
         closed = true;
         held = false;
         cancelled = true;
+        zooming = false;
         listener = null;
         final boolean recording = phase == Phase.RECORDING;
         try {
@@ -410,19 +238,17 @@ public final class Camera {
                     call("StopRecord", READ_MS);
                 }
                 if (subscription.length() > 0) {
-                    String[] at = Http.split(eventPath, host, UPNP_PORT);
-                    Http.ask(host, Integer.parseInt(at[1]), "UNSUBSCRIBE " + at[2] + " HTTP/1.0\r\nHOST: " + host + ":" + at[1]
+                    String[] at = Http.split(contact.events(), contact.host, contact.port());
+                    Http.ask(contact.host, Integer.parseInt(at[1]), "UNSUBSCRIBE " + at[2] + " HTTP/1.0\r\nHOST: " + contact.host + ":" + at[1]
                             + "\r\nSID: " + subscription + "\r\nContent-Length: 0\r\nConnection: close\r\n", "", 2000);
-                }
-                if (goodbye) {
-                    knock(false);
                 }
             }
         } catch (IOException e) {
             Log.d("end: " + e);
         } finally {
-            if (modeServer != null) {
-                modeServer.close();
+            contact.close(goodbye && !gone);
+            if (announcements != null) {
+                announcements.close();
             }
             if (eventServer != null) {
                 eventServer.close();
@@ -438,7 +264,7 @@ public final class Camera {
     }
 
     public String name() {
-        return name;
+        return contact.name();
     }
 
     public Phase phase() {
@@ -473,12 +299,28 @@ public final class Camera {
     }
 
     public boolean can(String action) {
-        return actions.containsKey(action);
+        return contact.can(action);
+    }
+
+    /** Whether the user can choose it, sometimes: some values depend on the mode. */
+    public boolean has(Setting s) {
+        return can(s.action) && (state.values(s).size() > 1 || can(Setting.MODE.action)) || s == Setting.DRIVE;
+    }
+
+    /** One of the models with every exposure setting, that also like to be told goodbye. */
+    public boolean recent() {
+        return contact.talks();
+    }
+
+    /** Not the interchangeable lenses of 2012: these declare a zoom that only a hand can turn. */
+    public boolean zooms() {
+        return state.powerZoom() && (can("StartZoom") && can("StopZoom") || can("ZoomIN") && can("ZoomOUT"))
+                && !contact.name().matches("(?i)NX(20|210|1000|1100)\\b.*");
     }
 
     /** {host, port, path} of the live view now. */
     public String[] stream() {
-        return Http.split(state.streamUrl(), host, 7679);
+        return Http.split(state.streamUrl(), contact.host, 7679);
     }
 
     /** Whether each photo is wanted on the phone, to be shown or kept. */
@@ -509,7 +351,7 @@ public final class Camera {
                         if (!closed) {
                             job.run();
                         }
-                    } catch (Fault e) {
+                    } catch (Contact.Fault e) {
                         Log.d(problem + ": " + e.getMessage());
                         if (e.status == 404) {
                             leave("404");
@@ -571,13 +413,17 @@ public final class Camera {
             }
 
             private void change(Setting s, String value) throws IOException {
+                if (!can(s.action)) {
+                    state.set(s, value); // only for this app
+                    return;
+                }
                 Element answer = call(s.action, READ_MS, s.argument, value);
                 state.set(s, value);
                 boolean reopen = s == Setting.STREAM;
                 for (Element e : Xml.children(answer)) {
                     String n = Xml.name(e);
                     if (n.equals("GETINFORMATIONRESULT")) {
-                        state.read(answer);
+                        state.read(answer, contact.name());
                     } else if (n.equals("RatioChangeStatus")) {
                         reopen |= Xml.text(e).equals("1");
                     } else {
@@ -663,7 +509,7 @@ public final class Camera {
                         focus = failed(answer) ? Focus.BAD : Focus.GOOD;
                         letGo();
                     }
-                } catch (Fault e) {
+                } catch (Contact.Fault e) {
                     focus = Focus.BAD;
                     throw e;
                 }
@@ -720,18 +566,19 @@ public final class Camera {
     }
 
     private void shoot() throws IOException {
-        if (!state.manualFocus()) {
+        if (!state.manualFocus() && (can("touchAF") || can("MULTIAF") || can("AF"))) {
             focus = Focus.BUSY;
             changed();
             boolean sharp;
             try {
                 sharp = !failed(focusForPhoto());
-            } catch (Fault e) {
+            } catch (Contact.Fault e) {
                 sharp = false;
                 Log.d("focus: " + e.getMessage());
             }
             focus = sharp ? Focus.GOOD : Focus.BAD;
-            if (!sharp) {
+            // a compact takes the photo anyway, as with its own button
+            if (!sharp && !contact.name().matches("(?i)(WB|ST|DV|EX|MV).*")) {
                 letGo();
                 failed(Problem.FOCUS, "");
                 waitWhileHeld();
@@ -811,7 +658,7 @@ public final class Camera {
                 failed(Problem.NO_PHOTO, "no address");
             } else {
                 try {
-                    l.photo(Photo.download(url));
+                    l.photo(Photo.download(url, state.onlySmallPhotos()));
                 } catch (IOException e) {
                     failed(Problem.NO_PHOTO, String.valueOf(e.getMessage()));
                 }
@@ -887,66 +734,43 @@ public final class Camera {
         }
     }
 
-    public void zoom(boolean in, final boolean on) {
-        final String way = in ? "Tele" : "Wide";
-        queue(Problem.SETTING, new Job() {
-            @Override
-            public void run() throws IOException {
-                keep(call(on ? "StartZoom" : "StopZoom", READ_MS, "ZoomDirection", way));
-            }
-        });
+    /** on: from the moment a finger is on the button. */
+    public void zoom(final boolean in, final boolean on) {
+        if (can("StartZoom")) {
+            queue(Problem.SETTING, new Job() {
+                @Override
+                public void run() throws IOException {
+                    keep(call(on ? "StartZoom" : "StopZoom", READ_MS, "ZoomDirection", in ? "Tele" : "Wide"));
+                }
+            });
+            return;
+        }
+        // the others move by one step at a time
+        zooming = on;
+        if (on) {
+            queue(Problem.SETTING, new Job() {
+                @Override
+                public void run() throws IOException {
+                    long end = System.nanoTime() + 20000000000L;
+                    do {
+                        keep(call(in ? "ZoomIN" : "ZoomOUT", READ_MS));
+                    } while (zooming && !closed && System.nanoTime() < end);
+                }
+            });
+        }
     }
 
     // ------------------------------------------------------------------------- SOAP
 
-    /**
-     * given: names and values. Every argument the camera declares is sent, empty when it
-     * is not given, and no other one.
-     */
     private Element call(String action, int readMs, String... given) throws IOException {
-        List<String> declared = actions.get(action);
-        if (declared == null) {
-            throw new Fault(0, 0, action + " is not known by this camera");
+        try {
+            Element answer = contact.call(action, readMs, given);
+            silent = 0;
+            return answer;
+        } catch (Contact.Fault e) {
+            silent = 0; // it is there, but does not want to
+            throw e;
         }
-        StringBuilder args = new StringBuilder();
-        for (String a : declared) {
-            String value = "";
-            for (int i = 0; i < given.length; i += 2) {
-                if (given[i].equals(a)) {
-                    value = given[i + 1];
-                }
-            }
-            args.append('<').append(a).append('>').append(Xml.escape(value)).append("</").append(a).append('>');
-        }
-        String body = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\""
-                + " s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:" + action + " xmlns:u=\"" + SERVICE + "\">"
-                + args + "</u:" + action + "></s:Body></s:Envelope>";
-        String[] at = Http.split(control, host, UPNP_PORT);
-        long t = System.nanoTime();
-        Http.Reply r = Http.ask(host, Integer.parseInt(at[1]), "POST " + at[2] + " HTTP/1.0\r\nContent-Type: text/xml; charset=\"utf-8\"\r\nHOST: "
-                + host + ":" + at[1] + "\r\nContent-Length: " + Http.bytes(body).length + "\r\nSOAPACTION: \"" + SERVICE + "#" + action
-                + "\"\r\n", body, readMs);
-        silent = 0;
-        String text = r.text();
-        Log.d(action + " " + args.toString().replaceAll("</[^>]*>", "") + " -> " + r.status + " in " + (System.nanoTime() - t) / 1000000 + " ms"
-                + (text.length() < 900 ? " " + brief(text) : ""));
-        if (!r.ok()) {
-            String code = between(text, "<errorCode>", "<");
-            throw new Fault(r.status, code.matches("\\d{1,5}") ? Integer.parseInt(code) : 0,
-                    action + ": " + (code.length() > 0 ? code + " " + between(text, "<errorDescription>", "<") : "HTTP " + r.status));
-        }
-        Element root = Xml.parse(text);
-        for (Element e : Xml.all(root, action + "Response")) {
-            return e;
-        }
-        return root;
-    }
-
-    /** The answer without its envelope. */
-    private static String brief(String text) {
-        String s = between(text, "Response", "</u:");
-        s = s.length() > 0 ? s.substring(s.indexOf('>') + 1) : between(text, "<errorCode>", "</UPnPError>");
-        return s.replaceAll("</[^>]*>", "").replaceAll("\\s+", " ").trim();
     }
 
     // ----------------------------------------------------------------------- helpers
@@ -989,10 +813,6 @@ public final class Camera {
         }
     }
 
-    private static String or(String s, String otherwise) {
-        return s.length() > 0 ? s : otherwise;
-    }
-
     static String between(String s, String start, String end) {
         int i = s.indexOf(start);
         if (i < 0) {
@@ -1011,11 +831,4 @@ public final class Camera {
         }
     }
 
-    private static void pause(Object lock, long ms) {
-        try {
-            lock.wait(ms);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-    }
 }

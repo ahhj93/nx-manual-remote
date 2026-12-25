@@ -296,7 +296,11 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
 
     @Override
     public void openPhotos() {
-        if (Store.list(this).isEmpty()) {
+        boolean some = false;
+        for (Store.Item i : Store.list(this)) {
+            some |= !i.movie;
+        }
+        if (!some) {
             view.say(Ui.tr("Aucune photo gardée sur le téléphone (tuile Stockage)", "No photo kept on the phone (Storage tile)"));
         } else {
             startActivity(new Intent(this, Viewer.class));

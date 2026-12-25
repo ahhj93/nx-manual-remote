@@ -1,6 +1,5 @@
 package io.github.ahhj93.nxmanualremote;
 
-import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
@@ -19,13 +18,20 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/** The photos received from the camera, in Pictures/NX Manual Remote. */
+/** The photos and movies received from the camera, in Pictures/NX Manual Remote. */
 final class Store {
     static final String FOLDER = "NX Manual Remote";
+    private static final Uri PHOTOS = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+    private static final Uri MOVIES = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
 
     static final class Item {
         final long id;
@@ -34,13 +40,17 @@ final class Store {
         /** Milliseconds. */
         final long time;
         final int rotation;
+        final long size;
+        final boolean movie;
 
-        Item(long id, String name, long time, int rotation) {
+        Item(long id, String name, long time, int rotation, long size, boolean movie) {
             this.id = id;
-            this.uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id);
-            this.name = name;
+            this.uri = ContentUris.withAppendedId(movie ? MOVIES : PHOTOS, id);
+            this.name = name == null ? "" : name;
             this.time = time;
             this.rotation = rotation;
+            this.size = size;
+            this.movie = movie;
         }
     }
 
@@ -53,63 +63,104 @@ final class Store {
     }
 
     static Uri save(Context c, String name, byte[] jpeg) throws IOException {
-        return write(c, Environment.DIRECTORY_PICTURES, FOLDER, name, "image/jpeg", jpeg, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+        return write(new Sink(c, Environment.DIRECTORY_PICTURES, FOLDER, name, "image/jpeg"), jpeg);
     }
 
     static Uri download(Context c, String name, String type, byte[] data) throws IOException {
-        return write(c, Environment.DIRECTORY_DOWNLOADS, "", name, type, data,
-                Build.VERSION.SDK_INT >= 29 ? Uri.parse("content://media/external/downloads") : null);
+        return write(new Sink(c, Environment.DIRECTORY_DOWNLOADS, "", name, type), data);
     }
 
-    private static Uri write(Context c, String place, String folder, String name, String type, byte[] data, Uri table) throws IOException {
-        if (Build.VERSION.SDK_INT >= 29) {
-            ContentResolver r = c.getContentResolver();
-            ContentValues v = new ContentValues();
-            v.put("_display_name", name);
-            v.put("mime_type", type);
-            v.put("relative_path", folder.length() == 0 ? place : place + "/" + folder);
-            v.put("is_pending", 1);
-            Uri uri = r.insert(table, v);
-            if (uri == null) {
-                throw new IOException("no place for " + name);
-            }
-            try {
-                OutputStream out = r.openOutputStream(uri);
-                if (out == null) {
+    /** For a photo or a movie of any size. */
+    static Sink create(Context c, String name, String type) throws IOException {
+        return new Sink(c, Environment.DIRECTORY_PICTURES, FOLDER, name, type);
+    }
+
+    private static Uri write(Sink s, byte[] data) throws IOException {
+        try {
+            s.out.write(data);
+            return s.done();
+        } catch (IOException e) {
+            s.cancel();
+            throw e;
+        }
+    }
+
+    /** A file being written: nobody sees it before it is complete. */
+    static final class Sink {
+        final OutputStream out;
+        private final Context c;
+        private final String type;
+        /** Since Android 10. */
+        private final Uri uri;
+        /** Before. */
+        private final File part, file;
+
+        private Sink(Context c, String place, String folder, String name, String type) throws IOException {
+            this.c = c;
+            this.type = type;
+            if (Build.VERSION.SDK_INT >= 29) {
+                part = null;
+                file = null;
+                ContentValues v = new ContentValues();
+                v.put("_display_name", name);
+                v.put("mime_type", type);
+                v.put("relative_path", folder.length() == 0 ? place : place + "/" + folder);
+                v.put("is_pending", 1);
+                uri = c.getContentResolver().insert(type.startsWith("image/") ? PHOTOS : type.startsWith("video/") ? MOVIES
+                        : Uri.parse("content://media/external/downloads"), v);
+                if (uri == null) {
+                    throw new IOException("no place for " + name);
+                }
+                OutputStream o = c.getContentResolver().openOutputStream(uri);
+                if (o == null) {
                     throw new IOException("no file for " + name);
                 }
-                try {
-                    out.write(data);
-                } finally {
-                    out.close();
-                }
-                v.clear();
+                out = o;
+                return;
+            }
+            uri = null;
+            File dir = Environment.getExternalStoragePublicDirectory(place);
+            dir = folder.length() == 0 ? dir : new File(dir, folder);
+            if (!dir.isDirectory() && !dir.mkdirs()) {
+                throw new IOException("no folder " + dir);
+            }
+            File f = new File(dir, name);
+            // the camera counts from 1 again after 9999, and the journal is written several times
+            int dot = name.lastIndexOf('.');
+            for (int i = 2; f.exists() && folder.length() > 0; i++) {
+                f = new File(dir, name.substring(0, dot) + "-" + i + name.substring(dot));
+            }
+            file = f;
+            part = new File(dir, "." + f.getName() + ".part");
+            out = new FileOutputStream(part);
+        }
+
+        Uri done() throws IOException {
+            out.close();
+            if (uri != null) {
+                ContentValues v = new ContentValues();
                 v.put("is_pending", 0);
-                r.update(uri, v, null, null);
+                c.getContentResolver().update(uri, v, null, null);
                 return uri;
+            }
+            if (file.exists() && !file.delete() || !part.renameTo(file)) {
+                throw new IOException("could not name " + file);
+            }
+            return scan(c, file, type);
+        }
+
+        void cancel() {
+            try {
+                out.close();
             } catch (IOException e) {
-                r.delete(uri, null, null);
-                throw e;
+                Journal.d("cancel: " + e);
+            }
+            if (uri != null) {
+                c.getContentResolver().delete(uri, null, null);
+            } else if (!part.delete()) {
+                Journal.d("cancel: " + part.getName() + " stays");
             }
         }
-        File dir = Environment.getExternalStoragePublicDirectory(place);
-        dir = folder.length() == 0 ? dir : new File(dir, folder);
-        if (!dir.isDirectory() && !dir.mkdirs()) {
-            throw new IOException("no folder " + dir);
-        }
-        File f = new File(dir, name);
-        // the camera counts from 1 again after 9999, and the journal is written several times
-        int dot = name.lastIndexOf('.');
-        for (int i = 2; f.exists() && table != null; i++) {
-            f = new File(dir, name.substring(0, dot) + "-" + i + name.substring(dot));
-        }
-        OutputStream out = new FileOutputStream(f);
-        try {
-            out.write(data);
-        } finally {
-            out.close();
-        }
-        return scan(c, f, type);
     }
 
     /** Tells the phone about a new file, and gets the address other apps may read. */
@@ -134,15 +185,28 @@ final class Store {
     /** The newest first. */
     static List<Item> list(Context c) {
         List<Item> items = new ArrayList<Item>();
+        list(c, items, false);
+        list(c, items, true);
+        Collections.sort(items, new Comparator<Item>() {
+            @Override
+            public int compare(Item a, Item b) {
+                return a.time != b.time ? (a.time < b.time ? 1 : -1) : b.name.compareTo(a.name);
+            }
+        });
+        return items;
+    }
+
+    private static void list(Context c, List<Item> items, boolean movies) {
         boolean ten = Build.VERSION.SDK_INT >= 29;
         try {
-            Cursor q = c.getContentResolver().query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    new String[] {"_id", "_display_name", "date_added", "orientation"}, ten ? "relative_path LIKE ?" : "_data LIKE ?",
-                    new String[] {ten ? Environment.DIRECTORY_PICTURES + "/" + FOLDER + "%" : "%/" + FOLDER + "/%"}, "date_added DESC, _id DESC");
+            Cursor q = c.getContentResolver().query(movies ? MOVIES : PHOTOS,
+                    movies ? new String[] {"_id", "_display_name", "date_added", "_size"} : new String[] {"_id", "_display_name", "date_added", "_size", "orientation"},
+                    ten ? "relative_path LIKE ?" : "_data LIKE ?",
+                    new String[] {ten ? Environment.DIRECTORY_PICTURES + "/" + FOLDER + "%" : "%/" + FOLDER + "/%"}, null);
             if (q != null) {
                 try {
                     while (q.moveToNext()) {
-                        items.add(new Item(q.getLong(0), q.getString(1), q.getLong(2) * 1000, q.getInt(3)));
+                        items.add(new Item(q.getLong(0), q.getString(1), q.getLong(2) * 1000, movies ? 0 : q.getInt(4), q.getLong(3), movies));
                     }
                 } finally {
                     q.close();
@@ -151,7 +215,21 @@ final class Store {
         } catch (RuntimeException e) {
             Journal.d("photos: " + e); // no permission yet
         }
-        return items;
+    }
+
+    /** What tells that a file of the card is already here. */
+    static Set<String> marks(Context c) {
+        Set<String> marks = new HashSet<String>();
+        for (Item i : list(c)) {
+            marks.add(mark(i.name, i.size));
+            marks.add(mark(i.name, -1)); // for a camera that does not give the sizes
+        }
+        return marks;
+    }
+
+    /** The copy can have another number at the end of its name. */
+    static String mark(String name, long size) {
+        return name.toUpperCase(Locale.ENGLISH).replaceAll("([-_ ]\\(?\\d\\)?)?\\.[A-Z0-9]+$", "") + "/" + size;
     }
 
     static boolean delete(Context c, Item item) {
@@ -166,6 +244,9 @@ final class Store {
     /** The photo, upright, at least about as large as asked. */
     static Bitmap load(Context c, Item item, int w, int h, boolean opaque) {
         try {
+            if (item.movie) {
+                return MediaStore.Video.Thumbnails.getThumbnail(c.getContentResolver(), item.id, MediaStore.Video.Thumbnails.MINI_KIND, null);
+            }
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
             decode(c, item.uri, o);

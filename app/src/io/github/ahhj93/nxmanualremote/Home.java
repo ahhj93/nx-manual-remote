@@ -15,26 +15,20 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.InputType;
-import android.util.LruCache;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
-import java.text.DateFormat;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.Map;
 
 /** The first screen: the camera, then the photos received. */
 public final class Home extends Activity implements Link.Watcher {
@@ -44,6 +38,7 @@ public final class Home extends Activity implements Link.Watcher {
     private LinearLayout panel;
     private ListView list;
     private Rows rows;
+    private Thumbs thumbs;
     private boolean resumed, byHand;
     private Link.Step shown;
     private long photos = -1;
@@ -69,9 +64,14 @@ public final class Home extends Activity implements Link.Watcher {
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(px(12), px(24), px(12), px(24));
 
-        list = new ListView(this);
-        list.setDivider(null);
-        list.setSelector(android.R.color.transparent);
+        thumbs = new Thumbs(new Thumbs.Source() {
+            @Override
+            public Bitmap load(Object key, int side) {
+                Bitmap large = Store.load(getApplicationContext(), (Store.Item) key, side, side, true);
+                return large == null ? null : ThumbnailUtils.extractThumbnail(large, side, side);
+            }
+        });
+        list = DayGrid.list(this);
         list.addHeaderView(header, null, false);
         list.addFooterView(footer, null, false);
         rows = new Rows();
@@ -127,6 +127,7 @@ public final class Home extends Activity implements Link.Watcher {
     protected void onDestroy() {
         super.onDestroy();
         link.watch(this, false);
+        thumbs.close();
         if (isFinishing() && link.step() != Link.Step.READY) {
             link.quit();
         }
@@ -143,7 +144,7 @@ public final class Home extends Activity implements Link.Watcher {
         Link.Step step = link.step();
         if (step == Link.Step.READY && shown != step && resumed) {
             shown = step;
-            startActivity(new Intent(this, Finder.class));
+            startActivity(new Intent(this, link.camera() != null ? Finder.class : Transfer.class));
         } else if (step != Link.Step.READY) {
             shown = step;
         }
@@ -197,11 +198,11 @@ public final class Home extends Activity implements Link.Watcher {
                 cancel();
                 break;
             case READY:
-                title(link.camera().name() + Ui.tr(" est relié", " is connected"), false);
-                button(Ui.tr("Ouvrir le viseur", "Open the viewfinder"), true, new Runnable() {
+                title(link.name() + Ui.tr(" est relié", " is connected"), false);
+                button(link.camera() != null ? Ui.tr("Ouvrir le viseur", "Open the viewfinder") : Ui.tr("Copier des photos", "Copy photos"), true, new Runnable() {
                     @Override
                     public void run() {
-                        startActivity(new Intent(Home.this, Finder.class));
+                        startActivity(new Intent(Home.this, link.camera() != null ? Finder.class : Transfer.class));
                     }
                 });
                 button(Ui.tr("Déconnecter", "Disconnect"), false, new Runnable() {
@@ -218,7 +219,8 @@ public final class Home extends Activity implements Link.Watcher {
     }
 
     private static String howTo() {
-        return Ui.tr("Sur l'appareil photo, ouvre le menu Wi-Fi puis « Remote Viewfinder ».", "On the camera, open the Wi-Fi menu, then “Remote Viewfinder”.");
+        return Ui.tr("Sur l'appareil photo, ouvre le Wi-Fi, puis :\n•  « Remote Viewfinder » pour le piloter\n•  « MobileLink » pour copier ses photos",
+                "On the camera, open the Wi-Fi menu, then:\n•  “Remote Viewfinder” to control it\n•  “MobileLink” to copy its photos");
     }
 
     private void idle() {
@@ -449,25 +451,12 @@ public final class Home extends Activity implements Link.Watcher {
 
     // ------------------------------------------------------------------------- photos
 
-    private static final LruCache<Long, Bitmap> thumbs = new LruCache<Long, Bitmap>(16 * 1024) {
-        @Override
-        protected int sizeOf(Long id, Bitmap b) {
-            return b.getByteCount() / 1024;
-        }
-    };
-    private static final ExecutorService loader = Executors.newFixedThreadPool(2);
-
-    private static final class Row {
-        /** A day, or null for a row of photos. */
-        String day;
-        int first, count;
-    }
-
-    /** A title for each day, then rows of photos. */
-    private final class Rows extends BaseAdapter {
+    private final class Rows extends DayGrid {
         private List<Store.Item> items = Collections.emptyList();
-        private final List<Row> all = new ArrayList<Row>();
-        private int cols = 3;
+
+        Rows() {
+            super(Home.this);
+        }
 
         void load() {
             new Thread("photos") {
@@ -484,122 +473,61 @@ public final class Home extends Activity implements Link.Watcher {
             }.start();
         }
 
+        /** The same photo keeps the same object, and so its small image. */
         private void show(List<Store.Item> found) {
+            Map<String, Store.Item> old = new HashMap<String, Store.Item>();
+            for (Store.Item i : items) {
+                old.put(i.movie + "/" + i.id, i);
+            }
+            for (int k = 0; k < found.size(); k++) {
+                Store.Item same = old.get(found.get(k).movie + "/" + found.get(k).id);
+                if (same != null) {
+                    found.set(k, same);
+                }
+            }
             items = found;
-            cols = Math.max(3, Math.round(getResources().getConfiguration().screenWidthDp / 120f));
-            all.clear();
-            String before = "";
-            DateFormat f = DateFormat.getDateInstance(DateFormat.LONG);
-            Row row = null;
-            for (int i = 0; i < items.size(); i++) {
-                String day = f.format(new Date(items.get(i).time));
-                if (!day.equals(before)) {
-                    before = day;
-                    Row t = new Row();
-                    t.day = day;
-                    all.add(t);
-                    row = null;
-                }
-                if (row == null || row.count == cols) {
-                    row = new Row();
-                    row.first = i;
-                    all.add(row);
-                }
-                row.count++;
+            rebuild();
+        }
+
+        @Override
+        int size() {
+            return items.size();
+        }
+
+        @Override
+        Date day(int i) {
+            return new Date(items.get(i).time);
+        }
+
+        @Override
+        void bind(Cell cell, int n) {
+            Store.Item i = items.get(n);
+            if (cell.key != i) {
+                cell.key = i;
+                cell.show(i, i.name, thumbs.get(i, cell, px(120)), i.movie);
             }
-            if (all.isEmpty()) {
-                Row none = new Row();
-                none.day = Ui.tr("Les photos que tu prends arrivent ici si la tuile Stockage est sur « Téléphone et appareil photo ».",
-                        "The photos you take arrive here when the Storage tile is on “Phone and camera”.");
-                all.add(none);
-            }
-            notifyDataSetChanged();
         }
 
         @Override
-        public int getCount() {
-            return all.size();
-        }
-
-        @Override
-        public Object getItem(int i) {
-            return all.get(i);
-        }
-
-        @Override
-        public long getItemId(int i) {
-            return i;
-        }
-
-        @Override
-        public boolean areAllItemsEnabled() {
-            return false;
-        }
-
-        @Override
-        public boolean isEnabled(int i) {
-            return false;
-        }
-
-        @Override
-        public View getView(int i, View old, ViewGroup parent) {
-            Row row = all.get(i);
-            if (row.day != null) {
-                TextView t = Ui.text(Home.this, row.day, 14, Ui.GREY, Ui.MEDIUM);
-                t.setPadding(px(16), px(16), px(16), px(8));
-                return t;
-            }
-            LinearLayout line = new LinearLayout(Home.this);
-            line.setPadding(px(12), 0, px(12), px(4));
-            int side = (parent.getWidth() - px(24) - (cols - 1) * px(4)) / cols;
-            for (int k = 0; k < row.count; k++) {
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(side, side);
-                lp.rightMargin = k < cols - 1 ? px(4) : 0;
-                line.addView(thumb(row.first + k, side), lp);
-            }
-            return line;
-        }
-
-        private View thumb(final int index, final int side) {
-            final Store.Item item = items.get(index);
-            final ImageView v = new ImageView(Home.this);
-            v.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            v.setBackgroundColor(Ui.TILE);
-            v.setContentDescription(item.name);
-            Bitmap b = thumbs.get(item.id);
-            if (b != null) {
-                v.setImageBitmap(b);
+        void touched(int n) {
+            Store.Item i = items.get(n);
+            if (i.movie) {
+                open(new Intent(Intent.ACTION_VIEW).setDataAndType(i.uri, "video/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
             } else {
-                loader.execute(new Runnable() {
-                    @Override
-                    public void run() {
-                        Bitmap large = Store.load(getApplicationContext(), item, side, side, true);
-                        final Bitmap small = large == null ? null : ThumbnailUtils.extractThumbnail(large, side, side);
-                        if (small != null) {
-                            thumbs.put(item.id, small);
-                            runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    v.setImageBitmap(small);
-                                }
-                            });
-                        }
-                    }
-                });
+                startActivity(new Intent(Home.this, Viewer.class).putExtra(Viewer.ID, i.id));
             }
-            v.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View x) {
-                    startActivity(new Intent(Home.this, Viewer.class).putExtra(Viewer.INDEX, index));
-                }
-            });
-            return v;
+        }
+
+        @Override
+        String empty() {
+            return Ui.tr("Tes photos arrivent ici : celles que tu copies, et celles que tu prends si la tuile Stockage est sur « Téléphone et appareil photo ».",
+                    "Your photos arrive here: those you copy, and those you take when the Storage tile is on “Phone and camera”.");
         }
     }
 
     @Override
     public void onConfigurationChanged(android.content.res.Configuration c) {
         super.onConfigurationChanged(c);
-        rows.show(rows.items);
+        rows.rebuild();
     }
 }

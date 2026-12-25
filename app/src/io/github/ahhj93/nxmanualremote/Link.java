@@ -6,8 +6,11 @@ import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import io.github.ahhj93.nxmanualremote.cam.Album;
 import io.github.ahhj93.nxmanualremote.cam.Camera;
+import io.github.ahhj93.nxmanualremote.cam.Contact;
 import io.github.ahhj93.nxmanualremote.cam.Photo;
+import io.github.ahhj93.nxmanualremote.cam.Push;
 import io.github.ahhj93.nxmanualremote.cam.Setting;
 import io.github.ahhj93.nxmanualremote.cam.State;
 import java.io.IOException;
@@ -46,10 +49,17 @@ final class Link implements Wifi.Listener, Camera.Listener {
         void failed(Camera.Problem problem);
     }
 
+    /** The list of what is on the card, as it is read. Main thread. */
+    interface Photos {
+        void photos(List<Album.Item> more, boolean end);
+    }
+
     /** The photo just taken, or why there is none. */
     static final class Review {
         Bitmap bitmap;
         String name = "";
+        /** The camera only sends a reduced copy. */
+        boolean small;
         /** null when it is on the phone or was not to be kept. */
         volatile String notSaved;
         volatile Uri saved;
@@ -78,8 +88,16 @@ final class Link implements Wifi.Listener, Camera.Listener {
     private Wifi.Spot spot;
     private String message = "";
     private Help help = Help.NONE;
+    /** One of the three, by the mode of the camera. */
     private volatile Camera camera;
+    private Album album;
+    private Push push;
+    private Copier copier;
+    private Photos listing;
+    private final List<Album.Item> listed = new ArrayList<Album.Item>();
+    private boolean listedAll;
     private volatile Screen screen;
+    private boolean present;
     /** Changes with each attempt: old answers do not count. */
     private volatile int round;
     private long photos;
@@ -120,8 +138,40 @@ final class Link implements Wifi.Listener, Camera.Listener {
         return help;
     }
 
+    /** null in the other modes. */
     Camera camera() {
         return camera;
+    }
+
+    /** The photos to choose here, or null. */
+    Album album() {
+        return album;
+    }
+
+    /** The photos chosen on the camera, or null. */
+    Push push() {
+        return push;
+    }
+
+    Copier copier() {
+        if (copier == null) {
+            copier = new Copier(c);
+        }
+        return copier;
+    }
+
+    /** Of the camera. */
+    String name() {
+        String s = camera != null ? camera.name() : album != null ? album.name() : spot != null ? spot.name() : "";
+        return s.length() > 0 ? s : Ui.tr("Appareil photo", "Camera");
+    }
+
+    /** Gives what was already read, then the rest. */
+    void photos(Photos p) {
+        listing = p;
+        if (p != null) {
+            p.photos(new ArrayList<Album.Item>(listed), listedAll);
+        }
     }
 
     /** Changes each time a photo arrives on the phone. */
@@ -179,9 +229,25 @@ final class Link implements Wifi.Listener, Camera.Listener {
         spot = null;
         spots = Collections.emptyList();
         final Camera old = camera;
+        final Album oldAlbum = album;
+        final Push oldPush = push;
         camera = null;
-        if (old != null) {
-            old.close(goodbye);
+        album = null;
+        push = null;
+        listed.clear();
+        listedAll = false;
+        if (copier != null) {
+            copier.stop();
+            copier = null;
+        }
+        if (old != null || oldAlbum != null || oldPush != null) {
+            if (old != null) {
+                old.close(goodbye);
+            } else if (oldAlbum != null) {
+                oldAlbum.close(goodbye);
+            } else {
+                oldPush.close(goodbye);
+            }
             // the goodbye still needs the network
             final int now = round;
             main.postDelayed(new Runnable() {
@@ -217,8 +283,14 @@ final class Link implements Wifi.Listener, Camera.Listener {
 
     void show(Screen s) {
         screen = s;
+        here(s != null);
+    }
+
+    /** Whether somebody looks at a screen that needs the camera. */
+    void here(boolean yes) {
+        present = yes;
         main.removeCallbacks(away);
-        if (s == null && camera != null) {
+        if (!yes && step == Step.READY) {
             main.postDelayed(away, AWAY_MS);
         }
     }
@@ -226,6 +298,10 @@ final class Link implements Wifi.Listener, Camera.Listener {
     private final Runnable away = new Runnable() {
         @Override
         public void run() {
+            if (copier != null && copier.running()) {
+                here(present); // later
+                return;
+            }
             stopped(Ui.tr("La liaison a été coupée car l'app était en arrière-plan.", "The link was closed because the app was in the background."), Help.NONE);
         }
     };
@@ -266,8 +342,8 @@ final class Link implements Wifi.Listener, Camera.Listener {
                 break;
             }
             case Wifi.NOTHING:
-                stopped(Ui.tr("Aucun appareil trouvé. Vérifie que « Remote Viewfinder » est ouvert sur l'appareil photo.",
-                        "No camera found. Check that “Remote Viewfinder” is open on the camera."), Help.RETRY);
+                stopped(Ui.tr("Aucun appareil trouvé. Vérifie que « Remote Viewfinder » ou « MobileLink » est ouvert sur l'appareil photo.",
+                        "No camera found. Check that “Remote Viewfinder” or “MobileLink” is open on the camera."), Help.RETRY);
                 break;
             default:
                 stopped(Ui.tr("Le téléphone n'a pas réussi à rejoindre le Wi-Fi de l'appareil photo.",
@@ -292,11 +368,13 @@ final class Link implements Wifi.Listener, Camera.Listener {
         new Thread("connect") {
             @Override
             public void run() {
-                Camera found = null;
+                Contact found = null;
+                Camera ready = null;
+                Push receiving = null;
                 IOException why = null;
                 for (int turn = 0; turn < 2 && found == null && now == round; turn++) {
                     try {
-                        found = Camera.connect(host, phone, Ui.id(c), new Camera.Progress() {
+                        found = Contact.open(host, phone, Ui.id(c), new Contact.Progress() {
                             @Override
                             public void waitingForPermission() {
                                 main.post(new Runnable() {
@@ -309,28 +387,48 @@ final class Link implements Wifi.Listener, Camera.Listener {
                                 });
                             }
                         });
+                        Journal.d("connected: " + found.name() + ", " + found.mode());
+                        if (found.mode() == Contact.Mode.VIEWFINDER) {
+                            Contact there = found;
+                            found = null;
+                            ready = Camera.connect(there); // closes it when it fails
+                            found = there;
+                        } else if (found.mode() == Contact.Mode.PUSH) {
+                            receiving = new Push(found);
+                            receiving.start(copier());
+                        }
                     } catch (IOException e) {
                         Journal.d("connect: " + e);
                         why = e;
-                        if (e instanceof Camera.Refused) {
+                        if (receiving != null) {
+                            receiving.close(false);
+                            receiving = null;
+                            found = null;
+                        }
+                        if (e instanceof Contact.Refused) {
                             break;
                         }
                     }
                 }
-                final Camera result = found;
+                final Contact result = found;
+                final Camera viewfinder = ready;
+                final Push pushed = receiving;
                 final IOException reason = why;
                 main.post(new Runnable() {
                     @Override
                     public void run() {
                         if (now != round) {
-                            if (result != null) {
-                                result.close(true);
+                            if (viewfinder != null) {
+                                viewfinder.close(true);
+                            } else if (pushed != null) {
+                                pushed.close(true);
+                            } else if (result != null) {
+                                new Album(result).close(true);
                             }
                         } else if (result == null) {
                             refused(reason);
                         } else {
-                            camera = result;
-                            result.start(Link.this);
+                            ready(result, viewfinder, pushed);
                             if (now == round) {
                                 go(Step.READY);
                             }
@@ -341,19 +439,59 @@ final class Link implements Wifi.Listener, Camera.Listener {
         }.start();
     }
 
+    private void ready(Contact contact, Camera viewfinder, Push pushed) {
+        final int now = round;
+        if (viewfinder != null) {
+            camera = viewfinder;
+            viewfinder.start(this);
+        } else if (pushed != null) {
+            push = pushed;
+        } else {
+            album = new Album(contact);
+            album.start(new Album.Listener() {
+                @Override
+                public void found(final List<Album.Item> more, final boolean all) {
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (now == round) {
+                                listed.addAll(more);
+                                listedAll |= all;
+                                if (listing != null) {
+                                    listing.photos(more, all);
+                                }
+                            }
+                        }
+                    });
+                }
+
+                @Override
+                public void failed(String detail) {
+                    Journal.d("album: " + detail);
+                    found(new ArrayList<Album.Item>(), true); // what was read can still be copied
+                }
+
+                @Override
+                public void gone(String detail) {
+                    Link.this.left(now, detail);
+                }
+            });
+        }
+    }
+
     private void refused(IOException e) {
-        int why = e instanceof Camera.Refused ? ((Camera.Refused) e).reason : 0;
-        if (why == Camera.Refused.OTHER_MODE) {
-            stopped(Ui.tr("L'appareil photo est dans un autre mode Wi-Fi. Choisis « Remote Viewfinder ».",
-                    "The camera is in another Wi-Fi mode. Choose “Remote Viewfinder”."), Help.RETRY);
-        } else if (why == Camera.Refused.NOT_ALLOWED) {
+        int why = e instanceof Contact.Refused ? ((Contact.Refused) e).reason : 0;
+        if (why == Contact.Refused.OTHER_MODE) {
+            stopped(Ui.tr("L'app ne connaît pas le mode Wi-Fi choisi sur l'appareil photo. Choisis « Remote Viewfinder » ou « MobileLink ».",
+                    "The app does not know the Wi-Fi mode chosen on the camera. Choose “Remote Viewfinder” or “MobileLink”."), Help.RETRY);
+        } else if (why == Contact.Refused.NOT_ALLOWED) {
             stopped(Ui.tr("L'appareil photo n'a pas autorisé ce téléphone. Réessaie et accepte sur son écran.",
                     "The camera did not allow this phone. Try again and accept on its screen."), Help.RETRY);
-        } else if (why == Camera.Refused.OTHER_PHONE) {
+        } else if (why == Contact.Refused.OTHER_PHONE) {
             stopped(Ui.tr("Un autre téléphone est déjà relié à l'appareil photo.", "Another phone is already connected to the camera."), Help.RETRY);
         } else {
-            stopped(Ui.tr("L'appareil photo n'a pas répondu. Relance « Remote Viewfinder » et réessaie.",
-                    "The camera did not answer. Start “Remote Viewfinder” again and retry."), Help.RETRY);
+            stopped(Ui.tr("L'appareil photo n'a pas répondu. Relance son mode Wi-Fi et réessaie.",
+                    "The camera did not answer. Start its Wi-Fi mode again and retry."), Help.RETRY);
         }
     }
 
@@ -407,12 +545,15 @@ final class Link implements Wifi.Listener, Camera.Listener {
     }
 
     @Override
-    public void gone(final String detail) {
-        final int now = round;
+    public void gone(String detail) {
+        left(round, detail);
+    }
+
+    private void left(final int now, final String detail) {
         main.post(new Runnable() {
             @Override
             public void run() {
-                if (now != round || camera == null) {
+                if (now != round || step == Step.IDLE) {
                     return;
                 }
                 if (detail.equals(Camera.LEFT_AFTER_FOCUS)) {
@@ -437,6 +578,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
         final boolean keep = cam != null && keeps(cam);
         final Review r = new Review();
         r.name = p.name;
+        r.small = p.name.endsWith("_SMALL.JPG");
         if (keep) {
             disk.execute(new Runnable() {
                 @Override

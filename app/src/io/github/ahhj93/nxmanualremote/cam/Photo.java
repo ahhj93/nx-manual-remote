@@ -25,13 +25,14 @@ public final class Photo {
         this.rotation = rotation(data);
     }
 
-    static Photo download(String url) throws IOException {
+    /** small: this camera only sends a small copy. */
+    static Photo download(String url, boolean small) throws IOException {
         long end = System.nanoTime() + LIMIT_MS * 1000000;
         IOException last = null;
         // the camera needs a moment to write the file
         for (int round = 0; round < 6 && System.nanoTime() < end; round++) {
             Camera.sleep(round * 600);
-            for (String address : addresses(url)) {
+            for (String address : addresses(url, small)) {
                 try {
                     return read(address, end);
                 } catch (IOException e) {
@@ -44,12 +45,12 @@ public final class Photo {
     }
 
     /** With RAW + JPEG the camera can name the RAW file, which it never sends. */
-    static String[] addresses(String url) {
+    static String[] addresses(String url, boolean small) {
         int dot = url.lastIndexOf('.');
         if (dot > url.lastIndexOf('/') && url.substring(dot + 1).equalsIgnoreCase("SRW")) {
             return new String[] {url.substring(0, dot + 1) + (url.endsWith("srw") ? "jpg" : "JPG")};
         }
-        return new String[] {url, url + "_SM"}; // the oldest models only give a small copy
+        return small ? new String[] {url + "_SM", url} : new String[] {url, url + "_SM"};
     }
 
     private static Photo read(String address, long end) throws IOException {
@@ -63,7 +64,7 @@ public final class Photo {
             if (Http.status(head) / 100 != 2) {
                 throw new IOException(name + ": HTTP " + Http.status(head));
             }
-            int length = Http.length(head);
+            int length = (int) Math.min(MAX, Http.length(head));
             ByteArrayOutputStream out = new ByteArrayOutputStream(length > 0 && length < MAX ? length : 1 << 20);
             byte[] buf = new byte[32768];
             long t = System.nanoTime();
@@ -84,10 +85,27 @@ public final class Photo {
             if (d.length < 4 || d[0] != (byte) 0xFF || d[1] != (byte) 0xD8) {
                 throw new IOException(name + ": not a JPEG");
             }
-            return new Photo(name.toUpperCase(Locale.ENGLISH).replaceAll("_SM$", ""), d);
+            String file = name.toUpperCase(Locale.ENGLISH);
+            // the photo itself stays in the camera: its copy does not take its name
+            return new Photo(file.endsWith("_SM") ? file.replaceAll("(\\.[A-Z]+)?_SM$", "") + "_SMALL.JPG" : file, d);
         } finally {
             s.close();
         }
+    }
+
+    /** The small JPEG that a JPEG carries in its first bytes, or null. */
+    static byte[] inside(byte[] d) {
+        for (int i = 4; i + 3 < d.length; i++) {
+            if (d[i] == (byte) 0xFF && d[i + 1] == (byte) 0xD8 && d[i + 2] == (byte) 0xFF) {
+                for (int j = i + 3; j + 1 < d.length; j++) {
+                    if (d[j] == (byte) 0xFF && d[j + 1] == (byte) 0xD9) {
+                        return java.util.Arrays.copyOfRange(d, i, j + 2);
+                    }
+                }
+                return null;
+            }
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------- orientation

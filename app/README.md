@@ -4,18 +4,33 @@ NX Manual Remote as an app of its own: it talks to the camera itself and holds n
 
 ## What it does
 
+One button connects, and the app opens the screen for the mode chosen on the camera: the viewfinder for *Remote Viewfinder*, the copy of photos for *MobileLink*.
+
 - Finds the camera's Wi-Fi, joins it and stays on it, although it has no internet access. Since Android 10 the phone shows its own panel for this.
 - Live view decoded by the phone, with as little delay as possible: only the newest image is drawn, and when the decoder of the phone keeps images back, the one of Android takes its place.
 - Mode, shutter speed, aperture, compensation or exposure level, ISO, white balance, metering, drive, quality, size, flash, AF and storage.
 - Touch focus, photo, burst, self-timer with a countdown on the phone, movies, power zoom. The volume keys also work as a release button.
 - Shows each photo after it is taken. With the Storage tile on "Phone and camera" it is also saved in `Pictures/NX Manual Remote`.
+- Copies photos and movies from the card: choose them on the phone, all at once or only the new ones, or on the camera, which then sends them. What is already on the phone is marked.
 - French or English, Android 5 and later.
 
-It does not copy photos that are already on the card. RAW files stay in the camera, which refuses to send them.
+RAW files stay in the camera, which refuses to send them. The *AutoShare* mode is not known.
+
+## Which cameras
+
+The app asks the camera what it can do, and only shows that.
+
+| Cameras | Viewfinder | Copy |
+| --- | --- | --- |
+| NX3000, NX mini, NX3300 and other recent NX | every setting they declare | yes |
+| NX20, NX210, NX1000, NX1100 | photo, size, flash, self-timer; the camera only sends a small copy of each photo | yes |
+| Compacts with Wi-Fi (WB, ST, DV, EX...) | the same, with the zoom | yes |
+
+This table says what the app expects, from the notes. See the status below.
 
 ## Status
 
-**Not tried with a real camera yet.** It was tried in a home-made simulator, against a fake camera that follows the notes.
+**Not tried with a real camera yet.** It was tried in a home-made simulator, against fake cameras that follow the notes: an NX3000, an NX1000 and a WB250F, and an NX300 for the copy. What an old camera really does is the least certain. Reports are welcome in the issues, with the journal of the app.
 
 ## Build and test
 
@@ -25,13 +40,15 @@ sudo apt install aapt2 dalvik-exchange zipalign apksigner default-jdk-headless l
 ./test/test.sh      # a whole session with the fake camera, on a computer (needs ffmpeg and python3)
 ```
 
-`test/test.sh --live keep` and `--live stall` try the other ways a camera can treat the live view during a photo.
+`test/test.sh` takes the options of the fake camera: `--model NX1000 --turn L`, `--model WB250F --turn L`, `--mode MobileLink`, `--mode SelectivePush`, `--model NX300 --mode MobileLink`. `--live keep` and `--live stall` try the other ways a camera can treat the live view during a photo.
 
 ## How it is made
 
 | File | Role |
 | --- | --- |
-| `cam/Camera.java` | The session: connection, commands, events, release button |
+| `cam/Contact.java`, `cam/Search.java` | The first exchange: mode, permission, what the camera can do. Where it is, when it is not at the usual address |
+| `cam/Camera.java` | The viewfinder session: commands, events, release button |
+| `cam/Album.java`, `cam/Push.java` | Photos on the card, chosen on the phone or on the camera |
 | `cam/State.java`, `cam/Setting.java` | What the camera says about itself |
 | `cam/AviReader.java`, `cam/H264.java` | Take the images out of the live view, and promise the decoder that none has to wait |
 | `cam/Photo.java`, `cam/Http.java`, `cam/Callback.java`, `cam/Xml.java` | Photos, requests, events |
@@ -39,7 +56,9 @@ sudo apt install aapt2 dalvik-exchange zipalign apksigner default-jdk-headless l
 | `Wifi.java` | Finds and joins the network of the camera |
 | `LivePlayer.java` | Decodes and draws the live view |
 | `Finder.java`, `FinderView.java`, `Glyph.java`, `Choice.java` | The viewfinder |
+| `Transfer.java`, `Copier.java` | The copy of photos |
 | `Home.java`, `Viewer.java`, `Store.java` | First screen and received photos |
+| `DayGrid.java`, `Cell.java`, `Thumbs.java` | The grids of photos |
 | `Journal.java` | What the app and the camera said, kept on the phone until its owner shares it |
 
 `cam/` knows nothing of Android, so that it can be tested on a computer.
