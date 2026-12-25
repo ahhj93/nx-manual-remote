@@ -5,5 +5,9 @@
 *.jar
 *.smali
 /build/
+/app/build/
 /dist/
 __pycache__/
+*.p12
+*.jks
+*.keystore
