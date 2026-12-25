@@ -51,9 +51,11 @@ NOTIFY /eventCallback HTTP/1.1         to port 7789 of the phone
 <e:property><DescriptionURL>http://192.168.107.1:7676/smp_2_</DescriptionURL></e:property></e:propertyset>
 ```
 
-The other modes are `mobilelink` (the phone chooses the photos), `selectivepush` (they are chosen on the camera) and `autoshare`, which the app does not know.
+The other modes are `mobilelink` (the phone chooses the photos), `selectivepush` (they are chosen on the camera), and `autoshare` and `GroupShare` (seen), which the app does not know.
 
-`CurrentMode` becomes `IDLE` when the camera leaves the mode (seen). The same `HEAD` with `NTS : byebye` says goodbye.
+`CurrentMode` becomes `IDLE` when the camera leaves the mode (seen), and so does `Operation-Mode` for a moment before the mode starts again (seen). The same `HEAD` with `NTS : byebye` says goodbye.
+
+Greet the camera once, and say goodbye. An NX3000 that was greeted twice in a few seconds, by an attempt that nobody had stopped, answered `IDLE` once, and another time no longer answered and closed its network (seen).
 
 ## Description and commands
 
@@ -110,9 +112,9 @@ Events carry the same values: `RVF_SHUTTER_SPEED_SETUP_VALUE`, `RVF_APERTURE_SET
 
 The image has black bars when the photo is not 4:3. `RatioOffset` gives their size for each ratio, 28 lines at the top and at the bottom for 3:2 (seen).
 
-After the first image, `ReleaseSelfTimer` with `RELEASETIMER` = `0`.
+After the first image, `ReleaseSelfTimer` with `RELEASETIMER` = `0`. An NX3000 answers 501, as there is nothing to release (seen).
 
-Do not open or close the stream while the camera takes a photo: it blocks an NX1000. The camera may end the stream, or pause it and go on in the same connection with a new AVI header. A client should cope with both, and open it again only once `Shot` has been answered.
+Do not open or close the stream while the camera takes a photo: it blocks an NX1000. The camera may end the stream, or pause it and go on in the same connection with a new AVI header. A client should cope with both, and open it again only once `Shot` has been answered. An NX3000 goes on in the same connection, but after the first photo only about 20 images per second arrive instead of 28, with gaps of one to two seconds (seen). Why is not known.
 
 ## Focus and photos
 
@@ -152,13 +154,15 @@ The camera is a usual UPnP media server.
 
 The recent cameras declare `SetOperationState`, with `StateEvent`. The existing app sends it to go from the viewfinder to the photos on the card and back, once the live view is closed: `changeToML` or `changeToRVF`.
 
-What the camera does next was not seen with a real one. The existing app goes on after this, and gives up after about five seconds without it:
+An NX3000 answers after 0.8 s, then sends an event a second later (seen from the viewfinder to the photos):
 
-1. The camera leaves (`ssdp:byebye`).
-2. It tells its new mode as after a hello: a `NOTIFY` with `CurrentMode` and `DescriptionURL`, to port 7789 of the phone. There is no new hello.
-3. The phone asks for the description again, with the same greeting, and goes on as in that mode.
+```
+<e:property><OperationState>TransitionToML</OperationState></e:property>
+```
 
-The app in `app/` does the same. When the camera says nothing for six seconds, it asks for the mode with the `HEAD` of the hello. The camera can also refuse, for example to open its viewfinder without a lens: the app then stays where it was. `OperationState`, in the events, is `IDLE` in the viewfinder (seen). Its other values are not known.
+From then on it is in the other mode, at the same addresses, and with the same subscription to the events. It says neither goodbye nor its new mode: the answer to the hello stays `RVF`, and the live view opens but sends nothing (seen). After this event the existing app sends `GetDeviceConfiguration` on its way to the photos, or `GetInfomation` on its way back, for which it expects `TransitionToRVF`.
+
+The existing app also goes on when the camera says goodbye (`ssdp:byebye`) and tells its new mode as after a hello. The app in `app/` knows both ways. When nothing comes for five seconds, it tries a request that only works in the other mode. The camera can also refuse, for example to open its viewfinder without a lens: the app then stays where it was.
 
 ## Photos chosen on the camera: SelectivePush
 
