@@ -767,7 +767,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             waitingSince = System.currentTimeMillis();
         }
         if (calm() && signature.length() > 0) {
-            // The answer to a mode change replaces every value and every list, one by one.
+            // The values are up to date once the answer is read: a mode change replaces them all.
             LiveView.quality(a, false);
             return;
         }
@@ -939,6 +939,8 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             return;
         }
         prepare();
+        // the original code hides its list a moment after the answer: not the one that opens now
+        a.mHandleTimer.removeMessages(9);
         asked = icon;
         if (last != null) {
             // The original code opens a list only once it knows that the last one is closed.
