@@ -899,21 +899,30 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
                 icon = i;
             }
         }
-        boolean same = quick != null && quick.icon == icon;
-        boolean wait = quick != null;
+        if (leaving != null) {
+            return;
+        }
+        Quick last = quick;
         closeDial();
         closeQuick();
-        if (same) {
+        if (last != null && last.icon == icon) {
             return;
         }
         prepare();
         asked = icon;
-        if (wait) {
-            // the original code opens a list only once it knows that the last one is closed
+        if (last != null) {
+            // The original code opens a list only once it knows that the last one is closed.
+            // Until then the last strip stays drawn, so that nothing shows between the two.
+            leaving = last;
             post(new Runnable() {
                 @Override
                 public void run() {
-                    a.onClick(v);
+                    try {
+                        a.onClick(v);
+                    } finally {
+                        leaving = null;
+                        invalidate();
+                    }
                 }
             });
         } else {
@@ -1147,8 +1156,8 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         float bottom = g.land ? g.h - g.bar - 2 * u : g.img.bottom - 3 * u;
         dialRect.set(g.img.left + side, bottom - 46 * u, g.img.right - side, bottom);
         reviewRect.set(0, 0, g.img.right, g.land ? g.h : g.ctrlTop);
-        if (quick != null) {
-            quick.place();
+        if (strip() != null) {
+            strip().place();
         }
     }
 
@@ -1351,7 +1360,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             c.drawRect(0, 0, g.w, g.img.top, fill);
             c.drawRect(0, g.img.bottom, g.w, g.h, fill);
         }
-        if (g.land && quick != null) {
+        if (g.land && strip() != null) {
             fill.setColor(0x50000000);
             c.drawRect(g.img, fill);
         }
@@ -1365,7 +1374,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         }
         if (showExposure()) {
             drawTop(c);
-            if (!g.land || quick == null) {
+            if (!g.land || strip() == null) {
                 drawBar(c);
             }
         }
@@ -1524,7 +1533,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
                 continue;
             }
             boolean on = i.view.isEnabled() && !recording;
-            boolean open = quick != null && quick.icon == i;
+            boolean open = leaving != null ? asked == i : quick != null && quick.icon == i;
             boolean label = !g.land && i.r.height() >= 46 * u && i.r.width() >= 44 * u;
             float cy = i.r.exactCenterY() - (label ? 7 * u : 0);
             int color = open ? ORANGE : !on || i.shown.icon == Glyph.PHOTO_OFF ? DIM : WHITE;
@@ -1547,8 +1556,8 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         if (dialId != 0) {
             drawDial(c);
         }
-        if (quick != null) {
-            quick.draw(c);
+        if (strip() != null) {
+            strip().draw(c);
         }
         if (review != null) {
             drawReview(c);
@@ -1759,6 +1768,13 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
     /** The tile that was touched: the list that opens next belongs to it. */
     private Icon asked;
     private Quick quick;
+    /** The strip of the last list, while the next one opens. */
+    private Quick leaving;
+
+    /** The strip to draw. */
+    private Quick strip() {
+        return quick != null ? quick : leaving;
+    }
 
     /** A list of the original app, shown as a strip over the bottom of the screen. */
     private final class Quick {
