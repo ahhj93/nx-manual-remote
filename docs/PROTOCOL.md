@@ -1,11 +1,13 @@
 # How the camera talks
 
-What the app in `app/` knows about the *Remote Viewfinder* mode of the Samsung NX cameras, in our own words. The code of the app is written from these notes, not from the code of another app.
+What the app in `app/` knows about the *Remote Viewfinder* and *MobileLink* modes of the Samsung cameras with Wi-Fi, in our own words. The code of the app is written from these notes, not from the code of another app.
 
 ## Where this comes from
 
 - The published notes of the [samsung-nx-hacks wiki](https://github.com/ge0rg/samsung-nx-hacks/wiki) and the two XML files an NX3000 publishes about itself (`xml/Remote-ViewFinder` in the same repository).
 - The [protocol notes of SamsungCameraServer](https://github.com/PhilippMundhenk/SamsungCameraServer/blob/main/docs/PROTOCOL.md) by Philipp Mundhenk (MIT).
+- The [protocol notes of finderscope](https://github.com/PhilippMundhenk/finderscope/blob/main/docs/PROTOCOL.md) by the same author (MIT), for the cameras of 2012 and 2013.
+- What [NX Link](https://github.com/blaifm/nxlink) says and shows of the two ways to copy photos. Only facts were taken: it has no licence, so none of its code is here.
 - The network traffic of an NX3000 with an Android 7.1.1 phone, recorded by its owner.
 - The requests that an existing client sends to a fake camera of ours, watched from the camera's side.
 
@@ -30,10 +32,12 @@ HEAD /mode/control HTTP/1.1            to port 7788
 User-Agent: SEC_MODE_<id>
 Connection: Close
 NTS : alive
+Content-Length: 0
 HOST-Mac : <id>
 HOST-Address : <address of the phone>
 HOST-port : 7788
 HOST-PNumber : none
+Access-Method : manual
 CALLBACK: <http://<address of the phone>:7789/eventCallback>
 ```
 
@@ -46,6 +50,8 @@ NOTIFY /eventCallback HTTP/1.1         to port 7789 of the phone
 <e:propertyset><e:property><CurrentMode>RVF</CurrentMode></e:property>
 <e:property><DescriptionURL>http://192.168.107.1:7676/smp_2_</DescriptionURL></e:property></e:propertyset>
 ```
+
+The other modes are `mobilelink` (the phone chooses the photos), `selectivepush` (they are chosen on the camera) and `autoshare`, which the app does not know.
 
 `CurrentMode` becomes `IDLE` when the camera leaves the mode (seen). The same `HEAD` with `NTS : byebye` says goodbye.
 
@@ -119,3 +125,42 @@ Do not open or close the stream while the camera takes a photo: it blocks an NX1
 - Self-timer: the phone counts, then sends `Shot`.
 - Movie: `StartRecord` and `StopRecord`. The existing client first sends `ReleaseSelfTimer` and `SetStreamQuality`, and opens the live view again.
 - Zoom, for power zoom lenses only (`ZoomInfo/MaxZoom` above 0): `StartZoom` and `StopZoom` with `ZoomDirection` = `Tele` or `Wide`.
+
+## Older cameras
+
+None of this was tried with a real one: it comes from the published notes.
+
+- The cameras of 2012 and 2013 have no server on port 7788. The description is at the same address, or at the one they give to a UPnP search (`M-SEARCH`, port 1900, or 1901 to share photos). Their server can need up to a minute to start.
+- They want another greeting in `User-Agent`: `SEC_RVF_<id>` for Remote Viewfinder and `SEC_DSC_<id>` to share photos. With the wrong one they answer 401 at once. When the owner refuses, 401 comes later.
+- Their network can be called `NX1000_...` without `AP_SSC_`, and they can be `192.168.102.1`.
+- They only know a few actions: photo size, flash, focus where they want (`MULTIAF` or `AF`), photo, and `ZoomIN` and `ZoomOUT`, one step at a time. The lenses of the NX20, NX210, NX1000 and NX1100 are zoomed by hand, although these cameras declare the actions.
+- `GETIPRESULT` can hold the address of the live view. `Defaultflash` holds the current flash mode.
+- Without `Version`, the whole photo is not sent, only a small copy, at the same address followed by `_SM`.
+- They tell how they are held in a UPnP announcement (`NTS: ssdp:rotationL`), and that they leave with `ssdp:byebye`. `ROTATION` in the state counts from 1: `D`, `L`, `U`, `R`. On the WB850F it counts from 0: `D`, `R`, `U`, `L`.
+- An NX1000 blocks when its live view is opened or closed during a photo. After each photo it goes on in the same connection, with a new AVI header.
+- A compact takes the photo even when it is not sharp. An NX does not.
+
+## Photos on the card: MobileLink
+
+The camera is a usual UPnP media server.
+
+- `Browse` with `ObjectID` = `0`, `BrowseFlag` = `BrowseDirectChildren`, `Filter` = `*` and an empty `SortCriteria` gives folders and files, 100 at a time. The same file can be in several folders.
+- Each file has several `res`: the file itself, which is the largest, and reduced versions, marked `JPEG_TN`, `JPEG_SM` or `DLNA.ORG_CI=1`.
+- `SetTotalCopyItems` with `TotalNumber` tells the camera how many files will be copied, where it declares this action.
+
+## Photos chosen on the camera: SelectivePush
+
+The phone is the server, on port 18100. It first says hello, on port 8100 of the camera or one of the next three:
+
+```
+HEAD /sp/control HTTP/1.1
+Host: <camera>:8100
+User-Agent: SEC_SP_<id>
+Data-Server : <address of the phone>:18100
+Data-Port : 18100
+NTS : alive
+HOST-PNumber : none
+Access-Method : manual
+```
+
+The camera then sends each file in a request of its own, with the path of the file in the first line, `Content-Length` and `Expect: 100-continue`. The phone answers `100 Continue`, reads the file, and answers `200 OK` with `Sub-ErrorCode: 0`. A request with `Command: Getout` or `Request: ByeBye` ends the session.
