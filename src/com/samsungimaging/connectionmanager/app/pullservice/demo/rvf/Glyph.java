@@ -1,13 +1,20 @@
 package com.samsungimaging.connectionmanager.app.pullservice.demo.rvf;
 
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
+import android.util.LruCache;
 
 /**
  * The small drawings of the settings, on a grid of 24 units. Most of them come from
  * Aube (github.com/ahhj93/aube-camera), by the same author. Main thread only.
+ *
+ * Before Android 9 the graphics card draws a path at its original size and then enlarges
+ * it, which leaves it blurred or jagged. So each icon is drawn once into a bitmap of the
+ * right size, without the graphics card, and copied from there.
  */
 final class Glyph {
     static final int NONE = 0, SINGLE = 1, BURST = 2, TIMER = 3, METER_MULTI = 4, METER_SPOT = 5, METER_CENTER = 6,
@@ -20,6 +27,12 @@ final class Glyph {
     private static final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final RectF r = new RectF();
     private static final Path p = new Path();
+
+    /** Room around the grid of 24, for thick lines and long tags. */
+    private static final int MARGIN = 3;
+    private static final Paint copy = new Paint();
+    private static final Rect place = new Rect();
+    private static final LruCache<String, Bitmap> icons = new LruCache<String, Bitmap>(96);
 
     static {
         line.setStyle(Paint.Style.STROKE);
@@ -35,12 +48,32 @@ final class Glyph {
 
     /** tag: a letter or a number beside the drawing, may be empty. */
     static void draw(Canvas c, int icon, String tag, float cx, float cy, float size, int color) {
+        int side = Math.round(size * (24 + 2 * MARGIN) / 24f);
+        if (side <= 0) {
+            return;
+        }
+        String key = icon + "/" + tag + "/" + side + "/" + color;
+        Bitmap b = icons.get(key);
+        if (b == null) {
+            b = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+            Canvas own = new Canvas(b);
+            float k = side / (24f + 2 * MARGIN);
+            own.scale(k, k);
+            own.translate(MARGIN, MARGIN);
+            paint(own, icon, tag, color);
+            icons.put(key, b);
+        }
+        // whole pixels, and the size of the bitmap: nothing to stretch
+        int x = Math.round(cx - side / 2f);
+        int y = Math.round(cy - side / 2f);
+        place.set(x, y, x + side, y + side);
+        c.drawBitmap(b, null, place, copy);
+    }
+
+    private static void paint(Canvas c, int icon, String tag, int color) {
         line.setColor(color);
         solid.setColor(color);
         label.setColor(color);
-        c.save();
-        c.translate(cx - size / 2f, cy - size / 2f);
-        c.scale(size / 24f, size / 24f);
         boolean tagged = tag.length() > 0;
         switch (icon) {
             case SINGLE:
@@ -55,7 +88,7 @@ final class Glyph {
                 c.drawCircle(7f, 13f, 5.2f, line);
                 poly(c, 7f, 10.3f, 7f, 13f, 9f, 14f);
                 c.drawLine(5.5f, 5f, 8.5f, 5f, line);
-                text(c, tag, 18f, 12.5f, 11f);
+                text(c, tag, tag.length() > 1 ? 19.6f : 18f, 12.5f, 11f);
                 break;
             case METER_MULTI:
                 rect(c, 2.5f, 5f, 21.5f, 19f, 1.5f);
@@ -145,7 +178,7 @@ final class Glyph {
                 rect(c, 2f, 3.5f, 22f, 16f, 1.5f);
                 finger(c);
                 if (icon == TOUCH_OFF) {
-                    text(c, "OFF", 6.3f, 9.8f, 5.5f);
+                    c.drawLine(3f, 22f, 21f, 2f, line);
                 } else if (icon == TOUCH_POINT) {
                     corners(c, 8.2f, 5.6f, 15.8f, 12.6f, 1.6f);
                 } else if (icon == TOUCH_SHOT) {
@@ -179,7 +212,6 @@ final class Glyph {
             default:
                 break;
         }
-        c.restore();
     }
 
     /** A memory card, 10 units wide. */
