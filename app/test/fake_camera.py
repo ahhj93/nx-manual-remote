@@ -27,10 +27,13 @@ p.add_argument('--dark', action='store_true', help='focus fails and the camera l
 p.add_argument('--blurred', action='store_true', help='focus fails')
 p.add_argument('--ratio', default='0')
 p.add_argument('--live', default='end', choices=['end', 'keep', 'stall'],
-               help='what a photo does to the live view: ends it, pauses it, or leaves it open and silent')
-p.add_argument('--switch', default='restart', choices=['restart', 'tell', 'silent', 'refuse', 'stay', 'leave'],
-               help='when it is asked for its other mode: starts its server again, only tells the new mode, says nothing, '
-                    'refuses, says yes and stays, or never comes back')
+               help='what a photo does to the live view: ends it, pauses it as an NX3000, or leaves it open and silent')
+p.add_argument('--switch', default='event', choices=['event', 'restart', 'tell', 'silent', 'refuse', 'stay', 'leave'],
+               help='when it is asked for its other mode: says it in an event, as an NX3000, starts its server again, '
+                    'tells the new mode as after a hello, says nothing, refuses, says yes and stays, or never comes back')
+p.add_argument('--idle', type=float, default=0, help='seconds before it enters its mode')
+p.add_argument('--silent', action='store_true', help='the live view sends nothing until its quality is chosen')
+p.add_argument('--bursts', action='store_true', help='after a photo, the live view has gaps until it is opened again')
 p.add_argument('--turn', default='', help='letters of RVF_ROTATION_STATUS sent every 3 s')
 A = p.parse_args()
 
@@ -70,6 +73,7 @@ else:
     ACTIONS['Browse'] = BROWSE
     ACTIONS['SetTotalCopyItems'] = 'TotalNumber'
     ACTIONS['SetOperationState'] = 'StateEvent'
+    ACTIONS['GetDeviceConfiguration'] = ''
 
 
 def options(values, tag='S'):
@@ -94,6 +98,11 @@ AWAY = threading.Event()
 SHOOTING = threading.Event()
 SUBSCRIBER = []
 CALLBACK = []
+# what the server for the modes answers: an NX3000 does not change it
+TOLD = [A.mode]
+# the focus is held
+HELD = [False]
+WOKEN = threading.Event()
 
 
 def old_information():
@@ -174,6 +183,8 @@ def run(action, value):
     if action.startswith('Set') or action == 'setTouchAFOption':
         time.sleep(A.slow)
         NOW[ACTIONS[action]] = value
+        if action == 'SetStreamQuality':
+            WOKEN.set()
         if action == 'SetDialMode':
             return information() + '<RatioChangeStatus>0</RatioChangeStatus>'
         if action == 'SetQuality':
@@ -184,8 +195,14 @@ def run(action, value):
         if action == 'SetISO':
             threading.Thread(target=event, args=('<RVF_EV_SETUP_VALUE>-0.7</RVF_EV_SETUP_VALUE>',)).start()
         return ''
+    if action == 'ReleaseSelfTimer':
+        if RECENT and not HELD[0]:
+            raise Fault
+        HELD[0] = False
+        return ''
     if action in ('touchAF', 'MULTIAF', 'AF'):
         time.sleep(0.4)
+        HELD[0] = True
         if A.dark:
             GONE.set()
             raise Fault
@@ -278,7 +295,11 @@ def tell_mode(url, now):
 def switch(wanted):
     if A.switch == 'stay':
         return
-    time.sleep(0.4)
+    time.sleep(1 if A.switch == 'event' else 0.4)
+    if A.switch == 'event':
+        A.mode = wanted
+        log('NOW', wanted)
+        return event('<OperationState>TransitionTo%s</OperationState>' % ('ML' if wanted == 'MobileLink' else 'RVF'))
     if A.switch != 'silent':
         AWAY.set()
         if A.switch != 'tell':
@@ -286,7 +307,9 @@ def switch(wanted):
             time.sleep(1.5)
         if A.switch == 'leave':
             return log('LEFT')
-    SUBSCRIBER.clear()
+    if A.switch != 'silent':
+        SUBSCRIBER.clear()
+        TOLD[0] = wanted
     A.mode = wanted
     AWAY.clear()
     log('NOW', wanted)
@@ -303,12 +326,13 @@ def mode(c):
     bye = 'byebye' in q
     log('MODE', q.split('\r\n')[0], 'byebye' if bye else 'alive')
     time.sleep(0.3)
-    c.sendall(('HTTP/1.1 200 OK\r\nServer: SEC Mode Server\r\nOperation-Mode: %s\r\nDefault-URL: unavailable\r\n\r\n' % A.mode).encode())
+    now = 'IDLE' if time.time() - T0 < A.idle else TOLD[0]
+    c.sendall(('HTTP/1.1 200 OK\r\nServer: SEC Mode Server\r\nOperation-Mode: %s\r\nDefault-URL: unavailable\r\n\r\n' % now).encode())
     m = re.search(r'CALLBACK: <([^>]+)>', q)
 
     def call():
         time.sleep(0.2)
-        tell_mode(m.group(1), A.mode)
+        tell_mode(m.group(1), now)
     if m and not bye:
         CALLBACK[:] = [m.group(1)]
         threading.Thread(target=call, daemon=True).start()
@@ -466,8 +490,9 @@ def upnp(c):
                 raise Fault
             threading.Thread(target=switch, args=(wanted,), daemon=True).start()
             return send(envelope(action, ''))
-        if RECENT and (action in ('Browse', 'SetTotalCopyItems')) != (A.mode == 'MobileLink'):
-            log('  NOT IN THIS MODE')
+        if RECENT and (action in ('Browse', 'SetTotalCopyItems', 'GetDeviceConfiguration')) != (A.mode == 'MobileLink'):
+            if A.switch != 'stay':
+                log('  NOT IN THIS MODE')
             raise Fault
         if action == 'Browse':
             return send(envelope(action, browse(values)))
@@ -505,7 +530,10 @@ def media(c):
         header = (b'RIFF\0\0\0\0AVI LIST\0\0\0\0hdrl' + block(b'avih', struct.pack('<14I', 0, 0, 0, 272, 0, 0, 1, 0, 640, 480, 0, 0, 0, 0))
                   + b'LIST\0\0\0\0strl' + block(b'strh', b'vidsH264' + struct.pack('<12I', 0, 0, 0, 1001, 30000, 0, 0, 1048576, 10000, 921600, 0, 0))
                   + block(b'strf', struct.pack('<IiiHHIIiiII', 40, 640, 480, 1, 24, 0x34363248, 921600, 0, 0, 0, 0)) + b'LIST\0\0\0\0movi')
+        while A.silent and not WOKEN.is_set():
+            time.sleep(0.1)
         c.sendall(header)
+        shots = SHOTS[0]
         c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         t = time.time()
         i = 0
@@ -526,6 +554,8 @@ def media(c):
                 t = time.time()
             c.sendall(block(b'00dc', VIDEO[i % len(VIDEO)]))
             i += 1
+            if A.bursts and SHOTS[0] < shots and i % 60 == 0:
+                time.sleep(1.8)
             t += 1001 / 30000
             time.sleep(max(0, t - time.time()))
         return log('LIVE ended after', i)

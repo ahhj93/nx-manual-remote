@@ -1,8 +1,10 @@
 package io.github.ahhj93.nxmanualremote.cam;
 
 import java.io.IOException;
+import java.net.DatagramSocket;
 import java.net.Socket;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -23,7 +25,9 @@ public final class Contact {
     /** Nobody refuses that fast: the camera wants another greeting, or is still asking. */
     private static final int QUICK_MS = 1500;
     /** To go from a mode to the other. The camera tells when it is there, or else it is asked. */
-    private static final int CHANGE_MS = 25000, SILENT_MS = 6000, ASK_AGAIN_MS = 3000, STAYS_MS = 11000;
+    private static final int CHANGE_MS = 25000, SILENT_MS = 5000, ASK_AGAIN_MS = 2000;
+    /** It is between two modes, or its owner is still in its menu. */
+    private static final int IDLE_MS = 12000;
 
     /** The names a phone can take, by family of cameras. */
     private static final String RECENT = "SEC_RVF_ML_", VIEWFINDER = "SEC_RVF_", ALBUM = "SEC_DSC_";
@@ -42,13 +46,18 @@ public final class Contact {
         void waitingForPermission();
     }
 
-    interface Leaving {
-        void left(String mode);
+    /** What the camera says by itself. Any thread. */
+    interface Listener {
+        /** Values of its state, by their names. */
+        void told(Map<String, String> values);
+
+        /** It left the mode. */
+        void left(String detail);
     }
 
     /** Why the camera could not be reached. */
     public static final class Refused extends IOException {
-        public static final int OTHER_MODE = 1, NOT_ALLOWED = 2, OTHER_PHONE = 3, NO_CHANGE = 4;
+        public static final int OTHER_MODE = 1, NOT_ALLOWED = 2, OTHER_PHONE = 3, NO_CHANGE = 4, NO_MODE = 5;
         public final int reason;
 
         Refused(int reason, String detail) {
@@ -81,37 +90,54 @@ public final class Contact {
     /** It has a server for its modes, which also wants to hear goodbye. */
     private boolean talks;
 
-    private Callback modeServer;
-    private volatile Leaving leaving;
-    private volatile String operation = "", described = "";
-    /** It was asked for another mode. idle: it left the one before since. */
-    private volatile boolean changing, idle, closed;
-    private boolean over;
+    private Callback modeServer, eventServer;
+    private DatagramSocket announcements;
+    private volatile String subscription = "";
+    private volatile long renewAt = Long.MAX_VALUE;
+    private volatile Listener listener;
+    /** What was told while nobody listened. */
+    private final Map<String, String> early = new LinkedHashMap<String, String>();
+    private String leftEarly = "";
 
-    private Contact(String host, String phone, String id) {
+    private volatile String operation = "", described = "";
+    /** Another mode was asked for. */
+    private volatile boolean changing;
+    /** The mode it announced since, although its server for the modes does not know it. */
+    private volatile Mode arrived;
+    /** It said goodbye since, or told its mode as after a hello: its server started again. */
+    private volatile boolean restarted;
+    private volatile boolean closed;
+    private boolean over;
+    /** The request that waits for the owner of the camera. */
+    private volatile Socket waiting;
+
+    /** id: looks like a MAC address, always the same for this phone. */
+    public Contact(String host, String phone, String id) {
         this.host = host;
         this.phone = phone;
         this.id = id;
     }
 
     /**
-     * Takes a few seconds, or as long as the owner needs to allow the phone.
-     *
-     * @param id looks like a MAC address, always the same for this phone
+     * Takes a few seconds, or as long as the owner needs to allow the phone. It is closed
+     * when this fails.
      */
-    public static Contact open(String host, String phone, String id, Progress progress) throws IOException {
-        Contact c = new Contact(host, phone, id);
+    public void open(Progress progress) throws IOException {
         try {
-            c.hello(3);
-            if (c.mode != Mode.PUSH) {
-                c.describe(progress);
+            hello(3);
+            if (mode != Mode.PUSH) {
+                describe(progress);
+                listen();
             }
-            return c;
+            if (closed) {
+                throw new IOException("closed");
+            }
         } catch (IOException e) {
-            c.close(false);
+            // a camera that was greeted and never hears goodbye may give no live view the next time
+            close(closed || e instanceof Refused);
             throw e;
         } catch (RuntimeException e) {
-            c.close(false);
+            close(false);
             throw new IOException(e.toString());
         }
     }
@@ -128,11 +154,23 @@ public final class Contact {
     // ------------------------------------------------------------------------- mode
 
     private String knock(boolean alive) throws IOException {
-        return Http.ask(host, MODE_PORT, "HEAD /mode/control HTTP/1.1\r\nUser-Agent: SEC_MODE_" + id
+        Socket s = Http.open(host, MODE_PORT, alive ? READ_MS : READ_MS / 5);
+        if (alive) {
+            waitFor(s);
+        }
+        return Http.ask(s, "HEAD /mode/control HTTP/1.1\r\nUser-Agent: SEC_MODE_" + id
                 + "\r\nConnection: Close\r\nNTS : " + (alive ? "alive" : "byebye") + "\r\nContent-Length: 0\r\nHOST-Mac : " + id
                 + "\r\nHOST-Address : " + phone + "\r\nHOST-port : " + MODE_PORT + "\r\nHOST-PNumber : none"
                 + "\r\nAccess-Method : manual\r\nCALLBACK: <http://" + phone + ":" + (modeServer == null ? 7789 : modeServer.port())
-                + "/eventCallback>\r\n", "", READ_MS).head;
+                + "/eventCallback>\r\n", "").head;
+    }
+
+    /** giveUp() closes it. */
+    private void waitFor(Socket s) throws IOException {
+        waiting = s;
+        if (closed) {
+            s.close();
+        }
     }
 
     /** Asks for the mode. The older cameras have nothing to answer with. */
@@ -152,6 +190,7 @@ public final class Contact {
             } catch (IOException e) {
                 // its server starts a moment after its network
                 Log.d("hello: " + e);
+                stillWanted();
                 if (turn + 1 >= turns) {
                     return;
                 }
@@ -159,7 +198,35 @@ public final class Contact {
             }
         }
         talks = true;
-        Log.d("hello: " + head.replace('\n', '|'));
+        mode(head, "hello");
+        long patience = System.nanoTime() + IDLE_MS * 1000000L;
+        while (idle(operation) && System.nanoTime() < patience) {
+            synchronized (this) {
+                pause(1500);
+            }
+            stillWanted();
+            if (idle(operation)) {
+                mode(knock(true), "hello");
+            }
+        }
+        // the camera calls back when its server is ready
+        long end = System.nanoTime() + 6000000000L;
+        synchronized (this) {
+            while (described.length() == 0 && System.nanoTime() < end && mode(operation) != Mode.PUSH
+                    && (operation.length() == 0 || mode(operation) != null)) {
+                pause(200);
+                stillWanted();
+            }
+        }
+        mode = mode(operation);
+        if (mode == null && operation.length() > 0) {
+            throw new Refused(idle(operation) ? Refused.NO_MODE : Refused.OTHER_MODE, operation);
+        }
+    }
+
+    /** Reads the answer to a hello. */
+    private void mode(String head, String why) {
+        Log.d(why + ": " + head.replace('\n', '|'));
         String now = Http.header(head, "Operation-Mode");
         String url = Http.header(head, "Default-URL");
         if (now.length() > 0) {
@@ -168,21 +235,25 @@ public final class Contact {
         if (url.startsWith("http")) {
             described = url;
         }
-        // the camera calls back when its server is ready
-        long end = System.nanoTime() + 6000000000L;
-        synchronized (this) {
-            while (described.length() == 0 && System.nanoTime() < end && mode(operation) != Mode.PUSH) {
-                try {
-                    wait(200);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    end = 0;
-                }
-            }
+    }
+
+    private static boolean idle(String operation) {
+        return operation.equalsIgnoreCase("IDLE");
+    }
+
+    /** With the lock. */
+    private void pause(int ms) throws IOException {
+        try {
+            wait(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("interrupted");
         }
-        mode = mode(operation);
-        if (mode == null && operation.length() > 0) {
-            throw new Refused(Refused.OTHER_MODE, operation);
+    }
+
+    private void stillWanted() throws IOException {
+        if (closed) {
+            throw new IOException("closed");
         }
     }
 
@@ -197,12 +268,11 @@ public final class Contact {
             if (url.startsWith("http")) {
                 described = url;
             }
-            idle |= now.length() > 0 && mode(now) == null;
+            restarted = true;
             notifyAll();
         }
-        Leaving l = leaving;
-        if (l != null && !changing && now.length() > 0 && mode(now) != mode) {
-            l.left("mode " + now);
+        if (mode != null && !changing && now.length() > 0 && (mode(now) == null || arrived == null && mode(now) != mode)) {
+            left("mode " + now);
         }
     }
 
@@ -228,32 +298,34 @@ public final class Contact {
      */
     void change(Mode wanted) throws IOException {
         Log.d("mode: from " + mode + " to " + wanted);
-        idle = false;
+        keepListening();
+        arrived = null;
+        restarted = false;
         changing = true;
         try {
             try {
-                call("SetOperationState", READ_MS / 2, "StateEvent", wanted == Mode.ALBUM ? "changeToML" : "changeToRVF");
+                call("SetOperationState", READ_MS, "StateEvent", wanted == Mode.ALBUM ? "changeToML" : "changeToRVF");
             } catch (Fault e) {
                 throw new Refused(Refused.NO_CHANGE, e.getMessage());
             } catch (IOException e) {
                 Log.d("mode: " + e); // its server may stop before it answers
             }
-            long start = System.nanoTime();
-            boolean answers = false;
+            long end = System.nanoTime() + CHANGE_MS * 1000000L;
             for (int wait = SILENT_MS; !told(wanted, wait); wait = ASK_AGAIN_MS) {
-                long ms = (System.nanoTime() - start) / 1000000;
-                if (ms > STAYS_MS && answers && mode(operation) == mode) {
-                    throw new Refused(Refused.NO_CHANGE, "still " + operation);
-                } else if (ms > CHANGE_MS) {
+                if (System.nanoTime() > end) {
                     throw new IOException("no answer after the change of mode");
                 }
+                // nothing was said: see what it does. The answer to a hello would not tell
                 try {
-                    String head = knock(true);
-                    Log.d("mode: " + head.replace('\n', '|'));
-                    answers = true;
-                    operation = Http.header(head, "Operation-Mode");
+                    if (restarted) {
+                        mode(knock(true), "mode");
+                    } else {
+                        tryIt(wanted);
+                        arrived = wanted;
+                    }
+                } catch (Fault e) {
+                    throw new Refused(Refused.NO_CHANGE, e.getMessage());
                 } catch (IOException e) {
-                    answers = false;
                     Log.d("mode: " + e);
                 }
             }
@@ -263,36 +335,224 @@ public final class Contact {
         }
     }
 
+    /** Something that the camera only does in this mode. */
+    private void tryIt(Mode wanted) throws IOException {
+        if (wanted == Mode.ALBUM) {
+            call("Browse", READ_MS, "ObjectID", "0", "BrowseFlag", "BrowseDirectChildren", "Filter", "*", "StartingIndex", "0",
+                    "RequestedCount", "1", "SortCriteria", "");
+        } else {
+            call("GetInfomation", READ_MS, "GPSINFO", "UNKNOWN");
+        }
+    }
+
     /** Waits until the camera says that it is in this mode. */
     private synchronized boolean told(Mode wanted, int ms) throws IOException {
         long end = System.nanoTime() + ms * 1000000L;
-        while (mode(operation) != wanted && System.nanoTime() < end) {
-            if (closed) {
-                throw new IOException("closed");
-            }
-            try {
-                wait(200);
-            } catch (InterruptedException e) {
-                throw new IOException("interrupted");
-            }
+        while (arrived != wanted && !(restarted && mode(operation) == wanted) && System.nanoTime() < end) {
+            stillWanted();
+            pause(200);
         }
-        return mode(operation) == wanted;
+        return arrived == wanted || restarted && mode(operation) == wanted;
     }
 
     /** Whether it left its mode, although it refused the other one. */
     public boolean left() {
-        return idle;
+        return restarted;
     }
 
-    /** Nobody waits for the other mode any more. */
-    synchronized void giveUp() {
+    /** Nobody waits for the camera any more. */
+    public synchronized void giveUp() {
         closed = true;
         notifyAll();
+        Socket s = waiting;
+        if (s != null) {
+            try {
+                s.close();
+            } catch (IOException e) {
+                Log.d("given up: " + e);
+            }
+        }
     }
 
-    /** After a change of mode: what the camera can do now. */
+    /** After a change of mode, before anything else. */
     public void again(Progress progress) throws IOException {
-        describe(progress);
+        if (restarted) {
+            arrived = null;
+            describe(progress);
+            subscribe();
+        } else if (mode == Mode.ALBUM && can("GetDeviceConfiguration")) {
+            // the existing app asks for this first. The answer is of no use here
+            try {
+                call("GetDeviceConfiguration", READ_MS);
+            } catch (Fault e) {
+                Log.d("configuration: " + e.getMessage());
+            }
+        }
+    }
+
+    // --------------------------------------------------------------- what it says by itself
+
+    /** None of it is vital: the session goes on without. */
+    private void listen() {
+        // all cameras also announce to everybody how they are held, and that they leave
+        announcements = Search.listen(host, phone, device, new Search.Listener() {
+            @Override
+            public void announced(String what) {
+                String s = what.toUpperCase(Locale.ENGLISH);
+                if (s.startsWith("SSDP:ROTATION") && s.length() > 13) {
+                    Log.d("announced: " + what);
+                    tell(Collections.singletonMap("RVF_ROTATION_STATUS", s.substring(13)));
+                } else if (s.equals("SSDP:BYEBYE")) {
+                    if (changing) {
+                        Log.d("announced: " + what);
+                        restarted = true;
+                    } else {
+                        left("byebye");
+                    }
+                }
+            }
+        });
+        if (!talks) {
+            return;
+        }
+        try {
+            eventServer = new Callback(8059, "events", new Callback.Listener() {
+                @Override
+                public void received(String method, String body) {
+                    event(body);
+                }
+            });
+            subscribe();
+        } catch (IOException e) {
+            Log.d("no events: " + e);
+        }
+    }
+
+    private void subscribe() {
+        if (eventServer != null) {
+            subscribe("CALLBACK: <http://" + phone + ":" + eventServer.port() + "/events>\r\nNT: upnp:event");
+        }
+    }
+
+    private void subscribe(String who) {
+        try {
+            String[] at = Http.split(events, host, port());
+            Http.Reply r = Http.ask(host, Integer.parseInt(at[1]), "SUBSCRIBE " + at[2] + " HTTP/1.0\r\nContent-Length: 0\r\nHOST: " + host
+                    + "\r\n" + who + "\r\nTIMEOUT: infinite\r\nConnection: close\r\n", "", 5000);
+            Log.d("events: " + r.head.replace('\n', '|'));
+            if (r.ok()) {
+                subscription = r.header("SID");
+                String seconds = r.header("TIMEOUT").replaceAll("[^0-9]", "");
+                renewAt = seconds.length() > 0 && seconds.length() < 7
+                        ? System.nanoTime() + Math.max(60, Long.parseLong(seconds) * 2 / 3) * 1000000000L : Long.MAX_VALUE;
+            }
+        } catch (IOException e) {
+            Log.d("no events: " + e);
+        }
+    }
+
+    private void unsubscribe() {
+        if (subscription.length() == 0) {
+            return;
+        }
+        try {
+            String[] at = Http.split(events, host, port());
+            Http.ask(host, Integer.parseInt(at[1]), "UNSUBSCRIBE " + at[2] + " HTTP/1.0\r\nHOST: " + host + ":" + at[1] + "\r\nSID: "
+                    + subscription + "\r\nContent-Length: 0\r\nConnection: close\r\n", "", 2000);
+        } catch (IOException e) {
+            Log.d("events: " + e);
+        }
+    }
+
+    /** Whether the camera would soon stop to send its events. */
+    boolean listensNoLonger() {
+        return System.nanoTime() > renewAt;
+    }
+
+    /** From time to time: the events stop when nobody asks for them again. */
+    void keepListening() {
+        if (listensNoLonger()) {
+            renewAt = Long.MAX_VALUE;
+            subscribe("SID: " + subscription);
+        }
+    }
+
+    private void event(String body) {
+        Map<String, String> values = new LinkedHashMap<String, String>();
+        try {
+            StringBuilder news = new StringBuilder();
+            for (Element p : Xml.all(Xml.parse(body), "property")) {
+                for (Element v : Xml.children(p)) {
+                    String value = Xml.text(v);
+                    if (value.length() > 0 && !value.equals("NULL")) {
+                        values.put(Xml.name(v), value);
+                        news.append(' ').append(Xml.name(v)).append('=').append(value);
+                    }
+                }
+            }
+            if (news.length() > 0) {
+                Log.d("event:" + news);
+            }
+        } catch (IOException e) {
+            Log.d("event: " + e);
+        }
+        String state = values.get("OperationState");
+        if (state != null && changing) {
+            // "TransitionToML"
+            String s = state.toUpperCase(Locale.ENGLISH);
+            synchronized (this) {
+                arrived = s.endsWith("ML") ? Mode.ALBUM : s.endsWith("RVF") ? Mode.VIEWFINDER : arrived;
+                notifyAll();
+            }
+        }
+        if (!values.isEmpty()) {
+            tell(values);
+        }
+    }
+
+    private void tell(Map<String, String> values) {
+        Listener l;
+        synchronized (early) {
+            l = listener;
+            if (l == null) {
+                early.putAll(values);
+            }
+        }
+        if (l != null) {
+            l.told(values);
+        }
+    }
+
+    private void left(String detail) {
+        Listener l;
+        synchronized (early) {
+            l = listener;
+            if (l == null) {
+                leftEarly = detail;
+            }
+        }
+        if (l != null) {
+            l.left(detail);
+        }
+    }
+
+    /** From now on l is told, first of what nobody heard. */
+    void watch(Listener l) {
+        Map<String, String> values;
+        String detail;
+        synchronized (early) {
+            listener = l;
+            values = new LinkedHashMap<String, String>(early);
+            early.clear();
+            detail = leftEarly;
+            leftEarly = "";
+        }
+        if (!values.isEmpty()) {
+            l.told(values);
+        }
+        if (detail.length() > 0) {
+            l.left(detail);
+        }
     }
 
     // ------------------------------------------------------------------ description
@@ -312,6 +572,7 @@ public final class Contact {
                 r = greet(at, greetings[greeting], progress);
             } catch (IOException e) {
                 Log.d("description: " + e);
+                stillWanted();
                 if (late) {
                     throw e;
                 }
@@ -357,6 +618,7 @@ public final class Contact {
                 throw new IOException("description: " + r.status);
             }
             r = null;
+            stillWanted();
             Camera.sleep(talks || refusals >= greetings.length ? 1500 : 500);
         }
         read(r.text(), album);
@@ -364,15 +626,16 @@ public final class Contact {
 
     private Http.Reply greet(String[] at, String greeting, final Progress progress) throws IOException {
         Socket s = Http.open(host, Integer.parseInt(at[1]), PAIRING_MS);
-        final boolean[] waiting = {true};
+        waitFor(s);
+        final boolean[] asking = {true};
         if (progress != null) {
             // no answer after a moment: the camera is asking its owner
             Thread notice = new Thread("notice") {
                 @Override
                 public void run() {
                     Camera.sleep(QUICK_MS);
-                    synchronized (waiting) {
-                        if (waiting[0]) {
+                    synchronized (asking) {
+                        if (asking[0]) {
                             progress.waitingForPermission();
                         }
                     }
@@ -385,8 +648,8 @@ public final class Contact {
             return Http.ask(s, "GET " + at[2] + " HTTP/1.0\r\nUser-Agent: " + greeting + id
                     + "\r\nAccess-Method: manual\r\nHOST: " + host + "\r\nConnection: close\r\n", "");
         } finally {
-            synchronized (waiting) {
-                waiting[0] = false;
+            synchronized (asking) {
+                asking[0] = false;
             }
         }
     }
@@ -440,17 +703,8 @@ public final class Contact {
         return name;
     }
 
-    /** Identifies this camera among the others in what it announces. */
-    String device() {
-        return device;
-    }
-
     boolean talks() {
         return talks;
-    }
-
-    String events() {
-        return events;
     }
 
     /** Port of the commands. */
@@ -467,14 +721,6 @@ public final class Contact {
         return declared != null && declared.contains(argument);
     }
 
-    /** Told when the camera changes its mode. */
-    void watch(Leaving l) {
-        leaving = l;
-        if (l != null && operation.length() > 0 && mode(operation) != mode) {
-            l.left("mode " + operation);
-        }
-    }
-
     public void close(boolean goodbye) {
         synchronized (this) {
             if (over) {
@@ -483,13 +729,22 @@ public final class Contact {
             over = true;
         }
         giveUp();
-        leaving = null;
+        synchronized (early) {
+            listener = null;
+        }
         if (goodbye && talks) {
+            unsubscribe();
             try {
                 knock(false);
             } catch (IOException e) {
                 Log.d("goodbye: " + e);
             }
+        }
+        if (announcements != null) {
+            announcements.close();
+        }
+        if (eventServer != null) {
+            eventServer.close();
         }
         if (modeServer != null) {
             modeServer.close();

@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import org.w3c.dom.Element;
 
@@ -22,6 +23,8 @@ public final class Album {
     /** Enough for the small image that a JPEG carries. */
     private static final int START_OF_FILE = 96 * 1024;
     private static final int READ_MS = 30000;
+    /** The camera may still be reading its card. */
+    private static final int TRIES = 5, AGAIN_MS = 1500;
 
     public static final class Item {
         /** "SAM_0420.JPG" */
@@ -81,12 +84,16 @@ public final class Album {
     /** Reads the list, on a thread of its own. */
     public void start(Listener l) {
         listener = l;
-        contact.watch(new Contact.Leaving() {
+        contact.watch(new Contact.Listener() {
             @Override
-            public void left(String mode) {
+            public void told(Map<String, String> values) {
+            }
+
+            @Override
+            public void left(String detail) {
                 Listener x = listener;
                 if (x != null) {
-                    x.gone(mode);
+                    x.gone(detail);
                 }
             }
         });
@@ -156,12 +163,15 @@ public final class Album {
                     if (closed) {
                         return;
                     }
-                    answer = contact.call("Browse", READ_MS, "ObjectID", folder, "BrowseFlag", "BrowseDirectChildren", "Filter", "*",
-                            "StartingIndex", String.valueOf(from), "RequestedCount", String.valueOf(PAGE), "SortCriteria", "");
+                    answer = browse(folder, from, seen.size() == 1 ? TRIES : 1);
                 }
                 List<Item> items = new ArrayList<Item>();
                 int n = 0;
                 String result = Xml.text(answer, "Result");
+                if (total == 0) {
+                    Log.d("album: folder " + folder + ", " + Xml.text(answer, "TotalMatches") + " in it: "
+                            + result.substring(0, Math.min(1500, result.length())).replaceAll("\\s+", " "));
+                }
                 if (result.length() > 0) {
                     for (Element e : Xml.children(Xml.parse(result))) {
                         n++;
@@ -193,6 +203,21 @@ public final class Album {
         Listener l = listener;
         if (l != null) {
             l.found(new ArrayList<Item>(), true);
+        }
+    }
+
+    private Element browse(String folder, int from, int tries) throws IOException {
+        while (true) {
+            try {
+                return contact.call("Browse", READ_MS, "ObjectID", folder, "BrowseFlag", "BrowseDirectChildren", "Filter", "*",
+                        "StartingIndex", String.valueOf(from), "RequestedCount", String.valueOf(PAGE), "SortCriteria", "");
+            } catch (IOException e) {
+                Log.d("album: " + e);
+                if (--tries <= 0 || closed) {
+                    throw e;
+                }
+                Camera.sleep(AGAIN_MS);
+            }
         }
     }
 

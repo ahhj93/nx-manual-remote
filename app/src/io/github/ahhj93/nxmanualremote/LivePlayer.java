@@ -43,6 +43,8 @@ final class LivePlayer {
      * and do not like it closed.
      */
     private static final int QUIET_MS = 3000, QUIET_OLD_MS = 30000;
+    /** Before the first image. */
+    private static final int START_MS = 5000;
     private static final int SLOW_MS = 60;
     private static final String[] ANDROID_DECODERS = {"OMX.google.h264.decoder", "c2.android.avc.decoder"};
 
@@ -62,6 +64,9 @@ final class LivePlayer {
     private volatile boolean on;
     /** When something was last received. */
     private volatile long quietSince;
+    /** When the last photo was over, or 0 when there was none since the stream was opened. */
+    private volatile long shotAt;
+    private volatile boolean started;
     private volatile int width = 640, height = 480;
     private volatile String stats = "";
 
@@ -133,6 +138,7 @@ final class LivePlayer {
         allowed = yes;
         if (yes) {
             quietSince = System.nanoTime();
+            shotAt = quietSince;
             if (again) {
                 cut();
             }
@@ -210,6 +216,9 @@ final class LivePlayer {
             if (failures > 2) {
                 live(false);
             }
+            if (images == 0 && failures % 3 == 1) {
+                camera.wake();
+            }
             if (failures % 5 == 4) {
                 camera.check(); // it may have left
             }
@@ -233,10 +242,53 @@ final class LivePlayer {
                     quietSince = System.nanoTime();
                     return n;
                 } catch (SocketTimeoutException e) {
-                    if (!running() || allowed && System.nanoTime() - quietSince > (camera.recent() ? QUIET_MS : QUIET_OLD_MS) * 1000000L) {
+                    if (!running() || allowed && System.nanoTime() - quietSince > patience() * 1000000L) {
                         throw e;
                     }
                 }
+            }
+        }
+    }
+
+    private int patience() {
+        return !camera.recent() ? QUIET_OLD_MS : started ? QUIET_MS : START_MS;
+    }
+
+    /**
+     * How the images arrive. After a photo, an NX3000 went on in the same connection, but by
+     * bursts, with gaps of one or two seconds. The stream is then opened again.
+     */
+    private final class Flow {
+        private static final int WINDOW = 300, GAP_MS = 700, SOON_MS = 1500, WITHIN_MS = 15000;
+
+        private final int[] waits = new int[WINDOW];
+        private int n, gaps;
+        private long last, firstGap;
+
+        void image() {
+            long now = System.nanoTime();
+            int ms = (int) ((now - last) / 1000000);
+            boolean calm = last > 0 && allowed && (shotAt == 0 || now - shotAt > SOON_MS * 1000000L);
+            last = now;
+            if (!calm) {
+                return;
+            }
+            waits[n++ % WINDOW] = ms;
+            if (n % WINDOW == 0) {
+                int[] sorted = waits.clone();
+                Arrays.sort(sorted);
+                Journal.d("live: received every " + sorted[WINDOW / 2] + " ms, 95% " + sorted[WINDOW * 95 / 100] + ", worst " + sorted[WINDOW - 1]);
+            }
+            if (ms < GAP_MS) {
+                return;
+            }
+            if (gaps == 0 || now - firstGap > WITHIN_MS * 1000000L) {
+                gaps = 0;
+                firstGap = now;
+            }
+            if (++gaps >= 2 && shotAt > 0 && camera.recent() && camera.phase() == Camera.Phase.READY) {
+                Journal.d("live: gaps since the photo, the last one of " + ms + " ms, opened again");
+                again = true;
             }
         }
     }
@@ -247,6 +299,8 @@ final class LivePlayer {
         long t = SystemClock.elapsedRealtime();
         Socket s = Http.open(at[0], Integer.parseInt(at[1]), 500);
         socket = s;
+        started = false;
+        shotAt = 0;
         int n = 0;
         try {
             s.getOutputStream().write(Http.bytes("GET " + at[2] + " HTTP/1.0\r\nHost: " + at[0] + ":" + at[1] + "\r\n\r\n"));
@@ -256,12 +310,15 @@ final class LivePlayer {
                 throw new IOException(at[2] + ": HTTP " + Http.status(head));
             }
             AviReader avi = new AviReader(in);
+            Flow flow = new Flow();
             for (int len = avi.next(); len >= 0 && running() && !again; len = avi.next()) {
                 if (n++ == 0) {
                     Journal.d("live: " + at[2] + ", " + avi.codec() + " " + avi.width() + "x" + avi.height() + ", first image after "
                             + (SystemClock.elapsedRealtime() - t) + " ms, " + units(avi.data(), len));
                     size(avi.width(), avi.height());
+                    started = true;
                 }
+                flow.image();
                 synchronized (lock) {
                     if (surface != null) {
                         image(avi.data(), len, n);
@@ -371,7 +428,7 @@ final class LivePlayer {
         /** When each image was given to the decoder, by its number. */
         private final long[] given = new long[256];
         private final int[] delays = new int[WINDOW];
-        private int fed;
+        private int fed, measured;
         private volatile int drawn;
         private volatile boolean closing;
         volatile boolean failed;
@@ -501,9 +558,8 @@ final class LivePlayer {
         }
 
         private void delay(int ms) {
-            int n = drawn % WINDOW;
-            delays[n] = ms;
-            if (n < WINDOW - 1) {
+            delays[measured % WINDOW] = ms;
+            if (++measured % WINDOW > 0 || failed) {
                 return;
             }
             int[] sorted = delays.clone();
@@ -513,12 +569,12 @@ final class LivePlayer {
             if (since > 0 && now > since) {
                 stats = width + "x" + height + ", " + Math.round(WINDOW * 1000f / (now - since)) + Ui.tr(" images/s, ", " fps, ") + middle
                         + Ui.tr(" ms dans le téléphone", " ms in the phone");
-                if (drawn / WINDOW % 5 == 1) {
+                if (measured / WINDOW % 5 == 2) {
                     Journal.d("live: " + stats + ", 95% " + sorted[WINDOW * 95 / 100] + ", worst " + sorted[WINDOW - 1] + ", " + codec.getName());
                 }
             }
             since = now;
-            if (!settled && drawn > WINDOW) {
+            if (!settled && measured > WINDOW) {
                 if (middle > SLOW_MS && firstDelay < 0) {
                     other(middle);
                 } else if (firstDelay >= 0 && middle >= firstDelay) {

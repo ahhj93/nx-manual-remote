@@ -31,7 +31,9 @@ This table says what the app expects, from the notes. See the status below.
 
 ## Status
 
-**Not tried with a real camera yet.** It was tried in a home-made simulator, against fake cameras that follow the notes: an NX3000, an NX1000 and a WB250F, and an NX300 for the copy. What an old camera really does, and what a recent one does when it changes its mode, are the least certain. Reports are welcome in the issues, with the journal of the app.
+**Tried by one user**, with a Samsung NX3000 and an Energizer Power Max P600S (Android 7.1.1): the connection, the live view at 28 images per second, touch focus, the mode, the flash, photos in RAW + JPEG and their copy to the phone. The copy of photos from the card, and the way from one screen to the other, have not worked or not been tried with a real camera yet.
+
+The rest was tried in a home-made simulator, against fake cameras that follow the notes: an NX3000, an NX1000 and a WB250F, and an NX300 for the copy. What an old camera really does, and what a recent one does when it changes its mode, are the least certain. Reports are welcome in the issues, with the journal of the app.
 
 ## Build and test
 
@@ -41,7 +43,7 @@ sudo apt install aapt2 dalvik-exchange zipalign apksigner default-jdk-headless l
 ./test/test.sh      # a whole session with the fake camera, on a computer (needs ffmpeg and python3)
 ```
 
-`test/test.sh` takes the options of the fake camera: `--model NX1000 --turn L`, `--model WB250F --turn L`, `--mode MobileLink`, `--mode SelectivePush`, `--model NX300 --mode MobileLink`. `--live keep` and `--live stall` try the other ways a camera can treat the live view during a photo, and `--switch tell`, `--switch silent`, `--switch refuse` and `--switch stay` what it can do when it is asked for its other mode.
+`test/test.sh` takes the options of the fake camera: `--model NX1000 --turn L`, `--model WB250F --turn L`, `--mode MobileLink`, `--mode SelectivePush`, `--model NX300 --mode MobileLink`. `--live keep` and `--live stall` try the other ways a camera can treat the live view during a photo, and `--switch restart`, `tell`, `silent`, `refuse` and `stay` what it can do when it is asked for its other mode.
 
 ## How it is made
 
@@ -60,6 +62,7 @@ sudo apt install aapt2 dalvik-exchange zipalign apksigner default-jdk-headless l
 | `Transfer.java`, `Copier.java` | The copy of photos |
 | `Home.java`, `Viewer.java`, `Store.java` | First screen and received photos |
 | `DayGrid.java`, `Cell.java`, `Thumbs.java` | The grids of photos |
+| `Goodbye.java` | Says goodbye to the camera when the app is swiped away |
 | `Journal.java` | What the app and the camera said, kept on the phone until its owner shares it |
 
 `cam/` knows nothing of Android, so that it can be tested on a computer.

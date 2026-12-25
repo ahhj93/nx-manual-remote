@@ -91,6 +91,8 @@ final class Link implements Wifi.Listener, Camera.Listener {
     private String message = "";
     private Help help = Help.NONE;
     private volatile Contact contact;
+    /** The one that is being made: nobody else may greet the camera meanwhile. */
+    private volatile Contact opening;
     /** One of the three, by the mode of the camera. */
     private volatile Camera camera;
     private Album album;
@@ -239,6 +241,13 @@ final class Link implements Wifi.Listener, Camera.Listener {
     private void end(boolean goodbye) {
         round++;
         main.removeCallbacks(away);
+        Contact unfinished = opening;
+        if (unfinished != null) {
+            unfinished.giveUp();
+        }
+        if (contact != null) {
+            contact.giveUp();
+        }
         spot = null;
         spots = Collections.emptyList();
         final Camera old = camera;
@@ -255,12 +264,12 @@ final class Link implements Wifi.Listener, Camera.Listener {
             copier.stop();
             copier = null;
         }
-        if (old != null || oldAlbum != null || oldPush != null) {
+        if (old != null || oldAlbum != null || oldPush != null || unfinished != null) {
             if (old != null) {
                 old.close(goodbye);
             } else if (oldAlbum != null) {
                 oldAlbum.close(goodbye);
-            } else {
+            } else if (oldPush != null) {
                 oldPush.close(goodbye);
             }
             // the goodbye still needs the network
@@ -282,6 +291,9 @@ final class Link implements Wifi.Listener, Camera.Listener {
         if (s != step) {
             Journal.d("link: " + s);
         }
+        if (s == Step.CONTACT || s == Step.IDLE) {
+            Goodbye.to(c, s == Step.CONTACT);
+        }
         step = s;
         look();
         for (Watcher w : new ArrayList<Watcher>(watchers)) {
@@ -290,10 +302,14 @@ final class Link implements Wifi.Listener, Camera.Listener {
     }
 
     private void stopped(String why, Help what) {
+        stopped(why, what, false);
+    }
+
+    private void stopped(String why, Help what, boolean goodbye) {
         Journal.d("link: " + why);
         message = why;
         help = what;
-        end(false);
+        end(goodbye);
         go(Step.IDLE);
     }
 
@@ -333,7 +349,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
                 look(); // later
                 return;
             }
-            stopped(Ui.tr("La liaison a été coupée car l'app était en arrière-plan.", "The link was closed because the app was in the background."), Help.NONE);
+            stopped(Ui.tr("La liaison a été coupée car l'app était en arrière-plan.", "The link was closed because the app was in the background."), Help.NONE, true);
         }
     };
 
@@ -349,6 +365,13 @@ final class Link implements Wifi.Listener, Camera.Listener {
             choose(found.get(0), null);
         } else {
             go(Step.CHOOSING);
+        }
+    }
+
+    @Override
+    public void searching() {
+        if (step == Step.JOINING) {
+            go(Step.SEARCHING);
         }
     }
 
@@ -408,8 +431,14 @@ final class Link implements Wifi.Listener, Camera.Listener {
                 Push receiving = null;
                 IOException why = null;
                 for (int turn = 0; turn < 2 && found == null && now == round; turn++) {
+                    Contact next = new Contact(host, phone, Ui.id(c));
                     try {
-                        found = Contact.open(host, phone, Ui.id(c), progress(now));
+                        opening = next;
+                        if (now != round) {
+                            next.giveUp();
+                        }
+                        next.open(progress(now));
+                        found = next;
                         Journal.d("connected: " + found.name() + ", " + found.mode());
                         if (found.mode() == Contact.Mode.VIEWFINDER) {
                             Contact there = found;
@@ -430,6 +459,10 @@ final class Link implements Wifi.Listener, Camera.Listener {
                         }
                         if (e instanceof Contact.Refused) {
                             break;
+                        }
+                    } finally {
+                        if (opening == next) {
+                            opening = null;
                         }
                     }
                 }
@@ -625,6 +658,9 @@ final class Link implements Wifi.Listener, Camera.Listener {
         if (why == Contact.Refused.OTHER_MODE) {
             stopped(Ui.tr("L'app ne connaît pas le mode Wi-Fi choisi sur l'appareil photo. Choisis « Remote Viewfinder » ou « MobileLink ».",
                     "The app does not know the Wi-Fi mode chosen on the camera. Choose “Remote Viewfinder” or “MobileLink”."), Help.RETRY);
+        } else if (why == Contact.Refused.NO_MODE) {
+            stopped(Ui.tr("L'appareil photo a quitté son mode Wi-Fi. Relance « Remote Viewfinder » ou « MobileLink » et réessaie.",
+                    "The camera left its Wi-Fi mode. Start “Remote Viewfinder” or “MobileLink” again and retry."), Help.RETRY);
         } else if (why == Contact.Refused.NOT_ALLOWED) {
             stopped(Ui.tr("L'appareil photo n'a pas autorisé ce téléphone. Réessaie et accepte sur son écran.",
                     "The camera did not allow this phone. Try again and accept on its screen."), Help.RETRY);

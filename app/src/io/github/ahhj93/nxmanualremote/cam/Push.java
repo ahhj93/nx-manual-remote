@@ -7,6 +7,7 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * The photos chosen on the camera, which sends them itself: here the phone is the server.
@@ -78,10 +79,14 @@ public final class Push {
             s.close();
             throw e;
         }
-        contact.watch(new Contact.Leaving() {
+        contact.watch(new Contact.Listener() {
             @Override
-            public void left(String mode) {
-                over(mode);
+            public void told(Map<String, String> values) {
+            }
+
+            @Override
+            public void left(String detail) {
+                over(detail);
             }
         });
     }

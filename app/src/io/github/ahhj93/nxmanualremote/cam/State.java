@@ -1,6 +1,7 @@
 package io.github.ahhj93.nxmanualremote.cam;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -258,6 +259,11 @@ public final class State {
                 options.get(s).current = value;
                 return true;
             }
+        }
+        if (name.equals("RVF_APERTURE_LIST")) {
+            // it depends on the zoom of the lens
+            options.get(Setting.APERTURE).values = Arrays.asList(value.split("\\s*,\\s*"));
+            return true;
         }
         if (name.equals("AVAILSHOTS") || name.equals("RVF_REMAIN_SHOT_COUNT_VALUE")) {
             shots = number(value, shots);

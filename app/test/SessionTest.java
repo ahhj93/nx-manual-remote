@@ -57,7 +57,9 @@ public final class SessionTest implements Camera.Listener {
                 }
             }
         });
-        Contact contact = Contact.open(a[0], a[1], "02:12:34:56:78:9a", null);
+        givenUp(a);
+        Contact contact = new Contact(a[0], a[1], "02:12:34:56:78:9a");
+        contact.open(null);
         List<String> options = java.util.Arrays.asList(a);
         String change = options.contains("--switch") ? options.get(options.indexOf("--switch") + 1) : "";
         if (contact.mode() == Contact.Mode.ALBUM && change.length() > 0) {
@@ -188,6 +190,28 @@ public final class SessionTest implements Camera.Listener {
             System.out.println("      " + e.getMessage() + " after " + (System.nanoTime() - t) / 1000000 + " ms");
             return e.reason == Contact.Refused.NO_CHANGE;
         }
+    }
+
+    /** Somebody who no longer wants to connect does not leave an attempt behind. */
+    private static void givenUp(final String[] a) throws InterruptedException {
+        final Contact c = new Contact(a[0], a[1], "02:12:34:56:78:9a");
+        final String[] end = {"nothing"};
+        Thread t = new Thread() {
+            @Override
+            public void run() {
+                try {
+                    c.open(null);
+                    end[0] = "open";
+                } catch (java.io.IOException e) {
+                    end[0] = "stopped";
+                }
+            }
+        };
+        t.start();
+        Thread.sleep(150);
+        c.giveUp();
+        t.join(2500);
+        check("given up: " + end[0], end[0].equals("stopped"));
     }
 
     private static void end() throws InterruptedException {

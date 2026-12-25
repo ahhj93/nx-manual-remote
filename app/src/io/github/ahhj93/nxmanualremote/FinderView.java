@@ -47,6 +47,7 @@ final class FinderView extends View {
     private static final int REVIEW_MS = 3000;
     private static final int MESSAGE_MS = 3000;
     private static final int NO_IMAGE_MS = 2500;
+    private static final int STUCK_MS = 15000;
 
     interface Host {
         /** Where the whole image of the stream goes, bars included. */
@@ -92,7 +93,7 @@ final class FinderView extends View {
     void camera(Camera c) {
         cam = c;
         state = c.state();
-        noImageSince = SystemClock.elapsedRealtime();
+        noImage();
         refresh();
     }
 
@@ -390,6 +391,12 @@ final class FinderView extends View {
     private long focusShownUntil;
     private long noImageSince;
 
+    private void noImage() {
+        noImageSince = SystemClock.elapsedRealtime();
+        postInvalidateDelayed(NO_IMAGE_MS + 50);
+        postInvalidateDelayed(STUCK_MS + 50);
+    }
+
     /** The camera, the live view or an option changed. */
     void refresh() {
         if (cam == null) {
@@ -422,8 +429,7 @@ final class FinderView extends View {
         if (host.live()) {
             noImageSince = 0;
         } else if (noImageSince == 0) {
-            noImageSince = SystemClock.elapsedRealtime();
-            postInvalidateDelayed(NO_IMAGE_MS + 50);
+            noImage();
         }
         syncDial();
         removeCallbacks(second);
@@ -886,7 +892,8 @@ final class FinderView extends View {
             s = Ui.tr("Appuie sur le déclencheur pour annuler", "Press the release button to cancel");
         } else if (s.length() == 0 && noImageSince > 0 && SystemClock.elapsedRealtime() - noImageSince > NO_IMAGE_MS && review == null
                 && (idle() || cam.phase() == Camera.Phase.RECORDING)) {
-            s = Ui.tr("En attente de l'image…", "Waiting for the image…");
+            s = SystemClock.elapsedRealtime() - noImageSince > STUCK_MS ? Ui.tr("Pas d'image : relance le Wi-Fi de l'appareil", "No image: start the Wi-Fi of the camera again")
+                    : Ui.tr("En attente de l'image…", "Waiting for the image…");
         }
         if (s.length() == 0) {
             return;

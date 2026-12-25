@@ -20,6 +20,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PatternMatcher;
+import android.os.SystemClock;
 import android.provider.Settings;
 import io.github.ahhj93.nxmanualremote.cam.Contact;
 import java.io.IOException;
@@ -39,9 +40,16 @@ final class Wifi {
     static final String PREFIX = "AP_SSC_";
     static final int OFF = 1, NO_PERMISSION = 2, LOCATION_OFF = 3, NOTHING = 4, PASSWORD = 5, NOT_JOINED = 6;
     private static final int SCAN_MS = 4000, SEARCH_MS = 24000, JOIN_MS = 25000;
+    /** The phone also lists the networks that are gone, for a while. */
+    private static final int FRESH_MS = 12000;
+    /** How many times it may go back to its usual network instead of joining the camera. */
+    private static final int TRIES = 3;
 
     interface Listener {
         void found(List<Spot> spots);
+
+        /** It was not there any more, and is looked for again. */
+        void searching();
 
         /** The camera answers there. phone: our address on its network. */
         void joined(String camera, String phone);
@@ -88,6 +96,7 @@ final class Wifi {
     /** Changes when everything starts again: old answers do not count. */
     private int round;
     private boolean sought, scanning;
+    private int tries, scans;
     private Spot joining;
     /** Our own entry in the list of networks of the phone, before Android 10. */
     private int added = -1;
@@ -109,6 +118,7 @@ final class Wifi {
         stop();
         final int now = ++round;
         sought = false;
+        tries = 0;
         if (!wm.isWifiEnabled()) {
             if (PANEL || !wm.setWifiEnabled(true)) {
                 listener.problem(OFF);
@@ -154,16 +164,20 @@ final class Wifi {
         scanning = true;
         c.registerReceiver(results, new IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION));
         c.registerReceiver(refused, new IntentFilter(WifiManager.SUPPLICANT_STATE_CHANGED_ACTION));
-        final int now = round;
-        main.post(new Runnable() {
-            private int n;
+        scan();
+    }
 
+    private void scan() {
+        final int now = round;
+        final int turn = ++tries;
+        scans = 0;
+        main.post(new Runnable() {
             @Override
             public void run() {
-                if (now != round || !scanning || joining != null || bound != null) {
+                if (now != round || turn != tries || !scanning || joining != null || bound != null) {
                     return;
                 }
-                if (n++ * SCAN_MS >= SEARCH_MS) {
+                if (scans++ * SCAN_MS >= SEARCH_MS) {
                     listener.problem(NOTHING);
                     return;
                 }
@@ -199,7 +213,9 @@ final class Wifi {
             return;
         }
         for (ScanResult r : all) {
-            if (r.SSID != null && isCamera(r.SSID)) {
+            // some phones do not write when they saw it: after a while, any answer is good
+            boolean fresh = SystemClock.elapsedRealtime() - r.timestamp / 1000 < FRESH_MS;
+            if (r.SSID != null && isCamera(r.SSID) && (fresh || scans > 3)) {
                 boolean known = false;
                 for (Spot s : spots) {
                     known |= s.ssid.equals(r.SSID);
@@ -259,15 +275,27 @@ final class Wifi {
             return;
         }
         final int now = round;
+        final int turn = tries;
         main.postDelayed(new Runnable() {
             @Override
             public void run() {
-                if (now == round && bound == null && joining != null) {
-                    joining = null;
-                    listener.problem(NOT_JOINED);
+                if (now == round && turn == tries && bound == null && joining != null) {
+                    notJoined();
                 }
             }
         }, JOIN_MS);
+    }
+
+    /** Looks for the camera again, or gives up. */
+    private void notJoined() {
+        joining = null;
+        if (tries < TRIES && scanning) {
+            Journal.d("wifi: not joined, looking again");
+            listener.searching();
+            scan();
+        } else {
+            listener.problem(NOT_JOINED);
+        }
     }
 
     private final BroadcastReceiver refused = new BroadcastReceiver() {
@@ -403,8 +431,14 @@ final class Wifi {
         String ssid = info == null || info.getSSID() == null ? "" : info.getSSID().replace("\"", "");
         boolean named = !PANEL && isCamera(ssid);
         boolean other = !PANEL && ssid.length() > 0 && !ssid.contains("unknown ssid") && !isCamera(ssid);
-        Journal.d("wifi: on " + n + (other ? ", another network" : ", " + ssid + ", " + phone + " to " + camera));
+        if (turn == 0 || !other) {
+            Journal.d("wifi: on " + n + (other ? ", another network" : ", " + ssid + ", " + phone + " to " + camera));
+        }
         final int now = round;
+        if (other && joining != null && turn == 8) {
+            notJoined(); // the phone went back to its usual network: the one of the camera is gone
+            return;
+        }
         if ((phone.length() == 0 || other && joining != null) && turn < 20) {
             main.postDelayed(new Runnable() {
                 @Override

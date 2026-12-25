@@ -1,7 +1,6 @@
 package io.github.ahhj93.nxmanualremote.cam;
 
 import java.io.IOException;
-import java.net.DatagramSocket;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Locale;
@@ -83,11 +82,7 @@ public final class Camera {
     private volatile int taps;
     private volatile long blurredAt;
 
-    private Callback eventServer;
-    private DatagramSocket announcements;
     private volatile boolean zooming;
-    private volatile String subscription = "";
-    private volatile long renewAt = Long.MAX_VALUE;
 
     private Camera(Contact contact) {
         this.contact = contact;
@@ -97,13 +92,20 @@ public final class Camera {
 
     /** The contact is closed when this fails. */
     public static Camera connect(Contact contact) throws IOException {
-        Camera c = new Camera(contact);
+        final Camera c = new Camera(contact);
         try {
-            if (contact.talks()) {
-                c.listen();
-            }
+            contact.watch(new Contact.Listener() {
+                @Override
+                public void told(Map<String, String> values) {
+                    c.keep(values);
+                }
+
+                @Override
+                public void left(String detail) {
+                    c.leave(detail);
+                }
+            });
             c.refresh();
-            c.hear();
             if (!c.can(Setting.DRIVE.action)) {
                 // the phone counts anyway, so it can offer the self-timer when the camera does not
                 c.state.offer(Setting.DRIVE, Arrays.asList("Single", "Timer (2sec)", "Timer (10sec)"));
@@ -118,78 +120,13 @@ public final class Camera {
         }
     }
 
-    /** The cameras also announce to everybody how they are held, and that they leave. */
-    private void hear() {
-        announcements = Search.listen(contact.host, contact.phone, contact.device(), new Search.Listener() {
-            @Override
-            public void announced(String what) {
-                String s = what.toUpperCase(Locale.ENGLISH);
-                if (s.startsWith("SSDP:ROTATION") && s.length() > 13) {
-                    Log.d("announced: " + what);
-                    state.put("RVF_ROTATION_STATUS", s.substring(13));
-                    changed();
-                } else if (s.equals("SSDP:BYEBYE")) {
-                    leave("byebye");
-                }
-            }
-        });
-    }
-
-    /** Events are not vital: the session goes on without them. */
-    private void listen() {
-        try {
-            eventServer = new Callback(8059, "events", new Callback.Listener() {
-                @Override
-                public void received(String method, String body) {
-                    event(body);
-                }
-            });
-            subscribe("CALLBACK: <http://" + contact.phone + ":" + eventServer.port() + "/events>\r\nNT: upnp:event");
-        } catch (IOException e) {
-            Log.d("no events: " + e);
+    private void keep(Map<String, String> values) {
+        boolean some = false;
+        for (Map.Entry<String, String> v : values.entrySet()) {
+            some |= state.put(v.getKey(), v.getValue());
         }
-    }
-
-    private void subscribe(String who) {
-        try {
-            String[] at = Http.split(contact.events(), contact.host, contact.port());
-            Http.Reply r = Http.ask(contact.host, Integer.parseInt(at[1]), "SUBSCRIBE " + at[2] + " HTTP/1.0\r\nContent-Length: 0\r\nHOST: "
-                    + contact.host + "\r\n" + who + "\r\nTIMEOUT: infinite\r\nConnection: close\r\n", "", 5000);
-            Log.d("events: " + r.head.replace('\n', '|'));
-            if (r.ok()) {
-                subscription = r.header("SID");
-                String seconds = r.header("TIMEOUT").replaceAll("[^0-9]", "");
-                if (seconds.length() > 0 && seconds.length() < 7) {
-                    renewAt = System.nanoTime() + Math.max(60, Long.parseLong(seconds) * 2 / 3) * 1000000000L;
-                }
-            }
-        } catch (IOException e) {
-            Log.d("no events: " + e);
-        }
-    }
-
-    private void event(String body) {
-        try {
-            boolean some = false;
-            StringBuilder news = new StringBuilder();
-            for (Element p : Xml.all(Xml.parse(body), "property")) {
-                for (Element v : Xml.children(p)) {
-                    String value = Xml.text(v);
-                    if (value.length() == 0 || value.equals("NULL")) {
-                        continue;
-                    }
-                    news.append(' ').append(Xml.name(v)).append('=').append(value);
-                    some |= state.put(Xml.name(v), value);
-                }
-            }
-            if (news.length() > 0) {
-                Log.d("event:" + news);
-            }
-            if (some) {
-                changed();
-            }
-        } catch (IOException e) {
-            Log.d("event: " + e);
+        if (some) {
+            changed();
         }
     }
 
@@ -202,12 +139,6 @@ public final class Camera {
     /** From now on the listener is told what happens. */
     public void start(Listener l) {
         listener = l;
-        contact.watch(new Contact.Leaving() {
-            @Override
-            public void left(String mode) {
-                leave(mode);
-            }
-        });
         if (gone) {
             l.gone("");
         }
@@ -278,23 +209,12 @@ public final class Camera {
                 if (recording) {
                     call("StopRecord", READ_MS);
                 }
-                if (subscription.length() > 0) {
-                    String[] at = Http.split(contact.events(), contact.host, contact.port());
-                    Http.ask(contact.host, Integer.parseInt(at[1]), "UNSUBSCRIBE " + at[2] + " HTTP/1.0\r\nHOST: " + contact.host + ":" + at[1]
-                            + "\r\nSID: " + subscription + "\r\nContent-Length: 0\r\nConnection: close\r\n", "", 2000);
-                }
             }
         } catch (IOException e) {
             Log.d("end: " + e);
         } finally {
             if (!handedOver) {
                 contact.close(goodbye && !gone);
-            }
-            if (announcements != null) {
-                announcements.close();
-            }
-            if (eventServer != null) {
-                eventServer.close();
             }
             Log.d("session closed");
         }
@@ -494,12 +414,11 @@ public final class Camera {
 
     /** From time to time: the events stop when nobody asks for them again. */
     public void keepListening() {
-        if (System.nanoTime() > renewAt && subscription.length() > 0 && phase == Phase.READY && pending == 0) {
-            renewAt = Long.MAX_VALUE;
+        if (contact.listensNoLonger() && phase == Phase.READY && pending == 0) {
             queue(Problem.SETTING, new Job() {
                 @Override
                 public void run() {
-                    subscribe("SID: " + subscription);
+                    contact.keepListening();
                 }
             });
         }
@@ -565,10 +484,35 @@ public final class Camera {
         return s.contains("FAIL") || s.equals("0");
     }
 
+    /** The camera refuses when there is nothing to let go of. */
     private void letGo() throws IOException {
         if (can("ReleaseSelfTimer")) {
-            call("ReleaseSelfTimer", READ_MS, "RELEASETIMER", "0");
+            try {
+                call("ReleaseSelfTimer", READ_MS, "RELEASETIMER", "0");
+            } catch (Contact.Fault e) {
+                if (e.status == 404) {
+                    throw e;
+                }
+            }
         }
+    }
+
+    /** The live view is open but nothing comes: chooses the same stream again, which starts it again. */
+    public void wake() {
+        final String stream = state.current(Setting.STREAM);
+        if (!recent() || !can(Setting.STREAM.action) || stream.length() == 0 || phase != Phase.READY || pending > 0) {
+            return;
+        }
+        queue(Problem.SETTING, new Job() {
+            @Override
+            public void run() throws IOException {
+                try {
+                    keep(call(Setting.STREAM.action, READ_MS, Setting.STREAM.argument, stream));
+                } catch (Contact.Fault e) {
+                    Log.d("wake: " + e.getMessage());
+                }
+            }
+        });
     }
 
     /** The finger is on the release button. */
@@ -845,7 +789,7 @@ public final class Camera {
             gone = true;
         }
         Log.d("gone: " + detail);
-        if (focus == Focus.BAD || blurredAt != 0 && System.nanoTime() - blurredAt < 5000000000L) {
+        if (focus == Focus.BAD || focus == Focus.BUSY || blurredAt != 0 && System.nanoTime() - blurredAt < 5000000000L) {
             detail = LEFT_AFTER_FOCUS;
         }
         held = false;
