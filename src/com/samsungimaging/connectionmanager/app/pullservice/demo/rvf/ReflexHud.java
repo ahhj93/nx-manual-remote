@@ -79,6 +79,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
 
     private static final int TICK_MS = 300;
     private static final int COMMIT_MS = 350;
+    private static final int CALM_MS = 2000;
     private static final int DIAL_CLOSE_MS = 6000;
 
     /** Real content size once measured: [0] portrait w,h  [1] landscape w,h. */
@@ -298,11 +299,14 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         final Rect r = new Rect();
         String raw = "";
         Choice shown;
+        /** Drawn as available. */
+        boolean on;
 
         Icon(ImageButton view, int setting, String label) {
             this.view = view;
             this.setting = setting;
             this.label = label;
+            on = view.isEnabled();
         }
     }
 
@@ -534,7 +538,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
     private void round(ImageButton b, int kind) {
         b.setImageDrawable(null);
         b.setPadding(0, 0, 0, 0);
-        b.setBackgroundDrawable(new Round(d, kind));
+        b.setBackgroundDrawable(new Round(this, d, kind));
     }
 
     // ------------------------------------------------------------------- review
@@ -757,6 +761,16 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         if (dc == null) {
             return;
         }
+        if (a.mActionState != 1) {
+            waitingSince = 0;
+        } else if (waitingSince == 0) {
+            waitingSince = System.currentTimeMillis();
+        }
+        if (calm() && signature.length() > 0) {
+            // The answer to a mode change replaces every value and every list, one by one.
+            LiveView.quality(a, false);
+            return;
+        }
         mode = nn(dc.getDialModeValue());
         tv = nn(dc.getShutterSpeedValue());
         av = nn(dc.getApertureValue());
@@ -776,6 +790,9 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
                 + recording + '|' + editable(TV) + editable(AV) + editable(EV) + editable(ISO) + editable(MODE) + settings(dc);
         if (!s.equals(signature)) {
             signature = s;
+            if (camcorder != null) {
+                camcorder.invalidate();
+            }
             if (icons != null) {
                 for (Icon i : icons) {
                     i.view.setAlpha(recording ? 0.35f : 1f);
@@ -783,6 +800,18 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             }
             invalidate();
         }
+    }
+
+    /** Since when the camera has been working on a setting, or 0. */
+    private long waitingSince;
+
+    /**
+     * The original code switches its buttons off while the camera works on a setting. This
+     * is short, so what is on screen stays as it is, unless it lasts or a photo is being taken.
+     */
+    private boolean calm() {
+        return a.mActionState == 1 && !busy()
+                && (waitingSince == 0 || System.currentTimeMillis() - waitingSince < CALM_MS);
     }
 
     /** Updates the tiles; the result changes when one of them does. */
@@ -798,7 +827,8 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
                 i.shown = i.setting != 0 ? Choice.of(i.setting, raw)
                         : Choice.icon(raw.equals("on") ? Glyph.PHOTO : Glyph.PHOTO_OFF, i.label);
             }
-            all.append('|').append(raw).append(i.view.isEnabled() ? '+' : '-');
+            i.on = i.view.isEnabled();
+            all.append('|').append(raw).append(i.on ? '+' : '-');
         }
         return all.toString();
     }
@@ -932,15 +962,9 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
 
     // ------------------------------------------------------------------- labels
 
+    /** The letters of the camera's own dial: P, A, S and M. */
     static String modeLabel(String m) {
-        String u = nn(m).toUpperCase(Locale.ENGLISH);
-        if (u.equals("A")) {
-            return "Av";
-        }
-        if (u.equals("S")) {
-            return "Tv";
-        }
-        return u.length() == 0 ? "–" : u;
+        return m == null || m.length() == 0 ? "–" : m.toUpperCase(Locale.ENGLISH);
     }
 
     static String apertureLabel(String v) {
@@ -1532,7 +1556,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
             if (i.view.getVisibility() != View.VISIBLE || i.r.isEmpty() || i.shown == null) {
                 continue;
             }
-            boolean on = i.view.isEnabled() && !recording;
+            boolean on = i.on && !recording;
             boolean open = leaving != null ? asked == i : quick != null && quick.icon == i;
             boolean label = !g.land && i.r.height() >= 46 * u && i.r.width() >= 44 * u;
             float cy = i.r.exactCenterY() - (label ? 7 * u : 0);
@@ -2238,8 +2262,10 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         private final RectF r = new RectF();
         private final float d;
         private final int kind;
+        private final ReflexHud hud;
 
-        Round(float d, int kind) {
+        Round(ReflexHud hud, float d, int kind) {
+            this.hud = hud;
             this.d = d;
             this.kind = kind;
         }
@@ -2247,7 +2273,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         @Override
         public void draw(Canvas c) {
             boolean down = has(getState(), android.R.attr.state_pressed);
-            boolean on = has(getState(), android.R.attr.state_enabled);
+            boolean on = has(getState(), android.R.attr.state_enabled) || kind == REC && hud.calm();
             Rect b = getBounds();
             float cx = b.exactCenterX();
             float cy = b.exactCenterY();
