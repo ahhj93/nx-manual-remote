@@ -326,7 +326,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
 
     private View shutter, recStop, camcorder, gallery, zoom, recTitle, recTime, afCancel, progress;
 
-    private String mode = "", tv = "", av = "", ev = "", iso = "", shots = "", focus = "", movie = "";
+    private String mode = "", tv = "", av = "", ev = "", iso = "", shots = "", focus = "";
     private boolean recording;
     private String signature = "";
 
@@ -764,7 +764,6 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         iso = nn(dc.getISOValue());
         shots = nn(dc.getAvailShots());
         focus = nn(dc.getDefaultFocusState()).toUpperCase(Locale.ENGLISH);
-        movie = nn(dc.getRemainRecTimeValue());
         recording = a.mShotStateEx == 7;
         if (recording) {
             closeDial();
@@ -773,7 +772,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         LiveView.quality(a, !busy() && a.mActionState != 1 && review == null
                 && (a.streampro == null || !a.streampro.isShowing()));
         syncDial();
-        String s = mode + '|' + tv + '|' + av + '|' + ev + '|' + iso + '|' + shots + '|' + focus + '|' + movie + '|'
+        String s = mode + '|' + tv + '|' + av + '|' + ev + '|' + iso + '|' + shots + '|' + focus + '|'
                 + recording + '|' + editable(TV) + editable(AV) + editable(EV) + editable(ISO) + editable(MODE) + settings(dc);
         if (!s.equals(signature)) {
             signature = s;
@@ -997,15 +996,6 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         try {
             int n = Integer.parseInt(shots);
             return n >= 0 ? "[" + n + "]" : "";
-        } catch (NumberFormatException e) {
-            return "";
-        }
-    }
-
-    private String movieLabel() {
-        try {
-            int n = Integer.parseInt(movie);
-            return n > 0 ? String.format(Locale.ENGLISH, "%02d:%02d", n / 60, n % 60) : "";
         } catch (NumberFormatException e) {
             return "";
         }
@@ -1386,7 +1376,7 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         return dialId == p.id || pressed == p ? ORANGE : editable(p.id) ? WHITE : g.land ? 0xFFC0C0C6 : GREY;
     }
 
-    /** Mode, photos left, movie time, focus. */
+    /** Mode, photos left, focus. The movie time only shows while recording: see paint(). */
     private void drawTop(Canvas c) {
         float u = g.u;
         RectF m = params[0].r;
@@ -1398,23 +1388,13 @@ public final class ReflexHud extends ViewGroup implements View.OnClickListener {
         put(c, modeLabel(mode), m.centerX(), cy, 19 * u, color, m.width() - 6 * u);
 
         String n = shotsLabel();
-        String t = movieLabel();
-        if (!recording && n.length() + t.length() > 0) {
+        if (!recording && n.length() > 0) {
             text.setTypeface(REGULAR);
             text.setTextSize(15 * u);
-            float wn = n.length() == 0 ? 0 : text.measureText(n) + 16 * u;
-            float wt = t.length() == 0 ? 0 : text.measureText(t) + 26 * u;
-            tmp.set(52 * u, m.top + 2 * u, 52 * u + wn + wt, m.bottom - 2 * u);
+            tmp.set(52 * u, m.top + 2 * u, 68 * u + text.measureText(n), m.bottom - 2 * u);
             box(c, tmp, glass, 3 * u);
             text.setColor(WHITE);
-            if (wn > 0) {
-                centred(c, n, tmp.left + wn / 2f, cy);
-            }
-            if (wt > 0) {
-                fill.setColor(RED);
-                c.drawCircle(tmp.left + wn + 8 * u, cy, 3.5f * u, fill);
-                centred(c, t, tmp.left + wn + 6 * u + wt / 2f, cy);
-            }
+            centred(c, n, tmp.centerX(), cy);
         }
         if (focus.length() > 0) {
             float right = g.img.right - 6 * u;
