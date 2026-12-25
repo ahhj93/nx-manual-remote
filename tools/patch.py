@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add the hooks of NX Manual Remote to an APK decoded with `apktool d -r`.
+"""Add the hooks of NX Manual Remote to an APK decoded with `apktool d`.
 
 Usage: patch.py <decoded-apk-folder>
 """
@@ -167,5 +167,78 @@ native('libffplay-neon-jni.so', QUEUE + [
     # video_refresh(): show a frame as soon as it is decoded, do not wait for its time
     (words(0xeeb48be0, 0xeef1fa10, 0x4a000270), words(0xeeb48be0, 0xeef1fa10, 0xe320f000))])
 native('libffplay-jni.so', QUEUE)
+
+# ------------------------------------------------------------------ the look of the other screens
+LOOK = 'Lcom/samsungimaging/connectionmanager/look/Look;->'
+CM = R + 'connectionmanager/'
+APP = 'Lcom/samsungimaging/connectionmanager/'
+
+
+def edit(path, method_sig, *changes):
+    """In one method: (pattern, replacement, number of times the pattern must be found)."""
+    s = open(CM + path + '.smali').read()
+    i = s.index('.method ' + method_sig); j = s.index('.end method', i); b = s[i:j]
+    for old, new, n in changes:
+        b, k = re.subn(old, new, b, flags=re.M)
+        assert k == n, (path, method_sig, old, k)
+    open(CM + path + '.smali', 'w').write(s[:i] + b + s[j:])
+
+
+def before_return(path, method_sig, call):
+    edit(path, method_sig, (r'^    return(-void| v\d+|-object p\d)$', lambda m: '    ' + call + '\n\n' + m.group(0), 1))
+
+
+edit('app/BaseActivity', ON_CREATE, (r'invoke-virtual \{p0, v0\}, \S+BaseActivity;->setTheme\(I\)V',
+                                     'invoke-static {p0, v0}, ' + LOOK + 'theme(Landroid/app/Activity;I)V', 1))
+HOME = 'invoke-static/range {p0 .. p0}, ' + LOOK + 'home(Landroid/app/Activity;)V'
+TURN = 'invoke-static/range {p0 .. p0}, ' + LOOK + 'turn(Landroid/app/Activity;)V'
+before_return('app/cm/Main', 'private createContent()V', HOME)
+before_return('app/cm/Main', 'private changeMainDescription()V', HOME)
+before_return('app/BaseGalleryActivity', 'public onConfigurationChanged(', TURN)
+after(CM + 'app/localgallery/LocalGallery.smali', ON_CREATE, '->setContentView(I)V', TURN)
+before_return('app/localgallery/LocalGallery', ON_CREATE, 'invoke-static/range {p0 .. p0}, ' + LOOK + 'gallery(Landroid/app/Activity;)V')
+
+# the photos: today, yesterday..., square and sharp thumbnails, the whole screen for one photo
+GALLERY = APP + 'gallery/GalleryFragment;'
+before_return('gallery/GalleryFragment', 'public varargs setState(', 'invoke-static/range {p0 .. p0}, ' + LOOK + 'state(' + GALLERY + ')V')
+before_return('app/BaseGalleryActivity', 'public onPrepareOptionsMenu(',
+              'iget-object v0, p0, ' + APP + 'app/BaseGalleryActivity;->mGallery:' + GALLERY + '\n\n'
+              '    invoke-static {v0, p1}, ' + LOOK + 'menu(' + GALLERY + 'Landroid/view/Menu;)V')
+DAY = (r'(    invoke-virtual \{(v\d+), v\d+\}, Landroid/widget/(?:TextView|CheckBox);->setText\(Ljava/lang/CharSequence;\)V\n)',
+       r'\1\n    invoke-static {\2}, ' + LOOK + 'day(Landroid/widget/TextView;)V\n', 1)
+edit('gallery/GalleryAdapter', 'protected bindGroupView(', DAY)
+edit('app/pullservice/demo/ml/adapter/ExpandableListAdapter', 'public getGroupView(', DAY)
+edit('gallery/GalleryAdapter', 'private initCoordinate()V', (r'0x3f400000    # 0.75f', '0x3f800000    # 1.0f', 1))
+edit('gallery/GalleryAdapter', 'protected newChildView(',
+     (r'(const/16 v\d+), 0x1c$', r'\1, 0xe', 1), (r'(const/16 v\d+), 0x24$', r'\1, 0xe', 1), (r'(const/16 v\d+), 0x2b$', r'\1, 0x10', 1))
+edit('util/ImageLoader', 'private getBitmap(JLjava/lang/String;I)', (r', 0x64$', ', 0x168', 2), (r'0x42c80000    # 100.0f', '0x43b40000    # 360.0f', 2))
+for path in ('app/localgallery/LocalGallery', 'app/pushservice/common/CommonPushService', 'app/cm/Main', 'app/pullservice/PullService'):
+    s = open(CM + path + '.smali').read()    # the small ones saved by the original app are left aside
+    assert s.count('"thumbnail"') == 1
+    open(CM + path + '.smali', 'w').write(s.replace('"thumbnail"', '"thumbnail360"'))
+
+# the photos of the camera: colours come from the layouts, the copy button says how many
+COLOUR = r'^    invoke-virtual \{v\d+, v\d+\}, Landroid/widget/Button;->setTextColor\(I\)V\n'
+for path, n in (('app/pullservice/demo/ml/FileSharing', 5), ('app/pullservice/demo/ml/FileSharing$3', 1)):
+    s, k = re.subn(COLOUR, '', open(CM + path + '.smali').read(), flags=re.M)
+    assert k == n, (path, k)
+    open(CM + path + '.smali', 'w').write(s)
+before_return('app/pullservice/demo/ml/FileSharing', 'private onChangedSelectItemCount()V',
+              'invoke-static/range {p0 .. p0}, ' + LOOK + 'copy(Landroid/app/Activity;)V')
+edit('app/pullservice/demo/ml/adapter/ExpandableListAdapter', 'public getChildView(',
+     (r'^    invoke-virtual \{v\d+, v\d+\}, Landroid/widget/CheckBox;->setButtonDrawable\(I\)V\n', '', 2))
+edit('app/pullservice/demo/ml/FileSharing', 'protected onCreateDialog(I)',
+     (r'(    const v10, 0x7f0a0012\n\n    invoke-virtual \{(v\d+), v10\}, Landroid/widget/TextView;->setText\(I\)V\n)',
+      r'\1\n    invoke-static {\2}, ' + LOOK + 'guide(Landroid/widget/TextView;)V\n', 1))
+
+# the cameras
+before_return('dialog/SearchAPDialog$2', 'public getView(', 'invoke-static {p2}, ' + LOOK + 'row(Landroid/view/View;)V')
+before_return('dialog/PairedCameraDialog$InternalAdapter', 'public bindView(', 'invoke-static {p1}, ' + LOOK + 'row(Landroid/view/View;)V')
+before_return('dialog/SearchAPDialog', 'protected onStart()V', 'invoke-static {p0}, ' + LOOK + 'sheet(Landroid/app/Dialog;)V')
+edit('dialog/SearchAPDialog', 'protected onStart()V',
+     (r'invoke-virtual (\{v\d+\}), Landroid/widget/Toast;->show\(\)V', r'invoke-static \1, ' + LOOK + 'show(Landroid/widget/Toast;)V', 1))
+edit('dialog/PasswordDialog', 'protected onStart()V',
+     (r'(    invoke-virtual \{p0, (v\d+)\}, \S+PasswordDialog;->setTitle\(Ljava/lang/CharSequence;\)V)',
+      r'    invoke-static {\2}, ' + LOOK + r'camera(Ljava/lang/CharSequence;)Ljava/lang/CharSequence;\n\n    move-result-object \2\n\n\1', 1))
 
 print('patch: ok')

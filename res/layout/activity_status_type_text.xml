@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+    <LinearLayout android:id="@+id/nx_top" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <LinearLayout android:id="@+id/nx_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginLeft="16dp" android:layout_marginTop="8dp" android:layout_marginRight="16dp"
+            android:background="@drawable/nx_card" android:gravity="center_vertical" android:orientation="horizontal" android:padding="20dp">
+            <ImageView android:layout_width="56dp" android:layout_height="56dp" android:background="@drawable/nx_badge"
+                android:contentDescription="@null" android:scaleType="center" android:src="@drawable/nx_ic_camera_large"/>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginLeft="16dp"
+                android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@android:id/text1" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textAppearance="@style/Nx.Text.Strong" android:textSize="18sp"/>
+                <TextView android:id="@android:id/text2" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp" android:textAppearance="@style/Nx.Text.Small"/>
+            </LinearLayout>
+        </LinearLayout>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingLeft="16dp"
+            android:paddingTop="20dp" android:paddingRight="16dp" android:paddingBottom="4dp" android:text="@string/nx_received"
+            android:textAppearance="@style/Nx.Text.Title" android:textSize="18sp"/>
+    </LinearLayout>
+    <fragment android:id="@id/fragment_gallery" android:name="com.samsungimaging.connectionmanager.gallery.GalleryFragment"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+</LinearLayout>

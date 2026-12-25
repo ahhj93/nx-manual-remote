@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Button xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="wrap_content" android:layout_height="match_parent"
+    android:drawablePadding="6dp" android:drawableRight="@drawable/nx_ic_drop" android:gravity="center_vertical"
+    android:paddingLeft="8dp" android:paddingRight="8dp" android:textColor="@color/nx_text" android:textSize="18sp"/>

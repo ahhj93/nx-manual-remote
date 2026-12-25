@@ -4,7 +4,7 @@ Thanks for helping out! Bug reports, camera and phone test results, and code cha
 
 ## Ground rules
 
-- **Never commit anything taken from the original app.** That means no APK (original or modified), no decompiled code, no smali, and no Samsung icons, sounds or texts. This includes issues, pull requests and releases.
+- **Never commit anything taken from the original app.** That means no APK (original or modified), no decompiled code, no smali, and no Samsung layouts, icons, sounds or texts. This includes issues, pull requests and releases.
 - Do not use camera brand logos, or copy another manufacturer's icons or artwork.
 - By contributing, you agree that your work is released under the [MIT license](LICENSE).
 
@@ -72,7 +72,8 @@ Scopes are optional. Common ones here:
 
 - `hud`: the interface, `ReflexHud.java`
 - `patch`: the hooks, `tools/patch.py`
-- `icons`: the recolouring, `tools/recolor.py`
+- `look`: the other screens, `res/`, `Look.java` and `tools/theme.py`
+- `icons`: the recolouring, `tools/recolor.py`, and our own icons, `tools/icons.py`
 
 ### Description
 

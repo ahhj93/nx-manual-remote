@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+        android:paddingLeft="24dp" android:paddingTop="12dp" android:paddingRight="24dp" android:paddingBottom="16dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cm_help_title"
+            android:textAppearance="@style/Nx.Text.Strong"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:lineSpacingExtra="3dp"
+            android:text="@string/cm_help_desc" android:textAppearance="@style/Nx.Text"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="@string/mobile_link"
+            android:textAppearance="@style/Nx.Text.Strong" android:textColor="@color/nx_orange"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
+            android:text="@string/cm_help_desc02" android:textAppearance="@style/Nx.Text"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="@string/autoshare"
+            android:textAppearance="@style/Nx.Text.Strong" android:textColor="@color/nx_orange"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
+            android:text="@string/cm_help_desc04" android:textAppearance="@style/Nx.Text"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="@string/remote_viewfinder"
+            android:textAppearance="@style/Nx.Text.Strong" android:textColor="@color/nx_orange"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
+            android:text="@string/cm_help_desc06" android:textAppearance="@style/Nx.Text"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="@string/group_share"
+            android:textAppearance="@style/Nx.Text.Strong" android:textColor="@color/nx_orange"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
+            android:text="@string/cm_help_desc07" android:textAppearance="@style/Nx.Text"/>
+    </LinearLayout>
+</ScrollView>

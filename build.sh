@@ -10,7 +10,6 @@ fi
 APK=$(realpath "$1")
 cd "$(dirname "$(realpath "$0")")"
 
-PKG=com/samsungimaging/connectionmanager/app/pullservice/demo/rvf
 ANDROID_JAR=${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}
 EXPECTED=ee64e1a658f93970207cd88f8cf2b2ebeae2d847fcc7e937d7757a41b3e78aaf
 B=$PWD/build
@@ -47,19 +46,19 @@ rm -rf "$W" dist
 mkdir -p "$W/classes" "$W/hud" dist
 
 echo "1/5 Decoding the original APK"
-"${APKTOOL[@]}" d -q -r -f -o "$W/app" "$APK"
+"${APKTOOL[@]}" d -q -f -o "$W/app" "$APK"
 
-echo "2/5 Adding the hooks"
+echo "2/5 Adding the hooks and the screens"
 python3 tools/patch.py "$W/app"
 python3 tools/recolor.py "$W/app"
-python3 tools/manifest.py "$W/app"
+python3 tools/theme.py "$W/app"
 
 echo "3/5 Compiling the interface"
 "${APKTOOL[@]}" b -q -o "$W/stub.apk" "$W/app"
 unzip -q -o "$W/stub.apk" classes.dex -d "$W"
 sh "$T/dex-tools-v2.4/d2j-dex2jar.sh" -f -o "$W/stub.jar" "$W/classes.dex" >/dev/null 2>&1
 javac --release 8 -encoding UTF-8 -nowarn -Xlint:-options -cp "$W/stub.jar:$ANDROID_JAR" \
-    -d "$W/classes" "src/$PKG/"*.java
+    -d "$W/classes" $(find src -name '*.java')
 dalvik-exchange --dex --min-sdk-version=17 --output="$W/hud/classes.dex" "$W/classes"
 
 echo "4/5 Inserting it into the app"
@@ -73,7 +72,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) 
     b.write(dex, 'classes.dex')
 PY
 "${APKTOOL[@]}" d -q -r -f -o "$W/hud_smali" "$W/hud.apk"
-cp "$W/hud_smali/smali/$PKG/"*.smali "$W/app/smali/$PKG/"
+cp -r "$W/hud_smali/smali/." "$W/app/smali/"
 
 echo "5/5 Assembling and signing"
 rm -rf "$W/app/build"

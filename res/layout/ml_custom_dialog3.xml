@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@id/ml_layout_root" android:layout_width="match_parent"
+    android:layout_height="wrap_content" android:orientation="vertical">
+    <LinearLayout android:id="@id/titleLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+        android:paddingLeft="24dp" android:paddingTop="20dp" android:paddingRight="24dp" android:visibility="gone">
+        <TextView android:id="@id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/Nx.Text.Title"/>
+    </LinearLayout>
+    <TextView android:id="@id/ml_infotext2" android:layout_width="match_parent" android:layout_height="wrap_content" android:lineSpacingExtra="3dp"
+        android:paddingLeft="24dp" android:paddingTop="16dp" android:paddingRight="24dp" android:textAppearance="@style/Nx.Text"/>
+    <CheckBox android:id="@id/ml_noticecheckbox" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginLeft="24dp"
+        android:layout_marginTop="8dp" android:layout_marginRight="24dp" android:text="@string/not_show_again" android:textAppearance="@style/Nx.Text.Small"/>
+    <LinearLayout android:id="@id/button_area" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="right"
+        android:orientation="horizontal" android:padding="8dp">
+        <Button android:id="@id/btnOk" style="@style/Nx.Button.Text" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@android:string/ok"/>
+    </LinearLayout>
+</LinearLayout>

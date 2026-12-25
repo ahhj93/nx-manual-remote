@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:paddingLeft="24dp" android:paddingTop="24dp" android:paddingRight="24dp" android:paddingBottom="8dp">
+    <TextView android:id="@id/tv_cm_refusal_desc" android:layout_width="match_parent" android:layout_height="wrap_content" android:lineSpacingExtra="3dp"
+        android:text="@string/rejected_connection" android:textAppearance="@style/Nx.Text"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/cm_camera_info"
+        android:textAppearance="@style/Nx.Text.Section"/>
+    <TextView android:id="@id/tv_cm_refusal_camera_ssid" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textAppearance="@style/Nx.Text.Small"/>
+</LinearLayout>

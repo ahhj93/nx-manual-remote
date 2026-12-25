@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingLeft="24dp"
+        android:paddingTop="24dp" android:paddingRight="24dp" android:paddingBottom="8dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:lineSpacingExtra="3dp"
+            android:text="@string/cm_unsupported_desc01" android:textAppearance="@style/Nx.Text"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:lineSpacingExtra="3dp"
+            android:text="@string/cm_unsupported_desc02" android:textAppearance="@style/Nx.Text.Small"/>
+        <LinearLayout android:id="@id/mobilelink_link" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp"
+            android:background="@drawable/nx_row" android:gravity="center_vertical" android:minHeight="56dp" android:orientation="horizontal"
+            android:padding="16dp">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cm_link_playstore_ml"
+                android:textAppearance="@style/Nx.Text"/>
+        </LinearLayout>
+        <LinearLayout android:id="@id/rvf_link" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:background="@drawable/nx_row" android:gravity="center_vertical" android:minHeight="56dp" android:orientation="horizontal"
+            android:padding="16dp">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cm_link_playstore_rvf"
+                android:textAppearance="@style/Nx.Text"/>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

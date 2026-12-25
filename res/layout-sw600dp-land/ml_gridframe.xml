@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:paddingLeft="1dp" android:paddingRight="1dp">
+    <com.samsungimaging.connectionmanager.look.Square android:id="@id/ml_frame1" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_margin="1dp" android:layout_weight="1">
+        <ImageView android:id="@id/ml_playback_button1" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="@color/nx_row" android:contentDescription="@null"/>
+        <ImageView android:id="@id/ml_thumbnail1" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null"
+            android:scaleType="centerCrop" android:scaleX="1.13" android:scaleY="1.13"/>
+        <ImageView android:id="@id/ml_custom_movie1" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="center"
+            android:clickable="false" android:contentDescription="@null" android:src="@drawable/nx_play"/>
+        <CheckBox android:id="@id/ml_custom_checkbox1" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="right|top"
+            android:paddingLeft="0dp" android:button="@drawable/nx_pick"/>
+        <ImageView android:id="@id/ml_not_support_mask1" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="#ac000000" android:clickable="false" android:contentDescription="@null"/>
+    </com.samsungimaging.connectionmanager.look.Square>
+    <com.samsungimaging.connectionmanager.look.Square android:id="@id/ml_frame2" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_margin="1dp" android:layout_weight="1">
+        <ImageView android:id="@id/ml_playback_button2" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="@color/nx_row" android:contentDescription="@null"/>
+        <ImageView android:id="@id/ml_thumbnail2" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null"
+            android:scaleType="centerCrop" android:scaleX="1.13" android:scaleY="1.13"/>
+        <ImageView android:id="@id/ml_custom_movie2" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="center"
+            android:clickable="false" android:contentDescription="@null" android:src="@drawable/nx_play"/>
+        <CheckBox android:id="@id/ml_custom_checkbox2" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="right|top"
+            android:paddingLeft="0dp" android:button="@drawable/nx_pick"/>
+        <ImageView android:id="@id/ml_not_support_mask2" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="#ac000000" android:clickable="false" android:contentDescription="@null"/>
+    </com.samsungimaging.connectionmanager.look.Square>
+    <com.samsungimaging.connectionmanager.look.Square android:id="@id/ml_frame3" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_margin="1dp" android:layout_weight="1">
+        <ImageView android:id="@id/ml_playback_button3" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="@color/nx_row" android:contentDescription="@null"/>
+        <ImageView android:id="@id/ml_thumbnail3" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null"
+            android:scaleType="centerCrop" android:scaleX="1.13" android:scaleY="1.13"/>
+        <ImageView android:id="@id/ml_custom_movie3" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="center"
+            android:clickable="false" android:contentDescription="@null" android:src="@drawable/nx_play"/>
+        <CheckBox android:id="@id/ml_custom_checkbox3" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="right|top"
+            android:paddingLeft="0dp" android:button="@drawable/nx_pick"/>
+        <ImageView android:id="@id/ml_not_support_mask3" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="#ac000000" android:clickable="false" android:contentDescription="@null"/>
+    </com.samsungimaging.connectionmanager.look.Square>
+    <com.samsungimaging.connectionmanager.look.Square android:id="@id/ml_frame4" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_margin="1dp" android:layout_weight="1">
+        <ImageView android:id="@id/ml_playback_button4" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="@color/nx_row" android:contentDescription="@null"/>
+        <ImageView android:id="@id/ml_thumbnail4" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null"
+            android:scaleType="centerCrop" android:scaleX="1.13" android:scaleY="1.13"/>
+        <ImageView android:id="@id/ml_custom_movie4" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="center"
+            android:clickable="false" android:contentDescription="@null" android:src="@drawable/nx_play"/>
+        <CheckBox android:id="@id/ml_custom_checkbox4" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="right|top"
+            android:paddingLeft="0dp" android:button="@drawable/nx_pick"/>
+        <ImageView android:id="@id/ml_not_support_mask4" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="#ac000000" android:clickable="false" android:contentDescription="@null"/>
+    </com.samsungimaging.connectionmanager.look.Square>
+    <com.samsungimaging.connectionmanager.look.Square android:id="@id/ml_frame5" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_margin="1dp" android:layout_weight="1">
+        <ImageView android:id="@id/ml_playback_button5" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="@color/nx_row" android:contentDescription="@null"/>
+        <ImageView android:id="@id/ml_thumbnail5" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null"
+            android:scaleType="centerCrop" android:scaleX="1.13" android:scaleY="1.13"/>
+        <ImageView android:id="@id/ml_custom_movie5" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="center"
+            android:clickable="false" android:contentDescription="@null" android:src="@drawable/nx_play"/>
+        <CheckBox android:id="@id/ml_custom_checkbox5" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="right|top"
+            android:paddingLeft="0dp" android:button="@drawable/nx_pick"/>
+        <ImageView android:id="@id/ml_not_support_mask5" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="#ac000000" android:clickable="false" android:contentDescription="@null"/>
+    </com.samsungimaging.connectionmanager.look.Square>
+    <com.samsungimaging.connectionmanager.look.Square android:id="@id/ml_frame6" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_margin="1dp" android:layout_weight="1">
+        <ImageView android:id="@id/ml_playback_button6" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="@color/nx_row" android:contentDescription="@null"/>
+        <ImageView android:id="@id/ml_thumbnail6" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null"
+            android:scaleType="centerCrop" android:scaleX="1.13" android:scaleY="1.13"/>
+        <ImageView android:id="@id/ml_custom_movie6" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="center"
+            android:clickable="false" android:contentDescription="@null" android:src="@drawable/nx_play"/>
+        <CheckBox android:id="@id/ml_custom_checkbox6" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="right|top"
+            android:paddingLeft="0dp" android:button="@drawable/nx_pick"/>
+        <ImageView android:id="@id/ml_not_support_mask6" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="#ac000000" android:clickable="false" android:contentDescription="@null"/>
+    </com.samsungimaging.connectionmanager.look.Square>
+</LinearLayout>

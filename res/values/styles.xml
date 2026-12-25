@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 4.2 to 4.4. values-v21 holds the same styles for newer phones. -->
+<resources>
+    <style name="Nx" parent="@android:style/Theme.Holo">
+        <item name="android:windowBackground">@color/nx_background</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:textColorPrimary">@color/nx_text</item>
+        <item name="android:textColorSecondary">@color/nx_grey</item>
+        <item name="android:actionBarStyle">@style/Nx.ActionBar</item>
+        <item name="android:actionMenuTextAppearance">@style/Nx.Text.Action</item>
+        <item name="android:actionMenuTextColor">@color/nx_orange</item>
+        <item name="android:homeAsUpIndicator">@drawable/nx_ic_back_wide</item>
+        <item name="android:buttonStyle">@style/Nx.Button.Text</item>
+        <item name="android:checkboxStyle">@style/Nx.CheckBox</item>
+        <item name="android:listViewStyle">@style/Nx.ListView</item>
+        <item name="android:dropDownListViewStyle">@style/Nx.ListView</item>
+        <item name="android:popupWindowStyle">@style/Nx.PopupWindow</item>
+        <item name="android:listPopupWindowStyle">@style/Nx.PopupMenu</item>
+        <item name="android:popupMenuStyle">@style/Nx.PopupMenu</item>
+        <item name="android:progressBarStyle">@style/Nx.ProgressBar</item>
+        <item name="android:progressBarStyleHorizontal">@style/Nx.ProgressBar.Horizontal</item>
+        <item name="android:dialogTheme">@style/Nx.Dialog</item>
+    </style>
+
+    <!-- a screen without a title bar -->
+    <style name="Nx.Page">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+    </style>
+
+    <style name="Nx.Dialog" parent="@android:style/Theme.Holo.Dialog">
+        <item name="android:windowBackground">@drawable/nx_dialog</item>
+        <item name="android:textColorPrimary">@color/nx_text</item>
+        <item name="android:textColorSecondary">@color/nx_grey</item>
+        <item name="android:windowMinWidthMajor">60%</item>
+        <item name="android:windowMinWidthMinor">97%</item>
+        <item name="android:buttonStyle">@style/Nx.Button.Text</item>
+        <item name="android:checkboxStyle">@style/Nx.CheckBox</item>
+        <item name="android:listViewStyle">@style/Nx.ListView</item>
+        <item name="android:progressBarStyle">@style/Nx.ProgressBar</item>
+        <item name="android:progressBarStyleHorizontal">@style/Nx.ProgressBar.Horizontal</item>
+    </style>
+
+    <!-- the two themes the app asks for by name -->
+    <style name="Theme.Default.Alert" parent="@style/Nx.Dialog">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+    </style>
+    <style name="Theme.Default.Alert.Fullscreen" parent="@style/Theme.Default.Alert">
+        <item name="android:windowMinWidthMajor">100%</item>
+        <item name="android:windowMinWidthMinor">100%</item>
+    </style>
+
+    <style name="Nx.ActionBar" parent="@android:style/Widget.Holo.ActionBar">
+        <item name="android:background">@color/nx_background</item>
+        <item name="android:displayOptions">showTitle</item>
+        <item name="android:titleTextStyle">@style/Nx.Text.Title</item>
+    </style>
+    <style name="Nx.PopupWindow" parent="@android:style/Widget.Holo.PopupWindow">
+        <item name="android:popupBackground">@drawable/nx_popup</item>
+    </style>
+    <style name="Nx.PopupMenu" parent="@android:style/Widget.Holo.PopupMenu">
+        <item name="android:popupBackground">@drawable/nx_popup</item>
+        <item name="android:dropDownSelector">@drawable/nx_list</item>
+    </style>
+    <style name="Nx.ListView" parent="@android:style/Widget.Holo.ListView">
+        <item name="android:divider">@null</item>
+        <item name="android:dividerHeight">0dp</item>
+        <item name="android:listSelector">@drawable/nx_list</item>
+        <item name="android:cacheColorHint">@android:color/transparent</item>
+    </style>
+    <style name="Nx.CheckBox" parent="@android:style/Widget.Holo.CompoundButton.CheckBox">
+        <item name="android:button">@drawable/selector_checkbox</item>
+    </style>
+    <style name="Nx.ProgressBar" parent="@android:style/Widget.Holo.ProgressBar">
+        <item name="android:indeterminateDrawable">@drawable/nx_wait</item>
+        <item name="android:indeterminateDuration">1000</item>
+    </style>
+    <style name="Nx.ProgressBar.Horizontal" parent="@android:style/Widget.Holo.ProgressBar.Horizontal">
+        <item name="android:progressDrawable">@drawable/nx_progress</item>
+        <item name="android:minHeight">4dp</item>
+        <item name="android:maxHeight">4dp</item>
+    </style>
+
+    <style name="Nx.Button" parent="@android:style/Widget.Holo.Button">
+        <item name="android:background">@drawable/nx_button</item>
+        <item name="android:textColor">@color/nx_button_text</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="android:paddingLeft">20dp</item>
+        <item name="android:paddingRight">20dp</item>
+    </style>
+    <style name="Nx.Button.Text" parent="@android:style/Widget.Holo.Button">
+        <item name="android:background">@drawable/nx_button_flat</item>
+        <item name="android:textColor">@color/nx_button_flat_text</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="android:paddingLeft">14dp</item>
+        <item name="android:paddingRight">14dp</item>
+    </style>
+
+    <style name="Nx.Text" parent="@android:style/TextAppearance.Holo">
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/nx_text</item>
+    </style>
+    <style name="Nx.Text.Title">
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="Nx.Text.Strong">
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="Nx.Text.Small">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/nx_grey</item>
+    </style>
+    <style name="Nx.Text.Section">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/nx_grey</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Nx.Text.Action">
+        <item name="android:textColor">@color/nx_orange</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <style name="Nx.Slide">
+        <item name="android:windowEnterAnimation">@anim/nx_up</item>
+        <item name="android:windowExitAnimation">@anim/nx_down</item>
+    </style>
+</resources>

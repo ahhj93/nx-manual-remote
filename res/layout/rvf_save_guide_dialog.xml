@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@id/rvf_save_resolution_guide_layout" android:layout_width="match_parent"
+    android:layout_height="wrap_content" android:paddingLeft="24dp" android:paddingTop="24dp" android:paddingRight="24dp">
+    <TextView android:id="@id/rvf_guide_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:lineSpacingExtra="3dp"
+        android:text="@string/rvf_will_not_be_saved_that_raw_and_movie_files" android:textAppearance="@style/Nx.Text"/>
+</FrameLayout>

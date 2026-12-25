@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <TextView android:id="@+id/nx_found" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingLeft="24dp"
+        android:paddingTop="24dp" android:paddingRight="24dp" android:text="@string/nx_search" android:textAppearance="@style/Nx.Text.Title"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical"
+        android:orientation="horizontal" android:paddingLeft="24dp" android:paddingTop="8dp" android:paddingRight="24dp" android:paddingBottom="16dp">
+        <ImageView android:id="@id/animation_view" android:layout_width="16dp" android:layout_height="16dp" android:background="@anim/camera_search"
+            android:contentDescription="@null"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginLeft="10dp"
+            android:text="@string/nx_searching" android:textAppearance="@style/Nx.Text.Small"/>
+    </LinearLayout>
+    <ListView android:id="@id/list_view" android:layout_width="match_parent" android:layout_height="wrap_content" android:clipToPadding="false"
+        android:divider="@android:color/transparent" android:dividerHeight="8dp" android:paddingLeft="16dp" android:paddingRight="16dp"
+        android:paddingBottom="8dp"/>
+    <TextView android:id="@id/empty_view" android:layout_width="match_parent" android:layout_height="wrap_content" android:lineSpacingExtra="3dp"
+        android:paddingLeft="24dp" android:paddingRight="24dp" android:paddingBottom="16dp" android:text="@string/available_cameras_description"
+        android:textAppearance="@style/Nx.Text"/>
+</LinearLayout>

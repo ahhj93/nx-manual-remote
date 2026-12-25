@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@id/rvf_layout_root" android:layout_width="match_parent"
+    android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="24dp">
+    <LinearLayout android:id="@id/titleLayout3" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+        android:paddingLeft="24dp" android:paddingTop="20dp" android:paddingRight="24dp" android:visibility="gone">
+        <TextView android:id="@id/title3" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/Nx.Text.Title"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal"
+        android:paddingLeft="24dp" android:paddingTop="20dp" android:paddingRight="24dp">
+        <ImageView android:id="@id/imageView1" android:layout_width="32dp" android:layout_height="32dp" android:contentDescription="@null"
+            android:src="@drawable/nx_spinner"/>
+        <TextView android:id="@id/textView1" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginLeft="20dp"
+            android:text="@string/rvf_please_wait_while_streaming" android:textAppearance="@style/Nx.Text"/>
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:gravity="center_horizontal" android:orientation="vertical" android:paddingLeft="24dp" android:paddingTop="32dp" android:paddingRight="24dp"
+    android:paddingBottom="8dp">
+    <ProgressBar android:id="@id/pbar_cm_modemanager" android:layout_width="48dp" android:layout_height="48dp"/>
+    <TextView android:id="@id/tv_cm_waitconnect_desc" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp"
+        android:gravity="center" android:lineSpacingExtra="3dp" android:text="@string/cm_waitconnect_desc" android:textAppearance="@style/Nx.Text"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:gravity="center"
+        android:text="@string/cm_waitconnect_myphone" android:textAppearance="@style/Nx.Text.Small"/>
+    <TextView android:id="@id/tv_cm_waitconnect_phone_mac" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
+        android:text="@string/cm_waitconnect_phone_mac" android:textAppearance="@style/Nx.Text.Small"/>
+</LinearLayout>

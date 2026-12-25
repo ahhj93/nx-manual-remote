@@ -4,11 +4,11 @@ Instructions for AI coding agents working in this repository. Human contributors
 
 ## What this project is
 
-NX Manual Remote adds a DSLR-style manual exposure interface to the Remote Viewfinder of the old Samsung Smart Camera App for Android (version 1.4.0_180703). The repository holds only the new interface and the scripts that add it to a copy of the APK supplied by the user.
+NX Manual Remote adds a DSLR-style manual exposure interface to the Remote Viewfinder of the old Samsung Smart Camera App for Android (version 1.4.0_180703). It also gives the other screens the same look. The repository holds only our own code, layouts and icons, and the scripts that add them to a copy of the APK supplied by the user.
 
 ## Hard rules
 
-- **Never commit, upload or paste anything from the original app**: APKs, `.dex`, `.jar` or `.smali` files, decompiled code, icons, sounds or texts. Do not weaken `.gitignore` to get around this.
+- **Never commit, upload or paste anything from the original app**: APKs, `.dex`, `.jar` or `.smali` files, decompiled code, layouts, icons, sounds or texts. The files of `res/` are written from scratch: do not paste original ones there. Do not weaken `.gitignore` to get around this.
 - Never publish a built APK, including in GitHub releases.
 - Do not download the original APK. If you need it and it was not provided, ask for it.
 - Do not add camera brand logos, or icons or artwork copied from another manufacturer.
@@ -25,9 +25,12 @@ NX Manual Remote adds a DSLR-style manual exposure interface to the Remote Viewf
 | `src/.../WifiKeeper.java` | keeps the process on the camera's Wi-Fi |
 | `src/.../StreamReset.java` | clears the static state of the video player before a session |
 | `src/.../Journal.java` | copies the app's log to a text file, with private data masked |
+| `src/.../look/Look.java` | what the layouts of `res/` cannot do alone in the other screens |
+| `res/` | layouts, styles, icons and texts of the other screens |
 | `tools/patch.py` | adds the hooks to the decoded app and makes the needed members public |
 | `tools/recolor.py` | turns the blue "pressed" icons orange in the decoded app |
-| `tools/manifest.py` | widens `configChanges` in the compiled manifest |
+| `tools/theme.py` | puts `res/` into the decoded app, sets the themes and widens `configChanges` in the manifest |
+| `tools/icons.py` | draws `res/drawable-xxhdpi/`; run it after changing an icon (needs pycairo) |
 | `build.sh` | decodes, patches, compiles, assembles and signs |
 | `build/`, `dist/` | generated and ignored by git |
 
@@ -40,6 +43,7 @@ NX Manual Remote adds a DSLR-style manual exposure interface to the Remote Viewf
 # quick checks that work without the APK
 bash -n build.sh
 PYTHONDONTWRITEBYTECODE=1 python3 tools/patch.py       # prints its usage and exits with 1
+for f in $(find res -name '*.xml'); do python3 -c "import sys, xml.dom.minidom as m; m.parse(sys.argv[1])" "$f"; done
 ```
 
 There is no automated test suite. The Java code compiles only against classes extracted from the patched app, so without the APK it cannot be compiled. Say so instead of reporting the change as verified.
@@ -57,6 +61,18 @@ There is no automated test suite. The Java code compiles only against classes ex
 - `Review.shotDone()` at the end of `DeviceController.shotAct()`: records what the camera answered
 - `Review.fetch()` in `ShotPrepareTask.doInBackground()` and `Review.saved()` in `Graph.getThumbnail()`: get the photo after a shot. `fetch()` runs before the live view starts again, so keep its deadline short
 - `Journal.start()` in `Main.onCreate()` and `PullService.onCreate()`: starts the journal and `WifiKeeper`
+
+It also adds calls to `Look` in the other screens. Each one only changes how something looks and catches its own errors, so that the screen stays as the app left it when one fails.
+
+Things to know before changing `res/`:
+
+- A file of `res/` replaces every variant of the file with the same name in the app (screen sizes, densities), and its resource id stays the same. `theme.py` prints how many it replaced and added.
+- The original code looks views up by id and casts them. Keep every id it uses, with a type it accepts, even for a view that is no longer shown.
+- `res/values` and `res/values-fr` only replace texts in English and French. Keep the same `%d` and `%s`, and check that the code does not compare the text.
+- `values-v21` holds the Material styles and `values` the same names for Android 4. Change both.
+- The viewfinder keeps its own theme: only its messages use ours (`android:dialogTheme`).
+- The rows of the copy screen are inflated with the application context, which has the light theme of the system: give their views an explicit style.
+- The app clears the `src` of its `RecycleImageView` when a row scrolls out. Put a fixed icon in `background`.
 
 Things to know before changing `ReflexHud.java`:
 
@@ -77,7 +93,7 @@ Things to know before changing `ReflexHud.java`:
 - Anything new written to the log must go through `Journal.mask()` safely: no position, password, address or network name in a form it does not catch.
 - No new runtime dependencies.
 - Sizes are in dp, converted with `px()` or `dp()`. Do not hard-code pixels.
-- Text shown to the user goes through `tr(french, english)`.
+- Text shown in the viewfinder goes through `tr(french, english)`. The texts of the other screens are in `res/values` and `res/values-fr`.
 - `patch.py` also changes a few instructions of the native player (frame format, queue length, frames shown at once). Each one is found by a byte pattern that must match exactly once. It also adds options to the player's command line: one decoding thread, and a log line for each frame received and shown. `Journal` hands these lines to `LiveDelay` and leaves them out of the file.
 - `patch.py` must fail loudly when an anchor is missing. Keep its assertions.
 - Do not rewrite `.9.png` files in `recolor.py`: they would lose their stretch data.
