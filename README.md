@@ -2,6 +2,7 @@
 
 A DSLR-style manual exposure interface for the Remote Viewfinder of the old Samsung Smart Camera App for Android (version 1.4.0_180703).
 
+> [!NOTE]
 > Unofficial project, not affiliated with Samsung or any other camera maker. All trademarks belong to their respective owners.
 
 **This repository contains neither the original app nor the modified app.** It contains the code of the new interface and the scripts that add it to your own copy of the APK.
