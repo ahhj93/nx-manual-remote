@@ -12,6 +12,7 @@ NX Manual Remote adds a DSLR-style manual exposure interface to the Remote Viewf
 - Never publish a built APK, including in GitHub releases.
 - Do not download the original APK. If you need it and it was not provided, ask for it.
 - Do not add camera brand logos, or icons or artwork copied from another manufacturer.
+- The pictures of `docs/images/` must show our own interface only. The frame around the thumbnail, the default thumbnail and the focus frame come from the original app: replace them before taking a picture.
 - Do not claim that something works on real hardware unless a person tested it there.
 
 ## Layout

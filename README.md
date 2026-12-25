@@ -7,6 +7,20 @@ A DSLR-style manual exposure interface for the Remote Viewfinder of the old Sams
 
 **This repository contains neither the original app nor the modified app.** It contains the code of the new interface and the scripts that add it to your own copy of the APK.
 
+## Screenshots
+
+![Viewfinder in landscape: the settings lie over the live image, with the exposure at the bottom](docs/images/landscape.png)
+
+| Touch dial | Strip of choices |
+| --- | --- |
+| ![Shutter speeds on a dial above the exposure bar](docs/images/landscape-dial.png) | ![White balance choices at the bottom of the screen](docs/images/landscape-choices.png) |
+
+| Portrait | Choices in portrait | Camera search | Received photos |
+| --- | --- | --- | --- |
+| ![Viewfinder in portrait: the settings are under the live image](docs/images/portrait.png) | ![Photo sizes at the bottom of the screen](docs/images/portrait-choices.png) | ![Two cameras found, in a panel at the bottom](docs/images/cameras.png) | ![Home screen with photos sorted by day](docs/images/photos.png) |
+
+Taken in a home-made simulator, not on a phone. The landscapes, the focus frame, the thumbnail and the camera addresses are placeholders.
+
 ## What it changes
 
 - Mode, shutter speed, aperture, −3…+3 exposure scale and ISO are always on screen.
