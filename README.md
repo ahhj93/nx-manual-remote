@@ -31,6 +31,16 @@ Tested by a user on a real phone: the connection with the camera stays up.
 
 An earlier version dropped the connection after about 3 seconds on this phone. The layouts were checked in a home-made simulator, but not every setting has been tried with a real camera yet. The version with the new look also runs on this phone, but its screens have not been tried there one by one. The live view still runs about half a second late with the NX3000. The phone shows each frame less than 0.1 second after receiving it, so most of this delay comes from before the phone. In very low light (it was metering 13 seconds), the NX3000 closed the connection about 5 seconds after it started, three times out of three: it could not focus and left the remote mode. The app no longer asks for this first focus, and the user reports that the connection now holds. A focus asked by hand in the dark may still end the session. With RAW quality, the NX3000 gives the address of the photo but answers every request for it with an error, as its manual announces. With RAW + JPEG, the photo review works. It does not work in continuous shooting. Feedback with other phones and cameras is welcome in the issues.
 
+## AI contribution stats
+
+The workflow refreshes these totals after each push to `main`. A commit is counted when it includes a `Co-authored-by` trailer using a recognized AI provider address. Line totals cover the complete diffs of those commits; they do not identify which individual lines were written by AI.
+
+<!-- ai-stats:start -->
+| AI-assisted commits | Lines added | Lines removed |
+| ---: | ---: | ---: |
+| 0 | 0 | 0 |
+<!-- ai-stats:end -->
+
 ## Journal
 
 To help find problems, the app writes its log to `Download/nx-remote-journal.txt` (the last runs are kept as `-1`, `-2` and `-3`). If the storage permission is refused, the file goes to the app's own folder. Nothing is sent anywhere. Position, passwords, hardware addresses and the names of Wi-Fi networks other than the camera's are masked, but read the file before sharing it.

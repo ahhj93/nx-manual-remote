@@ -85,6 +85,16 @@ Scopes are optional. Common ones here:
 
 Add `!` before the colon, and explain the change in a `BREAKING CHANGE:` footer.
 
+### AI attribution
+
+If AI wrote or materially changed a commit, add a `Co-authored-by` trailer to its commit message. Put the complete model name, including its variant, in the co-author name; use `unknown` if the runtime does not expose it.
+
+```
+Co-authored-by: GPT-6 Luna <noreply@openai.com>
+```
+
+The README workflow counts commits with a co-author address recognized as an AI provider address and the added and removed lines in their complete diffs.
+
 ### Examples
 
 ```

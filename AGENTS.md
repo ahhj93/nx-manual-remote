@@ -107,4 +107,5 @@ Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
 - One logical change per commit.
 - Do not rewrite published history, and do not push to `main` unless you were asked to.
 - Documentation, comments, script messages and commit messages are in English.
+- For an AI-assisted commit, include a `Co-authored-by` trailer whose display name is the full AI model name, including its variant, such as `Co-authored-by: GPT-6 Luna <noreply@openai.com>`. Use the complete model label reported by the runtime; write `unknown` if it is not exposed rather than guessing.
 - Update the README when behaviour, requirements or limits change.
