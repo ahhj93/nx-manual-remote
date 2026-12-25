@@ -93,7 +93,7 @@ If AI wrote or materially changed a commit, add a `Co-authored-by` trailer to it
 Co-authored-by: GPT-6 Luna <noreply@openai.com>
 ```
 
-The README workflow counts commits with a co-author address recognized as an AI provider address and the added and removed lines in their complete diffs.
+The README workflow groups commits by AI co-author name and counts the added and removed lines in each complete diff.
 
 ### Examples
 
