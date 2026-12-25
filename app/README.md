@@ -2,6 +2,10 @@
 
 NX Manual Remote as an app of its own: it talks to the camera itself and holds nothing from the original app. It is written from [docs/PROTOCOL.md](../docs/PROTOCOL.md). The interface is the one of this project, moved from the modified app.
 
+![The viewfinder, and the photos on the card](../docs/images/standalone.png)
+
+_Pictures from a simulator with a fake camera and drawn photos._
+
 ## What it does
 
 One button connects, and the app opens the screen for the mode chosen on the camera: the viewfinder for *Remote Viewfinder*, the copy of photos for *MobileLink*.
@@ -31,7 +35,7 @@ This table says what the app expects, from the notes. See the status below.
 
 ## Status
 
-**Tried by one user**, with a Samsung NX3000 and an Energizer Power Max P600S (Android 7.1.1): the connection, the live view at 28 images per second, touch focus, the mode, the flash, photos in RAW + JPEG and their copy to the phone. The copy of photos from the card, and the way from one screen to the other, have not worked or not been tried with a real camera yet.
+**Tried by one user**, with a Samsung NX3000 and an Energizer Power Max P600S (Android 7.1.1): the connection, the live view at 28 images per second, touch focus, the mode, the flash, photos in RAW + JPEG and their copy to the phone. Not confirmed with a real camera yet: the copy of photos from the card, the button that goes from one screen to the other, and the smoother live view after a photo.
 
 The rest was tried in a home-made simulator, against fake cameras that follow the notes: an NX3000, an NX1000 and a WB250F, and an NX300 for the copy. What an old camera really does, and what a recent one does when it changes its mode, are the least certain. Reports are welcome in the issues, with the journal of the app.
 
