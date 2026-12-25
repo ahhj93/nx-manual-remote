@@ -12,6 +12,7 @@ One button connects, and the app opens the screen for the mode chosen on the cam
 - Touch focus, photo, burst, self-timer with a countdown on the phone, movies, power zoom. The volume keys also work as a release button.
 - Shows each photo after it is taken. With the Storage tile on "Phone and camera" it is also saved in `Pictures/NX Manual Remote`.
 - Copies photos and movies from the card: choose them on the phone, all at once or only the new ones, or on the camera, which then sends them. What is already on the phone is marked.
+- Goes from the viewfinder to the photos on the card and back with a button, without touching the camera, when the camera knows how to change its mode.
 - French or English, Android 5 and later.
 
 RAW files stay in the camera, which refuses to send them. The *AutoShare* mode is not known.
@@ -20,17 +21,17 @@ RAW files stay in the camera, which refuses to send them. The *AutoShare* mode i
 
 The app asks the camera what it can do, and only shows that.
 
-| Cameras | Viewfinder | Copy |
-| --- | --- | --- |
-| NX3000, NX mini, NX3300 and other recent NX | every setting they declare | yes |
-| NX20, NX210, NX1000, NX1100 | photo, size, flash, self-timer; the camera only sends a small copy of each photo | yes |
-| Compacts with Wi-Fi (WB, ST, DV, EX...) | the same, with the zoom | yes |
+| Cameras | Viewfinder | Copy | From one to the other |
+| --- | --- | --- | --- |
+| NX3000, NX mini, NX3300 and other recent NX | every setting they declare | yes | with a button |
+| NX20, NX210, NX1000, NX1100 | photo, size, flash, self-timer; the camera only sends a small copy of each photo | yes | on the camera |
+| Compacts with Wi-Fi (WB, ST, DV, EX...) | the same, with the zoom | yes | on the camera |
 
 This table says what the app expects, from the notes. See the status below.
 
 ## Status
 
-**Not tried with a real camera yet.** It was tried in a home-made simulator, against fake cameras that follow the notes: an NX3000, an NX1000 and a WB250F, and an NX300 for the copy. What an old camera really does is the least certain. Reports are welcome in the issues, with the journal of the app.
+**Not tried with a real camera yet.** It was tried in a home-made simulator, against fake cameras that follow the notes: an NX3000, an NX1000 and a WB250F, and an NX300 for the copy. What an old camera really does, and what a recent one does when it changes its mode, are the least certain. Reports are welcome in the issues, with the journal of the app.
 
 ## Build and test
 
@@ -40,7 +41,7 @@ sudo apt install aapt2 dalvik-exchange zipalign apksigner default-jdk-headless l
 ./test/test.sh      # a whole session with the fake camera, on a computer (needs ffmpeg and python3)
 ```
 
-`test/test.sh` takes the options of the fake camera: `--model NX1000 --turn L`, `--model WB250F --turn L`, `--mode MobileLink`, `--mode SelectivePush`, `--model NX300 --mode MobileLink`. `--live keep` and `--live stall` try the other ways a camera can treat the live view during a photo.
+`test/test.sh` takes the options of the fake camera: `--model NX1000 --turn L`, `--model WB250F --turn L`, `--mode MobileLink`, `--mode SelectivePush`, `--model NX300 --mode MobileLink`. `--live keep` and `--live stall` try the other ways a camera can treat the live view during a photo, and `--switch tell`, `--switch silent`, `--switch refuse` and `--switch stay` what it can do when it is asked for its other mode.
 
 ## How it is made
 

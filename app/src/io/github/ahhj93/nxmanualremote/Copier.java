@@ -50,6 +50,12 @@ final class Copier implements Push.Listener {
         watcher = w;
     }
 
+    void forget(Watcher w) {
+        if (watcher == w) {
+            watcher = null;
+        }
+    }
+
     boolean running() {
         return running;
     }

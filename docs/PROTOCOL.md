@@ -148,6 +148,18 @@ The camera is a usual UPnP media server.
 - Each file has several `res`: the file itself, which is the largest, and reduced versions, marked `JPEG_TN`, `JPEG_SM` or `DLNA.ORG_CI=1`.
 - `SetTotalCopyItems` with `TotalNumber` tells the camera how many files will be copied, where it declares this action.
 
+## From one mode to the other
+
+The recent cameras declare `SetOperationState`, with `StateEvent`. The existing app sends it to go from the viewfinder to the photos on the card and back, once the live view is closed: `changeToML` or `changeToRVF`.
+
+What the camera does next was not seen with a real one. The existing app goes on after this, and gives up after about five seconds without it:
+
+1. The camera leaves (`ssdp:byebye`).
+2. It tells its new mode as after a hello: a `NOTIFY` with `CurrentMode` and `DescriptionURL`, to port 7789 of the phone. There is no new hello.
+3. The phone asks for the description again, with the same greeting, and goes on as in that mode.
+
+The app in `app/` does the same. When the camera says nothing for six seconds, it asks for the mode with the `HEAD` of the hello. The camera can also refuse, for example to open its viewfinder without a lens: the app then stays where it was. `OperationState`, in the events, is `IDLE` in the viewfinder (seen). Its other values are not known.
+
 ## Photos chosen on the camera: SelectivePush
 
 The phone is the server, on port 18100. It first says hello, on port 8100 of the camera or one of the next three:

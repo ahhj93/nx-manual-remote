@@ -114,9 +114,22 @@ public final class Album {
         }
     }
 
+    /**
+     * Asks the camera for its viewfinder, once it has answered the request before. Takes a
+     * while. The contact then goes on without this album; or with it, when this is refused.
+     */
+    public void change() throws IOException {
+        synchronized (line) {
+            contact.change(Contact.Mode.VIEWFINDER);
+            closed = true;
+        }
+        listener = null;
+    }
+
     public void close(final boolean goodbye) {
         closed = true;
         listener = null;
+        contact.giveUp();
         new Thread("album end") {
             @Override
             public void run() {
@@ -140,6 +153,9 @@ public final class Album {
             while (!closed) {
                 Element answer;
                 synchronized (line) {
+                    if (closed) {
+                        return;
+                    }
                     answer = contact.call("Browse", READ_MS, "ObjectID", folder, "BrowseFlag", "BrowseDirectChildren", "Filter", "*",
                             "StartingIndex", String.valueOf(from), "RequestedCount", String.valueOf(PAGE), "SortCriteria", "");
                 }

@@ -27,7 +27,7 @@ import java.util.concurrent.Executors;
  * Main thread only, except where it is said.
  */
 final class Link implements Wifi.Listener, Camera.Listener {
-    enum Step { IDLE, SEARCHING, CHOOSING, JOINING, CONTACT, PERMISSION, READY }
+    enum Step { IDLE, SEARCHING, CHOOSING, JOINING, CONTACT, PERMISSION, READY, CHANGING }
 
     /** What a button under a message does. */
     enum Help { NONE, RETRY, WIFI, LOCATION, ALLOW, PASSWORD }
@@ -67,6 +67,8 @@ final class Link implements Wifi.Listener, Camera.Listener {
 
     /** The viewfinder is left when nobody looks at it for that long. */
     private static final long AWAY_MS = 120000;
+    /** Between the end of the live view and the change of mode. */
+    private static final int CLOSED_MS = 200;
 
     private static Link one;
 
@@ -88,6 +90,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
     private Wifi.Spot spot;
     private String message = "";
     private Help help = Help.NONE;
+    private volatile Contact contact;
     /** One of the three, by the mode of the camera. */
     private volatile Camera camera;
     private Album album;
@@ -97,7 +100,9 @@ final class Link implements Wifi.Listener, Camera.Listener {
     private final List<Album.Item> listed = new ArrayList<Album.Item>();
     private boolean listedAll;
     private volatile Screen screen;
-    private boolean present;
+    /** The screen that needs the camera now, or null. */
+    private Object present;
+    private String notice = "";
     /** Changes with each attempt: old answers do not count. */
     private volatile int round;
     private long photos;
@@ -169,8 +174,12 @@ final class Link implements Wifi.Listener, Camera.Listener {
     /** Gives what was already read, then the rest. */
     void photos(Photos p) {
         listing = p;
-        if (p != null) {
-            p.photos(new ArrayList<Album.Item>(listed), listedAll);
+        p.photos(new ArrayList<Album.Item>(listed), listedAll);
+    }
+
+    void forget(Photos p) {
+        if (listing == p) {
+            listing = null;
         }
     }
 
@@ -180,7 +189,11 @@ final class Link implements Wifi.Listener, Camera.Listener {
     }
 
     void connect() {
-        end(true);
+        connect(true);
+    }
+
+    private void connect(boolean goodbye) {
+        end(goodbye);
         round++;
         message = "";
         help = Help.NONE;
@@ -234,6 +247,8 @@ final class Link implements Wifi.Listener, Camera.Listener {
         camera = null;
         album = null;
         push = null;
+        contact = null;
+        notice = "";
         listed.clear();
         listedAll = false;
         if (copier != null) {
@@ -268,6 +283,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
             Journal.d("link: " + s);
         }
         step = s;
+        look();
         for (Watcher w : new ArrayList<Watcher>(watchers)) {
             w.link();
         }
@@ -283,14 +299,29 @@ final class Link implements Wifi.Listener, Camera.Listener {
 
     void show(Screen s) {
         screen = s;
-        here(s != null);
+        here(s, true);
     }
 
-    /** Whether somebody looks at a screen that needs the camera. */
-    void here(boolean yes) {
-        present = yes;
+    void hide(Screen s) {
+        if (screen == s) {
+            screen = null;
+        }
+        here(s, false);
+    }
+
+    /** Whether somebody looks at this screen, which needs the camera. A screen can end after the next one began. */
+    void here(Object who, boolean yes) {
+        if (yes) {
+            present = who;
+        } else if (present == who) {
+            present = null;
+        }
+        look();
+    }
+
+    private void look() {
         main.removeCallbacks(away);
-        if (!yes && step == Step.READY) {
+        if (present == null && step == Step.READY) {
             main.postDelayed(away, AWAY_MS);
         }
     }
@@ -299,7 +330,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
         @Override
         public void run() {
             if (copier != null && copier.running()) {
-                here(present); // later
+                look(); // later
                 return;
             }
             stopped(Ui.tr("La liaison a été coupée car l'app était en arrière-plan.", "The link was closed because the app was in the background."), Help.NONE);
@@ -354,12 +385,16 @@ final class Link implements Wifi.Listener, Camera.Listener {
 
     @Override
     public void lost() {
+        if (step == Step.CHANGING) {
+            connect(false); // its network starts again too
+            return;
+        }
         stopped(Ui.tr("Le Wi-Fi de l'appareil photo a disparu.", "The Wi-Fi of the camera is gone."), Help.RETRY);
     }
 
     @Override
     public void joined(final String host, final String phone) {
-        if (step == Step.CONTACT || step == Step.PERMISSION || step == Step.READY) {
+        if (step == Step.CONTACT || step == Step.PERMISSION || step == Step.READY || step == Step.CHANGING) {
             return;
         }
         go(Step.CONTACT);
@@ -374,19 +409,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
                 IOException why = null;
                 for (int turn = 0; turn < 2 && found == null && now == round; turn++) {
                     try {
-                        found = Contact.open(host, phone, Ui.id(c), new Contact.Progress() {
-                            @Override
-                            public void waitingForPermission() {
-                                main.post(new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        if (now == round && step == Step.CONTACT) {
-                                            go(Step.PERMISSION);
-                                        }
-                                    }
-                                });
-                            }
-                        });
+                        found = Contact.open(host, phone, Ui.id(c), progress(now));
                         Journal.d("connected: " + found.name() + ", " + found.mode());
                         if (found.mode() == Contact.Mode.VIEWFINDER) {
                             Contact there = found;
@@ -439,15 +462,32 @@ final class Link implements Wifi.Listener, Camera.Listener {
         }.start();
     }
 
-    private void ready(Contact contact, Camera viewfinder, Push pushed) {
+    private Contact.Progress progress(final int now) {
+        return new Contact.Progress() {
+            @Override
+            public void waitingForPermission() {
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (now == round && (step == Step.CONTACT || step == Step.CHANGING)) {
+                            go(Step.PERMISSION);
+                        }
+                    }
+                });
+            }
+        };
+    }
+
+    private void ready(Contact there, Camera viewfinder, Push pushed) {
         final int now = round;
+        contact = there;
         if (viewfinder != null) {
             camera = viewfinder;
             viewfinder.start(this);
         } else if (pushed != null) {
             push = pushed;
         } else {
-            album = new Album(contact);
+            album = new Album(there);
             album.start(new Album.Listener() {
                 @Override
                 public void found(final List<Album.Item> more, final boolean all) {
@@ -477,6 +517,107 @@ final class Link implements Wifi.Listener, Camera.Listener {
                 }
             });
         }
+    }
+
+    // ---------------------------------------------------------------- the other screen
+
+    /** Whether the camera can go from the viewfinder to the photos on its card, and back, without being touched. */
+    boolean switches() {
+        Contact there = contact;
+        return there != null && there.switches();
+    }
+
+    /**
+     * Goes from the one to the other. The live view must be closed. While this lasts,
+     * camera() or album() is still the one to be left.
+     */
+    void change() {
+        if (step != Step.READY || !switches()) {
+            return;
+        }
+        final Contact there = contact;
+        final Camera viewfinder = camera;
+        final Album card = album;
+        if (copier != null) {
+            copier.stop();
+        }
+        go(Step.CHANGING);
+        final int now = round;
+        new Thread("change") {
+            @Override
+            public void run() {
+                boolean changed = false;
+                Camera ready = null;
+                IOException why = null;
+                try {
+                    if (viewfinder != null) {
+                        Thread.sleep(CLOSED_MS);
+                        viewfinder.change();
+                    } else {
+                        card.change();
+                    }
+                    changed = true;
+                    there.again(progress(now));
+                    Journal.d("changed: " + there.mode());
+                    if (viewfinder == null) {
+                        ready = Camera.connect(there);
+                    }
+                } catch (IOException e) {
+                    Journal.d("change: " + e);
+                    why = e;
+                } catch (InterruptedException e) {
+                    why = new IOException("interrupted");
+                }
+                final boolean done = changed;
+                final Camera opened = ready;
+                final IOException reason = why;
+                if (done && reason != null) {
+                    there.close(false);
+                }
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (now != round) {
+                            if (opened != null) {
+                                opened.close(true);
+                            } else if (done) {
+                                new Album(there).close(true);
+                            }
+                            return;
+                        }
+                        changed(there, viewfinder, done, opened, reason);
+                    }
+                });
+            }
+        }.start();
+    }
+
+    private void changed(Contact there, Camera before, boolean done, Camera opened, IOException reason) {
+        if (reason == null) {
+            round++; // the session before has nothing more to say
+            camera = null;
+            album = null;
+            copier = null;
+            listed.clear();
+            listedAll = false;
+            ready(there, opened, null);
+            go(Step.READY);
+        } else if (done || !(reason instanceof Contact.Refused)) {
+            refused(reason);
+        } else if (there.left() || before != null && before.gone()) {
+            connect(false);
+        } else {
+            notice = before == null ? Ui.tr("L'appareil photo n'a pas ouvert le viseur. Vérifie son objectif.", "The camera did not open the viewfinder. Check its lens.")
+                    : Ui.tr("L'appareil photo n'a pas ouvert les photos de sa carte.", "The camera did not open the photos on its card.");
+            go(Step.READY);
+        }
+    }
+
+    /** What the next screen has to say when it opens, once. */
+    String notice() {
+        String s = notice;
+        notice = "";
+        return s;
     }
 
     private void refused(IOException e) {
@@ -553,7 +694,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
         main.post(new Runnable() {
             @Override
             public void run() {
-                if (now != round || step == Step.IDLE) {
+                if (now != round || step == Step.IDLE || step == Step.CHANGING) {
                     return;
                 }
                 if (detail.equals(Camera.LEFT_AFTER_FOCUS)) {

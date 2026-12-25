@@ -58,7 +58,17 @@ public final class SessionTest implements Camera.Listener {
             }
         });
         Contact contact = Contact.open(a[0], a[1], "02:12:34:56:78:9a", null);
-        if (contact.mode() == Contact.Mode.ALBUM) {
+        List<String> options = java.util.Arrays.asList(a);
+        String change = options.contains("--switch") ? options.get(options.indexOf("--switch") + 1) : "";
+        if (contact.mode() == Contact.Mode.ALBUM && change.length() > 0) {
+            Album album = new Album(contact);
+            boolean refused = refused(null, album);
+            check("change to the viewfinder", refused == change.matches("refuse|stay"));
+            if (refused) {
+                album(contact);
+            }
+            contact.again(null);
+        } else if (contact.mode() == Contact.Mode.ALBUM) {
             album(contact);
         } else if (contact.mode() == Contact.Mode.PUSH) {
             push(contact);
@@ -139,8 +149,45 @@ public final class SessionTest implements Camera.Listener {
         check("nothing to set in Auto", !state.available(Setting.ISO) && !state.available(Setting.SHUTTER));
         set(Setting.MODE, "P");
         check("compensation in P", state.available(Setting.EV) && !state.available(Setting.SHUTTER));
+
+        check("can change its mode", contact.switches());
+        told();
+        if (refused(camera, null)) {
+            check("change refused", change.matches("refuse|stay") && !contact.left() && !camera.gone());
+            set(Setting.ISO, "800"); // the session goes on
+            camera.close(true);
+            end();
+        }
+        contact.again(null);
+        check("photos on the card", contact.mode() == Contact.Mode.ALBUM && !change.matches("refuse|stay"));
+        check("nothing told by the session before", told().matches("\\[(gone byebye)?\\]"));
+        Album album = new Album(contact);
+        check("and back", !refused(null, album));
+        contact.again(null);
+        camera = Camera.connect(contact);
+        camera.start(new SessionTest());
+        liveView();
+        set(Setting.ISO, "400");
+        check("nothing else told", told().equals("[]"));
         camera.close(true);
         end();
+    }
+
+    /** Asks for the other mode. */
+    private static boolean refused(Camera from, Album or) throws Exception {
+        long t = System.nanoTime();
+        try {
+            if (from != null) {
+                from.change();
+            } else {
+                or.change();
+            }
+            System.out.println("      changed in " + (System.nanoTime() - t) / 1000000 + " ms");
+            return false;
+        } catch (Contact.Refused e) {
+            System.out.println("      " + e.getMessage() + " after " + (System.nanoTime() - t) / 1000000 + " ms");
+            return e.reason == Contact.Refused.NO_CHANGE;
+        }
     }
 
     private static void end() throws InterruptedException {

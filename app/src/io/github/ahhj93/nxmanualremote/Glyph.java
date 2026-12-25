@@ -20,7 +20,7 @@ final class Glyph {
     static final int NONE = 0, SINGLE = 1, BURST = 2, TIMER = 3, METER_MULTI = 4, METER_SPOT = 5, METER_CENTER = 6,
             AF_POINT = 7, AF_WHOLE = 8, AF_FACE = 9, SUN = 10, CLOUD = 11, BULB = 12, TUBE = 13, FLASH = 14, FLASH_OFF = 15,
             TOUCH = 16, TOUCH_OFF = 17, TOUCH_POINT = 18, TOUCH_SHOT = 19, PHOTO = 20, PHOTO_OFF = 21, CARD = 22,
-            PHONE_CARD = 23;
+            PHONE_CARD = 23, CAMERA = 24;
 
     private static final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Paint solid = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -208,6 +208,24 @@ final class Glyph {
                 rect(c, 2f, 3f, 10f, 20.5f, 1.6f);
                 c.drawLine(5f, 17.8f, 7f, 17.8f, line);
                 card(c, 12.5f);
+                break;
+            case CAMERA:
+                p.rewind();
+                p.moveTo(3.8f, 19.5f);
+                p.quadTo(2.3f, 19.5f, 2.3f, 18f);
+                p.lineTo(2.3f, 8.5f);
+                p.quadTo(2.3f, 7f, 3.8f, 7f);
+                p.lineTo(7.2f, 7f);
+                p.lineTo(9f, 4.3f);
+                p.lineTo(15f, 4.3f);
+                p.lineTo(16.8f, 7f);
+                p.lineTo(20.2f, 7f);
+                p.quadTo(21.7f, 7f, 21.7f, 8.5f);
+                p.lineTo(21.7f, 18f);
+                p.quadTo(21.7f, 19.5f, 20.2f, 19.5f);
+                p.close();
+                c.drawPath(p, line);
+                c.drawCircle(12f, 13f, 3.7f, line);
                 break;
             default:
                 break;

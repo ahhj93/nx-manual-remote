@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.ClipDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -17,6 +19,7 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 import io.github.ahhj93.nxmanualremote.cam.Album;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
@@ -48,6 +51,8 @@ public final class Transfer extends Activity implements Link.Watcher, Link.Photo
     private final Set<Album.Item> picked = Collections.newSetFromMap(new IdentityHashMap<Album.Item, Boolean>());
     private Set<String> marks = new HashSet<String>();
     private boolean complete;
+    /** The camera goes to its viewfinder: the link is not to be ended here. */
+    private boolean leaving;
     /** How far the copier was when this screen last looked. */
     private int results;
     private final SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH);
@@ -71,6 +76,7 @@ public final class Transfer extends Activity implements Link.Watcher, Link.Photo
         top.setPadding(px(16), 0, px(4), 0);
         title = Ui.text(this, link.name(), 21, Ui.WHITE, Ui.BOLD);
         title.setSingleLine();
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         top.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         fresh = action(top, Ui.tr("Nouvelles", "New ones"), new View.OnClickListener() {
             @Override
@@ -84,6 +90,19 @@ public final class Transfer extends Activity implements Link.Watcher, Link.Photo
                 pick(true);
             }
         });
+        if (link.switches()) {
+            View finder = new FinderButton();
+            finder.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    finder();
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(small() ? 44 : 84), px(34));
+            lp.leftMargin = px(4);
+            lp.rightMargin = px(8);
+            top.addView(finder, lp);
+        }
         root.addView(top, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(56)));
 
         body = Ui.text(this, "", 15, Ui.GREY, Typeface.DEFAULT);
@@ -138,6 +157,10 @@ public final class Transfer extends Activity implements Link.Watcher, Link.Photo
         marks();
         link.photos(this);
         copying();
+        String notice = link.notice();
+        if (notice.length() > 0) {
+            say(notice, true);
+        }
     }
 
     private TextView action(LinearLayout to, String s, View.OnClickListener l) {
@@ -157,26 +180,26 @@ public final class Transfer extends Activity implements Link.Watcher, Link.Photo
     protected void onStart() {
         super.onStart();
         if (thumbs != null || link.push() != null) {
-            link.here(true);
+            link.here(this, true);
         }
     }
 
     @Override
     protected void onStop() {
         super.onStop();
-        link.here(false);
+        link.here(this, false);
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
         link.watch(this, false);
-        link.photos(null);
-        copier.watch(null);
+        link.forget(this);
+        copier.forget(this);
         if (thumbs != null) {
             thumbs.close();
         }
-        if (isFinishing() && link.step() == Link.Step.READY && (album != null || link.push() != null)) {
+        if (isFinishing() && !leaving && link.step() == Link.Step.READY && (album != null || link.push() != null)) {
             copier.stop();
             link.quit();
         }
@@ -189,10 +212,57 @@ public final class Transfer extends Activity implements Link.Watcher, Link.Photo
         long now = System.currentTimeMillis();
         if (copier.running() && now - backAt > 2500) {
             backAt = now;
-            android.widget.Toast.makeText(this, Ui.tr("Encore une fois pour arrêter la copie", "Once more to stop copying"), android.widget.Toast.LENGTH_SHORT).show();
+            say(Ui.tr("Encore une fois pour arrêter la copie", "Once more to stop copying"), false);
             return;
         }
         super.onBackPressed();
+    }
+
+    /** The camera goes to its viewfinder, as with the button of its own menu. */
+    private void finder() {
+        long now = System.currentTimeMillis();
+        if (copier.running() && now - backAt > 2500) {
+            backAt = now;
+            say(Ui.tr("Encore une fois pour arrêter la copie", "Once more to stop copying"), false);
+            return;
+        }
+        leaving = true;
+        thumbs.close();
+        link.change();
+    }
+
+    private void say(String s, boolean slowly) {
+        Toast.makeText(this, s, slowly ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
+    }
+
+    private boolean small() {
+        return getResources().getConfiguration().smallestScreenWidthDp < 350;
+    }
+
+    /** A drawing and a word, like the button that leads here. */
+    private final class FinderButton extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        FinderButton() {
+            super(Transfer.this);
+            setBackground(new Ui.Tile(getResources().getDisplayMetrics().density, Ui.TILE, Ui.LINE, Ui.PRESSED));
+            setContentDescription(Ui.tr("Viseur", "Viewfinder"));
+            setClickable(true);
+            setFocusable(true);
+            p.setTypeface(Ui.REGULAR);
+            p.setColor(Ui.WHITE);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float d = getResources().getDisplayMetrics().density;
+            float cy = getHeight() / 2f;
+            Glyph.draw(c, Glyph.CAMERA, "", small() ? getWidth() / 2f : 19 * d, cy, 19 * d, Ui.WHITE);
+            if (!small()) {
+                p.setTextSize(15 * d);
+                c.drawText(Ui.tr("Viseur", "Live"), 34 * d, cy - (p.ascent() + p.descent()) / 2, p);
+            }
+        }
     }
 
     // ------------------------------------------------------------------------- the list

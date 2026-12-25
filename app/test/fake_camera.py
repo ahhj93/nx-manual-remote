@@ -28,6 +28,9 @@ p.add_argument('--blurred', action='store_true', help='focus fails')
 p.add_argument('--ratio', default='0')
 p.add_argument('--live', default='end', choices=['end', 'keep', 'stall'],
                help='what a photo does to the live view: ends it, pauses it, or leaves it open and silent')
+p.add_argument('--switch', default='restart', choices=['restart', 'tell', 'silent', 'refuse', 'stay', 'leave'],
+               help='when it is asked for its other mode: starts its server again, only tells the new mode, says nothing, '
+                    'refuses, says yes and stays, or never comes back')
 p.add_argument('--turn', default='', help='letters of RVF_ROTATION_STATUS sent every 3 s')
 A = p.parse_args()
 
@@ -66,6 +69,7 @@ elif A.model == 'NX300':
 else:
     ACTIONS['Browse'] = BROWSE
     ACTIONS['SetTotalCopyItems'] = 'TotalNumber'
+    ACTIONS['SetOperationState'] = 'StateEvent'
 
 
 def options(values, tag='S'):
@@ -85,8 +89,11 @@ for d in A.default:
 SHOTS = [2433]
 PHOTO = [8842]
 GONE = threading.Event()
+# between two modes: nothing answers
+AWAY = threading.Event()
 SHOOTING = threading.Event()
 SUBSCRIBER = []
+CALLBACK = []
 
 
 def old_information():
@@ -263,7 +270,33 @@ def event(properties):
             log('event not delivered', e)
 
 
+def tell_mode(url, now):
+    tell(url, '<e:propertyset><e:property><CurrentMode>%s</CurrentMode></e:property>%s</e:propertyset>'
+         % (now, '' if now == 'IDLE' else '<e:property><DescriptionURL>http://%s:7676/smp_2_</DescriptionURL></e:property>' % A.host))
+
+
+def switch(wanted):
+    if A.switch == 'stay':
+        return
+    time.sleep(0.4)
+    if A.switch != 'silent':
+        AWAY.set()
+        if A.switch != 'tell':
+            announce('ssdp:byebye')
+            time.sleep(1.5)
+        if A.switch == 'leave':
+            return log('LEFT')
+    SUBSCRIBER.clear()
+    A.mode = wanted
+    AWAY.clear()
+    log('NOW', wanted)
+    if A.switch != 'silent':
+        tell_mode(CALLBACK[0], wanted)
+
+
 def mode(c):
+    if AWAY.is_set():
+        return
     q = read(c)
     if not q:
         return log('MODE nothing asked')
@@ -275,9 +308,9 @@ def mode(c):
 
     def call():
         time.sleep(0.2)
-        tell(m.group(1), '<e:propertyset><e:property><CurrentMode>%s</CurrentMode></e:property>%s</e:propertyset>'
-             % ('IDLE' if bye else A.mode, '' if bye else '<e:property><DescriptionURL>http://%s:7676/smp_2_</DescriptionURL></e:property>' % A.host))
+        tell_mode(m.group(1), A.mode)
     if m and not bye:
+        CALLBACK[:] = [m.group(1)]
         threading.Thread(target=call, daemon=True).start()
 
 
@@ -387,6 +420,8 @@ def search(port, place):
 
 
 def upnp(c):
+    if AWAY.is_set():
+        return log('ASKED TOO EARLY')
     q = read(c)
     first = q.split('\r\n')[0]
     path = first.split(' ')[1]
@@ -425,6 +460,15 @@ def upnp(c):
         if action not in ACTIONS or re.findall(r'<(\w+)>', values) != ACTIONS[action].split():
             log('  BAD ARGUMENTS')
             raise Fault
+        if action == 'SetOperationState':
+            wanted = {'changeToML': 'MobileLink', 'changeToRVF': 'RVF'}[re.sub(r'<[^>]+>', '', values)]
+            if A.switch == 'refuse' or wanted == A.mode:
+                raise Fault
+            threading.Thread(target=switch, args=(wanted,), daemon=True).start()
+            return send(envelope(action, ''))
+        if RECENT and (action in ('Browse', 'SetTotalCopyItems')) != (A.mode == 'MobileLink'):
+            log('  NOT IN THIS MODE')
+            raise Fault
         if action == 'Browse':
             return send(envelope(action, browse(values)))
         result = run(action, re.sub(r'<[^>]+>', '', values).replace('&amp;', '&'))
@@ -453,7 +497,7 @@ def media(c):
     first = q.split('\r\n')[0]
     path = first.split(' ')[1]
     if 'livestream' in path:
-        if GONE.is_set() or SHOOTING.is_set() or not VIDEO:
+        if GONE.is_set() or AWAY.is_set() or A.mode != 'RVF' or SHOOTING.is_set() or not VIDEO:
             log('LIVE refused' + (', OPENED DURING A PHOTO' if SHOOTING.is_set() else ''))
             return c.sendall(b'HTTP/1.0 404 Not Found\r\n\r\n')
         log('LIVE', first)
@@ -465,7 +509,7 @@ def media(c):
         c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         t = time.time()
         i = 0
-        while not GONE.is_set():
+        while not GONE.is_set() and not AWAY.is_set() and A.mode == 'RVF':
             if SHOOTING.is_set():
                 if A.live == 'end':
                     break

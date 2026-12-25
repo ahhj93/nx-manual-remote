@@ -59,6 +59,11 @@ final class FinderView extends View {
         String stats();
 
         void openPhotos();
+
+        /** Whether the photos on the card can be reached from here. */
+        boolean hasCard();
+
+        void openCard();
     }
 
     private final Host host;
@@ -108,6 +113,8 @@ final class FinderView extends View {
 
     private final RectF shutter = new RectF(), record = new RectF(), thumb = new RectF(), infoButton = new RectF();
     private final RectF zoomIn = new RectF(), zoomOut = new RectF(), dialRect = new RectF(), reviewRect = new RectF(), fixRect = new RectF();
+    /** Leads to the photos on the card, beside the focus mode. */
+    private final RectF cardButton = new RectF();
     /** What lies over the image when the phone is on its side: 0 all, 1 no settings, 2 nothing. */
     private int info;
 
@@ -162,6 +169,7 @@ final class FinderView extends View {
         for (Param p : params) {
             p.r.setEmpty();
         }
+        cardButton.setEmpty();
         if (land) {
             layoutLand();
         } else {
@@ -220,6 +228,10 @@ final class FinderView extends View {
             params[0].r.set(8 * u, y, 46 * u, y + 28 * u);
         } else {
             params[0].r.set(2 * u, y, 2 * u, y + 28 * u); // only the line of what stands beside it
+        }
+        if (host.hasCard()) {
+            float right = img.right - 47 * u;
+            cardButton.set(right - 82 * u, y, right, y + 28 * u);
         }
     }
 
@@ -922,6 +934,14 @@ final class FinderView extends View {
         tmp.set(right - 34 * u, m.top + 2 * u, right, m.bottom - 2 * u);
         box(c, tmp, glass, 3 * u);
         put(c, state.manualFocus() ? "MF" : "AF", tmp.centerX(), cy, 15 * u, state.manualFocus() ? ORANGE : WHITE, 30 * u);
+        if (!cardButton.isEmpty() && cam.phase() != Camera.Phase.RECORDING) {
+            RectF b = cardButton;
+            int color = !calm() ? DIM : touched == b ? ORANGE : WHITE;
+            box(c, b, touched == b ? Ui.PRESSED : glass, 3 * u);
+            frame(c, b, touched == b ? ORANGE : land ? EDGE : Ui.LINE, 1.2f * u, 3 * u);
+            Glyph.draw(c, Glyph.CARD, "", b.left + 15 * u, cy, 19 * u, color);
+            put(c, "Photos", b.left + 53 * u, cy, 14 * u, color, 52 * u);
+        }
     }
 
     private void drawRecording(Canvas c, float left, float cy) {
@@ -1432,8 +1452,8 @@ final class FinderView extends View {
         if (dialId != null && dialRect.contains(x, y)) {
             return DIAL;
         }
-        for (RectF b : new RectF[] {shutter, record, thumb, infoButton, zoomIn, zoomOut}) {
-            if (near(b, x, y, b == shutter || b == record || b == thumb ? 6 * d : 2 * d)) {
+        for (RectF b : new RectF[] {shutter, record, thumb, cardButton, infoButton, zoomIn, zoomOut}) {
+            if (near(b, x, y, b == shutter || b == record || b == thumb || b == cardButton ? 6 * d : 2 * d)) {
                 return b;
             }
         }
@@ -1561,6 +1581,12 @@ final class FinderView extends View {
         } else if (t == thumb) {
             if (idle()) {
                 host.openPhotos();
+            }
+        } else if (t == cardButton) {
+            if (idle()) {
+                playSoundEffect(SoundEffectConstants.CLICK);
+                closeAll();
+                host.openCard();
             }
         } else if (t == infoButton) {
             closeAll();

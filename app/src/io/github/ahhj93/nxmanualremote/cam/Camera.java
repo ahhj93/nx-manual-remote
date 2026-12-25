@@ -6,10 +6,14 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
 import org.w3c.dom.Element;
 
 /**
@@ -65,6 +69,8 @@ public final class Camera {
 
     private volatile Listener listener;
     private volatile boolean closed, gone;
+    /** The contact goes on without this session. */
+    private volatile boolean handedOver;
     private volatile Phase phase = Phase.READY;
     private volatile Focus focus = Focus.NONE;
     /** In percent of the photo. */
@@ -207,6 +213,38 @@ public final class Camera {
         }
     }
 
+    /**
+     * Asks the camera for the photos on its card, after the commands already given. Takes a
+     * while, with the live view closed. The contact then goes on without this session; or
+     * with it, when this is refused.
+     */
+    public void change() throws IOException {
+        try {
+            Future<Void> done = worker.submit(new Callable<Void>() {
+                @Override
+                public Void call() throws IOException {
+                    contact.change(Contact.Mode.ALBUM);
+                    handedOver = true;
+                    return null;
+                }
+            });
+            done.get();
+            close(false);
+            worker.awaitTermination(4, TimeUnit.SECONDS);
+        } catch (ExecutionException e) {
+            throw e.getCause() instanceof IOException ? (IOException) e.getCause() : new IOException(e.toString());
+        } catch (RejectedExecutionException e) {
+            throw new IOException("closed");
+        } catch (InterruptedException e) {
+            throw new IOException("interrupted");
+        }
+    }
+
+    /** The camera said that it leaves. */
+    public boolean gone() {
+        return gone;
+    }
+
     /** Ends the session. goodbye: the camera may leave the mode. */
     public void close(final boolean goodbye) {
         if (closed) {
@@ -217,6 +255,9 @@ public final class Camera {
         cancelled = true;
         zooming = false;
         listener = null;
+        if (!handedOver) {
+            contact.giveUp();
+        }
         final boolean recording = phase == Phase.RECORDING;
         try {
             worker.execute(new Runnable() {
@@ -246,7 +287,9 @@ public final class Camera {
         } catch (IOException e) {
             Log.d("end: " + e);
         } finally {
-            contact.close(goodbye && !gone);
+            if (!handedOver) {
+                contact.close(goodbye && !gone);
+            }
             if (announcements != null) {
                 announcements.close();
             }

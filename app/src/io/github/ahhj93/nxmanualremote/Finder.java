@@ -65,6 +65,10 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
         player.start();
         link.watch(this, true);
         lastPhoto();
+        String notice = link.notice();
+        if (notice.length() > 0) {
+            view.say(notice);
+        }
     }
 
     @Override
@@ -81,8 +85,8 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
     protected void onStop() {
         super.onStop();
         main.removeCallbacks(tick);
-        if (camera != null && !isFinishing()) {
-            link.show(null);
+        if (camera != null) {
+            link.hide(this);
         }
     }
 
@@ -92,7 +96,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
         if (camera != null) {
             player.close();
             link.watch(this, false);
-            link.show(null);
+            link.hide(this);
         }
     }
 
@@ -238,7 +242,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
 
     @Override
     public void link() {
-        if (link.camera() != camera) {
+        if (link.step() != Link.Step.READY || link.camera() != camera) {
             finish();
         }
     }
@@ -292,6 +296,18 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
                 });
             }
         }.start();
+    }
+
+    @Override
+    public boolean hasCard() {
+        return link.switches();
+    }
+
+    /** The photos on the card: the camera has to leave its viewfinder. */
+    @Override
+    public void openCard() {
+        player.close();
+        link.change();
     }
 
     @Override

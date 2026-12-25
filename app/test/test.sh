@@ -13,5 +13,5 @@ python3 test/fake_camera.py --host 127.0.0.2 --video $B/live.h264 --photo $B/pho
 CAMERA=$!
 trap 'kill $CAMERA' EXIT
 sleep 1
-java -cp $B SessionTest 127.0.0.2 127.0.0.1
-if grep 'BAD ARGUMENTS\|DURING' $B/camera.log; then exit 1; fi
+java -cp $B SessionTest 127.0.0.2 127.0.0.1 "$@"
+if grep 'BAD ARGUMENTS\|DURING\|NOT IN THIS' $B/camera.log; then exit 1; fi

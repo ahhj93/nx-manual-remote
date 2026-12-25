@@ -197,6 +197,11 @@ public final class Home extends Activity implements Link.Watcher {
                 body(Ui.tr("Son écran demande s'il faut autoriser ce téléphone.", "Its screen asks whether to allow this phone."));
                 cancel();
                 break;
+            case CHANGING:
+                title(link.camera() != null ? Ui.tr("Ouverture des photos de la carte…", "Opening the photos on the card…")
+                        : Ui.tr("Ouverture du viseur…", "Opening the viewfinder…"), true);
+                cancel();
+                break;
             case READY:
                 title(link.name() + Ui.tr(" est relié", " is connected"), false);
                 button(link.camera() != null ? Ui.tr("Ouvrir le viseur", "Open the viewfinder") : Ui.tr("Copier des photos", "Copy photos"), true, new Runnable() {
@@ -205,6 +210,14 @@ public final class Home extends Activity implements Link.Watcher {
                         startActivity(new Intent(Home.this, link.camera() != null ? Finder.class : Transfer.class));
                     }
                 });
+                if (link.switches()) {
+                    button(link.camera() != null ? Ui.tr("Copier des photos", "Copy photos") : Ui.tr("Ouvrir le viseur", "Open the viewfinder"), false, new Runnable() {
+                        @Override
+                        public void run() {
+                            link.change();
+                        }
+                    });
+                }
                 button(Ui.tr("Déconnecter", "Disconnect"), false, new Runnable() {
                     @Override
                     public void run() {
