@@ -35,9 +35,9 @@ This table says what the app expects, from the notes. See the status below.
 
 ## Status
 
-**Tried by one user**, with a Samsung NX3000 and an Energizer Power Max P600S (Android 7.1.1): the connection, the live view at 28 images per second, touch focus, the mode, the flash, photos in RAW + JPEG and their copy to the phone. Not confirmed with a real camera yet: the copy of photos from the card, the button that goes from one screen to the other, and the smoother live view after a photo.
+**Tried by one user**, with a Samsung NX3000 and an Energizer Power Max P600S (Android 7.1.1): the connection, the live view at 28 images per second, touch focus, the mode, the flash, photos in RAW + JPEG and their copy to the phone, a live view that stays smooth after a photo, the copy of photos from the card, and the button that goes from one screen to the other.
 
-The rest was tried in a home-made simulator, against fake cameras that follow the notes: an NX3000, an NX1000 and a WB250F, and an NX300 for the copy. What an old camera really does, and what a recent one does when it changes its mode, are the least certain. Reports are welcome in the issues, with the journal of the app.
+The rest was tried in a home-made simulator, against fake cameras that follow the notes: an NX3000, an NX1000 and a WB250F, and an NX300 for the copy. What an old camera really does is the least certain. Reports are welcome in the issues, with the journal of the app.
 
 ## Build and test
 
