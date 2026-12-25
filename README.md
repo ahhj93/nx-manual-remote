@@ -38,7 +38,7 @@ The workflow refreshes these totals after each push to `main`. A commit is count
 <!-- ai-stats:start -->
 | AI-assisted commits | Lines added | Lines removed |
 | ---: | ---: | ---: |
-| 0 | 0 | 0 |
+| 23 | 7232 | 357 |
 <!-- ai-stats:end -->
 
 ## Journal
