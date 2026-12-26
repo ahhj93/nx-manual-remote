@@ -8,6 +8,7 @@ One button connects, and the app opens the screen for the mode chosen on the cam
 
 - Finds the camera's Wi-Fi, joins it and stays on it, although it has no internet access. Since Android 10 the phone shows its own panel for this.
 - Sees when the flash is taken off the camera or put back: without one, the flash shows as off and cannot be chosen.
+- Warns before it focuses where the live view is too dark or too plain, since an NX3000 sometimes closes the link while it searches there. A second touch focuses anyway. Needs Android 7.
 - When the camera closes the link by itself, as an NX3000 sometimes does while it focuses, the app looks for it for about three minutes, connects again and puts back the settings chosen on the phone. "Remote Viewfinder" may have to be started again on the camera.
 - Live view decoded by the phone, with as little delay as possible: only the newest image is drawn, and when the decoder of the phone keeps images back, the one of Android takes its place.
 - Mode, shutter speed, aperture, compensation or exposure level, ISO, white balance, metering, drive, quality, size, flash, AF and storage.
@@ -41,7 +42,7 @@ This table says what the app expects, from the notes. See the status below.
 
 Focus peaking and the magnifier are new in version 1.1.0 and were not tried with a real camera yet. The live view has 640 x 480 pixels: a contour can look sharp there and be slightly out of focus in the photo. The camera has no command to enlarge it, so the magnifier shows the same pixels larger, without more detail.
 
-Connecting again by itself worked twice with this NX3000, once "Remote Viewfinder" was started again on it. The app also saw its flash being taken off and put back. What version 1.2.5 changed there was only tried with a fake camera.
+Connecting again by itself worked twice with this NX3000, once "Remote Viewfinder" was started again on it. The app also saw its flash being taken off and put back. What versions 1.2.5 and 1.2.6 changed was only tried with a fake camera: how fast it connects again, the warning before a difficult focus, and a live view that catches up when it is behind.
 
 The GPS position is new in version 1.2.0. The photos it is written in were checked with ExifTool, on photos made for the test: no real photo of a camera yet.
 

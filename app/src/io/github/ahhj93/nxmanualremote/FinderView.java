@@ -47,8 +47,15 @@ final class FinderView extends View {
     private static final int DIAL_CLOSE_MS = 6000;
     private static final int REVIEW_MS = 3000;
     private static final int MESSAGE_MS = 3000;
+    /** A second touch at the same place, in percent of the photo, means that it is wanted. */
+    private static final int SURE_MS = 6000, NEAR = 12;
     private static final int NO_IMAGE_MS = 2500;
     private static final int STUCK_MS = 15000;
+
+    interface Seen {
+        /** poor: there is nothing to focus on. */
+        void seen(boolean poor);
+    }
 
     interface Host {
         /**
@@ -74,6 +81,9 @@ final class FinderView extends View {
         int peaking();
 
         void peaking(int level);
+
+        /** Looks at the live view around a place of this view, which takes a moment. */
+        void look(float x, float y, Seen then);
 
         /** Whether the phone knows where it is, for the photos. */
         Locator.Fix fix();
@@ -724,6 +734,9 @@ final class FinderView extends View {
     // ---------------------------------------------------------------------- messages
 
     private String message = "";
+    /** Where and when a touch only warned that there is nothing to focus on. */
+    private int warnedX, warnedY, looks;
+    private long warnedAt;
     private final Runnable forget = new Runnable() {
         @Override
         public void run() {
@@ -1950,8 +1963,43 @@ final class FinderView extends View {
             press();
             letGo(true);
         } else {
-            cam.focusAt(px, py);
+            focus(px, py, x, y, degrees == 0);
         }
+    }
+
+    /**
+     * Where there is nothing to see, an NX3000 searches for long, and then closes the link
+     * one time out of five. So the first touch there only warns.
+     */
+    private void focus(final int px, final int py, float x, float y, boolean upright) {
+        final Camera on = cam;
+        boolean again = SystemClock.elapsedRealtime() - warnedAt < SURE_MS && Math.abs(px - warnedX) < NEAR && Math.abs(py - warnedY) < NEAR;
+        if (warnedAt > 0) {
+            warnedAt = 0;
+            message = "";
+        }
+        final int look = ++looks;
+        if (again || !upright || cam.value(Setting.TOUCH).toUpperCase(Locale.ENGLISH).replace(" ", "").equals("AFPOINT")) {
+            on.focusAt(px, py);
+            return;
+        }
+        host.look(x, y, new Seen() {
+            @Override
+            public void seen(boolean poor) {
+                if (look != looks || on != cam) {
+                    return; // another place was touched since
+                }
+                if (poor) {
+                    warnedAt = SystemClock.elapsedRealtime();
+                    on.focusPoint(px, py); // shows where
+                    warnedX = px;
+                    warnedY = py;
+                    say(Ui.tr("Trop sombre ou trop uni ici. Retouche pour essayer quand même.", "Too dark or too plain here. Touch again to try anyway."));
+                } else {
+                    on.focusAt(px, py);
+                }
+            }
+        });
     }
 
     // ---------------------------------------------------------------- release button

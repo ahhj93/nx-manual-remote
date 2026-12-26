@@ -1,3 +1,4 @@
+import io.github.ahhj93.nxmanualremote.cam.Aim;
 import io.github.ahhj93.nxmanualremote.cam.Album;
 import io.github.ahhj93.nxmanualremote.cam.AviReader;
 import io.github.ahhj93.nxmanualremote.cam.Camera;
@@ -5,6 +6,7 @@ import io.github.ahhj93.nxmanualremote.cam.Contact;
 import io.github.ahhj93.nxmanualremote.cam.Gps;
 import io.github.ahhj93.nxmanualremote.cam.H264;
 import io.github.ahhj93.nxmanualremote.cam.Http;
+import io.github.ahhj93.nxmanualremote.cam.Late;
 import io.github.ahhj93.nxmanualremote.cam.Log;
 import io.github.ahhj93.nxmanualremote.cam.Peaks;
 import io.github.ahhj93.nxmanualremote.cam.Photo;
@@ -221,6 +223,8 @@ public final class SessionTest implements Camera.Listener {
                 }
             }
         });
+        late();
+        aim();
         contours();
         headers();
         places();
@@ -549,6 +553,48 @@ public final class SessionTest implements Camera.Listener {
         check("received", told().equals("[SAM_0001.JPG, SAM_0002.JPG, SAM_0003.MP4, over]"));
         push.close(true);
         end();
+    }
+
+    /** The live view that stays behind, and the one that only waits for a moment. */
+    private static void late() {
+        Late l = new Late();
+        boolean all = true;
+        for (int i = 0; i < 300; i++) {
+            all &= l.take(10000, i % 2 * 12000, i % 20 == 0);
+        }
+        check("live view in time", all && l.average() < 30);
+        for (int i = 0; i < 20; i++) {
+            all &= l.take(10000, (20 - i) * 10000, i % 20 == 0);
+        }
+        check("a pause", all && l.average() > 300);
+        int shown = 0;
+        int i = 0;
+        while (l.take(10000, 80000, i % 20 == 0)) {
+            i++;
+        }
+        check("behind for " + i + " images", i > 40 && i < 50 && l.skips() && l.ms() > 200);
+        for (int n = 0; n < 7; n++) {
+            shown += l.take(10000, 70000 - n * 10000, false) ? 1 : 0; // not without a complete one
+        }
+        check("leaves some out", shown == 0 && !l.take(10000, 60000, true));
+        check("goes on with a complete one", l.take(10000, 0, true) && !l.skips() && l.take(10000, 0, false));
+    }
+
+    /** What there is to see around a place. */
+    private static void aim() {
+        int[] p = new int[160 * 120];
+        java.util.Random r = new java.util.Random(1);
+        for (int i = 0; i < p.length; i++) {
+            int v = i % 160 < 80 ? 20 + r.nextInt(5) : i % 160 < 100 ? 60 : 180; // plain, with noise, then an edge
+            p[i] = 0xFF000000 | v << 16 | v << 8 | v;
+        }
+        float[] whole = {0, 0, 1, 1};
+        int[] plain = Aim.look(p, 160, 120, whole, 0.2f, 0.5f);
+        int[] edge = Aim.look(p, 160, 120, whole, 0.62f, 0.5f);
+        check("plain: " + plain[0] + ", " + plain[1], plain[0] < Aim.POOR && plain[1] > 18 && plain[1] < 26);
+        check("an edge: " + edge[0], edge[0] > 100);
+        check("without the black bars", Aim.look(p, 160, 120, new float[] {0.6f, 0, 0.62f, 1}, 0.62f, 0.5f)[0] == 0);
+        check("in a corner", Aim.look(p, 160, 120, whole, 0, 1)[0] < Aim.POOR && Aim.look(p, 160, 120, whole, 1.2f, -0.3f)[0] <= 255);
     }
 
     private static void liveView() throws Exception {

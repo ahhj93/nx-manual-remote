@@ -10,12 +10,14 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import io.github.ahhj93.nxmanualremote.cam.Aim;
 import io.github.ahhj93.nxmanualremote.cam.Camera;
 import io.github.ahhj93.nxmanualremote.cam.Setting;
 import java.util.List;
@@ -35,6 +37,8 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
     private SurfaceView surface;
     private FinderView view;
     private final int[] size = {640, 480};
+    /** Left, top, right and bottom of the photo in the live view, from 0 to 1. */
+    private final float[] part = {0, 0, 1, 1};
     private boolean started;
     private long backAt;
 
@@ -190,6 +194,10 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
     @Override
     public void place(RectF stream, RectF photo, Matrix enlarged, int degrees) {
         peaks.place(stream, photo, enlarged, degrees);
+        part[0] = (photo.left - stream.left) / stream.width();
+        part[1] = (photo.top - stream.top) / stream.height();
+        part[2] = (photo.right - stream.left) / stream.width();
+        part[3] = (photo.bottom - stream.top) / stream.height();
         RectF r = new RectF();
         enlarged.mapRect(r, stream);
         FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) surface.getLayoutParams();
@@ -232,6 +240,26 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
         if (level == 0) {
             peaks.clear();
         }
+    }
+
+    @Override
+    public void look(float x, float y, final FinderView.Seen then) {
+        final long t = SystemClock.elapsedRealtime();
+        FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) surface.getLayoutParams();
+        final float across = (x - p.leftMargin) / p.width;
+        final float down = (y - p.topMargin) / p.height;
+        Glimpse.take(surface, main, new Glimpse.Listener() {
+            @Override
+            public void glimpse(int[] pixels, int width, int height) {
+                if (pixels == null) {
+                    then.seen(false);
+                    return;
+                }
+                int[] seen = Aim.look(pixels, width, height, part, across, down);
+                Journal.d("aim: contrast " + seen[0] + ", brightness " + seen[1] + ", in " + (SystemClock.elapsedRealtime() - t) + " ms");
+                then.seen(seen[0] < Aim.POOR);
+            }
+        });
     }
 
     @Override
