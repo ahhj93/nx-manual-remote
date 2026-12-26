@@ -63,7 +63,7 @@ Greet the camera once, and say goodbye. An NX3000 that was greeted twice in a fe
 - `GET /smp_3_` lists the actions of this model with their arguments. Send only these actions, with all their arguments.
 - `POST /smp_4_` runs an action, with a usual SOAP envelope and `SOAPACTION: "urn:schemas-upnp-org:service:ContentDirectory:1#<action>"` (seen).
 - `SUBSCRIBE /smp_5_` gives events, as usual with UPnP. The first one holds every variable, `NULL` for most (seen). The answer says how long the subscription lasts; ask again with its `SID` before the end.
-- Error 501, "Action Failed": the camera could not do it (seen). In the dark, a failed focus also makes the camera leave the mode (seen three times).
+- Error 501, "Action Failed": the camera could not do it (seen). In the dark, a failed focus also makes the camera leave the mode (seen three times). Once it left during the second of two focuses in a row, in the dark too, after it had answered that the first one was good (seen).
 - Every other request is answered with 404 once the camera has left the mode (seen).
 
 ## State

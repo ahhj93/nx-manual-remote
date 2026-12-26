@@ -465,6 +465,7 @@ public final class Camera {
                 if (tap != taps) {
                     return; // another place was touched since
                 }
+                focus = only ? Focus.NONE : Focus.BUSY; // the one before may have ended since the touch
                 try {
                     Element answer = call(action, READ_MS, "AFPOSITION", x + "x" + y);
                     if (!only) {
