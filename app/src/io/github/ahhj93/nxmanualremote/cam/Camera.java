@@ -77,6 +77,7 @@ public final class Camera {
     private volatile boolean handedOver;
     private volatile Phase phase = Phase.READY;
     private volatile boolean flashMoved;
+    private boolean told;
     private volatile Focus focus = Focus.NONE;
     /** In percent of the photo. */
     private volatile int focusX = 50, focusY = 50;
@@ -173,7 +174,19 @@ public final class Camera {
     private void refresh() throws IOException {
         Element answer = call("GetInfomation", READ_MS, "GPSINFO", "UNKNOWN");
         state.read(answer, contact.name());
-        Log.d("state: version " + state.version() + ", mode " + state.current(Setting.MODE) + ", " + state.streamUrl());
+        Log.d("state: version " + state.version() + ", mode " + state.current(Setting.MODE) + ", " + state.streamUrl()
+                + ", flash " + (state.noFlash() ? "none" : state.current(Setting.FLASH)));
+        if (!told) {
+            told = true;
+            StringBuilder names = new StringBuilder("answer:");
+            for (Element e : Xml.children(answer)) {
+                names.append(' ').append(Xml.name(e));
+                for (Element f : Xml.children(e)) {
+                    names.append(' ').append(Xml.name(f));
+                }
+            }
+            Log.d(names.toString()); // the names only: what else a camera can tell
+        }
     }
 
     /** From now on the listener is told what happens. */

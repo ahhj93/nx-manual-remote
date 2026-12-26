@@ -4,9 +4,11 @@ package io.github.ahhj93.nxmanualremote.cam;
 public final class Aim {
     /**
      * Below that the camera has little to work with: a plain wall, or the dark. Between the
-     * dark and the bright parts of the place, of 255. A first guess, on purpose a low one.
+     * dark and the bright parts of the place, of 255. Up to 32, an NX3000 took 1.4 s or
+     * more six times out of six, failed five times, and closed the link the other time. From
+     * 115 on it took that long once out of ten. Nothing was seen in between.
      */
-    public static final int POOR = 12;
+    public static final int POOR = 40;
 
     /** Half the side of the place, for an image that is 100 wide. */
     private static final int HALF = 8;
