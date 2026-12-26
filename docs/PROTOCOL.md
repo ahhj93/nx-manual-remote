@@ -64,7 +64,8 @@ Greet the camera once, and say goodbye. An NX3000 that was greeted twice in a fe
 - `POST /smp_4_` runs an action, with a usual SOAP envelope and `SOAPACTION: "urn:schemas-upnp-org:service:ContentDirectory:1#<action>"` (seen).
 - `SUBSCRIBE /smp_5_` gives events, as usual with UPnP. The first one holds every variable, `NULL` for most (seen). The answer says how long the subscription lasts; ask again with its `SID` before the end.
 - Error 501, "Action Failed": the camera could not do it (seen).
-- An NX3000 can leave during a focus (seen six times, three of them with the existing app). It answers 501 after 1.6 s, or the result of the focus, and says `ssdp:byebye`. One was in the dark, for the others it is not known. It tells `CurrentMode` = `IDLE` 1.5 s later, and closes its network 7 to 10 s after it left (seen). According to its owner, it still shows its Wi-Fi mode. Its network was there again 18 s after one of them (seen), so a client can wait for it, greet it again and choose the same settings, as it starts with its first ones.
+- An NX3000 can leave during a focus, or up to 0.3 s after it (seen eight times, three of them with the existing app). It answers 501 after 1.6 s, or the result of the focus, and says `ssdp:byebye`. With this app it always followed a difficult focus, that failed or took more than 1.4 s: 5 times, and never after the quick ones. Why is not known; its AF lamp was not ruled out. It tells `CurrentMode` = `IDLE` 1.5 s later, and closes its network 7 to 10 s after it left (seen). Its owner says that it still shows its Wi-Fi mode, but once its network was not there again after 69 s (seen). A client can look for the network until the mode is started again, greet the camera and choose the same settings, as it starts with its first ones.
+- Its manual gives other reasons to leave: a weak Wi-Fi, a call on the phone, or about 3 minutes without doing anything.
 - Every other request is answered with 404 once the camera has left the mode (seen).
 
 ## State
@@ -104,6 +105,10 @@ Greet the camera once, and say goodbye. An NX3000 that was greeted twice in a fe
 | Live view size | `StreamQuality` | `SetStreamQuality` | `Quality` |
 
 In `Auto`, an NX3000 gives a speed and an aperture that are not those of the moment: 13 s, 3 s or 1/8 when the session starts, before the live view is open (seen). It gives no ISO nor compensation (`NA`), and sent no event with a speed or an aperture in that mode, in nearly three minutes over seven sessions (seen). In `M`, events do follow the exposure (seen). Asking `GetInfomation` again does not help: eight times in 27 seconds, with the live view open, it still said 13 s and F3.5 (seen). The photo itself says how it was taken, in its EXIF block.
+
+`RVF_FOCUS_STATUS` is `1` when the lens is switched to manual focus and `0` when it is back (seen). In the first event it is `0` in any case; `DefaultFocusState` tells at the start. In manual focus, `touchAF` answers `AF_MF` (seen).
+
+`RVF_SHUTTER_SPEED_LIST` gives the speeds again when the flash mode changes: down to 1/180 with a flash, 1/4000 without (seen).
 
 `FlashStrobeStatus` says whether a flash is on the camera, `ATTACHED` or `DETACHED`, and an event gives it again when that changes: `RVF_FLASH_STROBE_STATUS` (seen). `CurrentFlashDisplay`, in `FlashDisplay` and in the answer to `SetFlash`, is what the camera really uses. Without a flash, an NX3000 accepts `1st_Curtain` but answers `Off` (seen). No event tells the flash mode it has once the flash is put back: ask with `GetInfomation`.
 

@@ -347,10 +347,17 @@ public final class State {
             options.get(Setting.APERTURE).values = Arrays.asList(value.split("\\s*,\\s*"));
             return true;
         }
+        if (name.equals("RVF_SHUTTER_SPEED_LIST")) {
+            // the fastest ones are not there with a flash
+            options.get(Setting.SHUTTER).values = Arrays.asList(value.split("\\s*,\\s*"));
+            return true;
+        }
         if (name.equals("AVAILSHOTS") || name.equals("RVF_REMAIN_SHOT_COUNT_VALUE")) {
             shots = number(value, shots);
         } else if (name.equals("RemainRecTime") || name.equals("RVF_REMAIN_REC_TIME_VALUE")) {
             movieSeconds = number(value, movieSeconds);
+        } else if (name.equals("RVF_FOCUS_STATUS")) {
+            manualFocus = value.equals("1");
         } else if (name.equals("RVF_FLASH_STROBE_STATUS")) {
             boolean off = value.equalsIgnoreCase("DETACHED");
             flashShown = off == flashOff ? flashShown : ""; // of the time before

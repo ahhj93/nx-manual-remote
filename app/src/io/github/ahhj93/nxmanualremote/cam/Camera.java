@@ -129,8 +129,12 @@ public final class Camera {
     private void keep(Map<String, String> values) {
         boolean some = false;
         boolean flash = state.flashOff();
+        // the first event names everything, but says 0 for what it does not know yet
+        boolean first = values.containsKey("SystemUpdateID");
         for (Map.Entry<String, String> v : values.entrySet()) {
-            some |= state.put(v.getKey(), v.getValue());
+            if (!first || !v.getKey().equals("RVF_FOCUS_STATUS")) {
+                some |= state.put(v.getKey(), v.getValue());
+            }
         }
         if (flash != state.flashOff()) {
             flashMoved = true;
@@ -549,7 +553,7 @@ public final class Camera {
                 try {
                     Element answer = call(action, READ_MS, "AFPOSITION", x + "x" + y);
                     if (!only) {
-                        focus = failed(answer) ? Focus.BAD : Focus.GOOD;
+                        focus = byHand(answer) ? Focus.NONE : failed(answer) ? Focus.BAD : Focus.GOOD;
                         letGo();
                     }
                 } catch (Contact.Fault e) {
@@ -558,6 +562,15 @@ public final class Camera {
                 }
             }
         });
+    }
+
+    /** The lens was switched to manual focus: the camera takes the photo as it is. */
+    private boolean byHand(Element answer) {
+        if (!Xml.text(answer, "TOUCHAF_RESULT").equalsIgnoreCase("AF_MF")) {
+            return false;
+        }
+        state.put("RVF_FOCUS_STATUS", "1");
+        return true;
     }
 
     private static boolean failed(Element answer) {
@@ -638,13 +651,16 @@ public final class Camera {
             focus = Focus.BUSY;
             changed();
             boolean sharp;
+            boolean byHand = false;
             try {
-                sharp = !failed(focusForPhoto());
+                Element answer = focusForPhoto();
+                byHand = byHand(answer);
+                sharp = !failed(answer);
             } catch (Contact.Fault e) {
                 sharp = false;
                 Log.d("focus: " + e.getMessage());
             }
-            focus = sharp ? Focus.GOOD : Focus.BAD;
+            focus = byHand ? Focus.NONE : sharp ? Focus.GOOD : Focus.BAD;
             // a compact takes the photo anyway, as with its own button
             if (!sharp && !contact.name().matches("(?i)(WB|ST|DV|EX|MV).*")) {
                 letGo();

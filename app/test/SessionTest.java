@@ -97,6 +97,36 @@ public final class SessionTest implements Camera.Listener {
         check("no header", java.util.Arrays.equals(H264.replace(none, 6, new byte[] {0x67, 7}), java.util.Arrays.copyOf(none, 6)));
     }
 
+    /** The lens is switched to manual focus during the session. */
+    private static void byHand(State state, boolean told) throws Exception {
+        camera.focusAt(30, 30);
+        idle();
+        check("focus", camera.focus() == Camera.Focus.GOOD && !state.manualFocus());
+        Thread.sleep(1000);
+        if (told) {
+            check("manual focus was told", state.manualFocus());
+            Thread.sleep(2200);
+            check("and automatic again", !state.manualFocus());
+            camera.focusAt(40, 40);
+            idle();
+            check("focus again", camera.focus() == Camera.Focus.GOOD);
+        } else {
+            camera.focusAt(40, 40);
+            idle();
+            check("manual focus is known from the answer", state.manualFocus() && camera.focus() == Camera.Focus.NONE);
+        }
+        check("speeds without a flash", !state.values(Setting.SHUTTER).contains("1/4000"));
+        set(Setting.FLASH, "Fill-in");
+        set(Setting.FLASH, "Off");
+        Thread.sleep(300);
+        check("the fast speeds are there", state.values(Setting.SHUTTER).contains("1/4000"));
+        set(Setting.FLASH, "2nd_Curtain");
+        Thread.sleep(300);
+        check("not with a flash", !state.values(Setting.SHUTTER).contains("1/4000"));
+        camera.close(true);
+        end();
+    }
+
     /** The camera leaves during a focus and comes back with other settings. */
     private static void comeBack(String[] a) throws Exception {
         set(Setting.ISO, "1600");
@@ -238,6 +268,9 @@ public final class SessionTest implements Camera.Listener {
             check("put back, with the mode of the camera: " + camera.value(Setting.FLASH), state.available(Setting.FLASH) && camera.value(Setting.FLASH).equals("Fill-in"));
             camera.close(true);
             end();
+        }
+        if (options.contains("--by-hand")) {
+            byHand(state, options.contains("told"));
         }
         if (!camera.has(Setting.SHUTTER)) {
             simple(state);

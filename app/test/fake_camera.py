@@ -35,6 +35,8 @@ p.add_argument('--switch', default='event', choices=['event', 'restart', 'tell',
 p.add_argument('--idle', type=float, default=0, help='seconds before it enters its mode')
 p.add_argument('--silent', action='store_true', help='the live view sends nothing until its quality is chosen')
 p.add_argument('--bursts', action='store_true', help='after a photo, the live view has gaps until it is opened again')
+p.add_argument('--by-hand', choices=['told', 'answered'],
+               help='the lens is switched to manual focus after the first focus: says so in an event, or only when it has to focus')
 p.add_argument('--flash', default='', choices=['', 'off', 'moves'],
                help='no flash on it, or one that is taken off after a flash mode was chosen, and put back after 2 s')
 p.add_argument('--turn', default='', help='letters of RVF_ROTATION_STATUS sent every 3 s')
@@ -99,6 +101,8 @@ PHOTO = [8842]
 GONE = threading.Event()
 # it left once already
 LEFT = []
+# the lens is in manual focus
+BY_HAND = []
 # between two modes: nothing answers
 AWAY = threading.Event()
 SHOOTING = threading.Event()
@@ -222,6 +226,8 @@ def run(action, value):
         if action == 'SetFlash' and RECENT:
             if A.flash == 'moves':
                 threading.Thread(target=move_flash, daemon=True).start()
+            speeds = SPEEDS + ([] if value != 'Off' else ['1/250', '1/1000', '1/4000'])
+            threading.Thread(target=event, args=('<RVF_SHUTTER_SPEED_LIST>%s</RVF_SHUTTER_SPEED_LIST>' % ','.join(speeds),)).start()
             return shown_flash()
         if action == 'SetISO':
             threading.Thread(target=event, args=('<RVF_EV_SETUP_VALUE>-0.7</RVF_EV_SETUP_VALUE>',)).start()
@@ -240,6 +246,13 @@ def run(action, value):
                 LEFT.append(1)
                 threading.Thread(target=come_back, daemon=True).start()
             raise Fault
+        if BY_HAND:
+            return '<TOUCHAF_RESULT>AF_MF</TOUCHAF_RESULT>'
+        if A.by_hand:
+            BY_HAND.append(1)
+            if A.by_hand == 'told':
+                threading.Timer(0.5, event, ('<RVF_FOCUS_STATUS>1</RVF_FOCUS_STATUS>',)).start()
+                threading.Timer(2.5, lambda: (BY_HAND.clear(), event('<RVF_FOCUS_STATUS>0</RVF_FOCUS_STATUS>'))).start()
         good = 'AFFAIL' if A.blurred else 'AFOK' if action == 'touchAF' else 'AFEXTEND_OK'
         return '<TOUCHAF_RESULT>%s</TOUCHAF_RESULT>' % good if action == 'touchAF' else '<AFSTATUS>%s</AFSTATUS>' % good
     if action == 'Shot':
