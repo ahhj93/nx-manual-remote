@@ -84,8 +84,11 @@ final class Link implements Wifi.Listener, Camera.Listener {
     private static final int CLOSES_MS = 12000;
     /** The phone often goes back to the network by itself: it gets that long. */
     private static final int BY_ITSELF_MS = 6000;
-    /** After that the camera is not expected any more. */
-    private static final int BACK_MS = 60000;
+    /**
+     * After that the camera is not expected any more. An NX3000 was not there again after
+     * 69 s: its owner needs the time to start its mode again.
+     */
+    private static final int BACK_MS = 180000;
     /** It leaves again and again: how many times it is followed, when it stays for less than that. */
     private static final int TIMES = 3, SHORT_MS = 20000;
 
@@ -325,6 +328,11 @@ final class Link implements Wifi.Listener, Camera.Listener {
         return old != null || oldAlbum != null || oldPush != null || unfinished != null;
     }
 
+    /** For the journal: a camera that is hard to hear can leave too. */
+    void signal() {
+        wifi.signal();
+    }
+
     // ------------------------------------------------------------ the camera comes back
 
     /** The camera that left and is expected to come back, or "". */
@@ -341,6 +349,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
             return false;
         }
         leftAt = SystemClock.elapsedRealtime();
+        wifi.signal();
         times = leftAt - readyAt < SHORT_MS ? times + 1 : 1;
         if (times > TIMES) {
             Journal.d("back: it left " + times + " times");
@@ -373,6 +382,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
         }
         long gone = SystemClock.elapsedRealtime() - leftAt;
         Journal.d("back: not yet, after " + gone / 1000 + " s");
+        wifi.signal();
         // since Android 10 each attempt shows the panel of the phone
         if (Wifi.PANEL || gone > BACK_MS) {
             stopped(Ui.tr("L'appareil photo n'est pas revenu. Relance « Remote Viewfinder » dessus, puis réessaie.",

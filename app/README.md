@@ -8,7 +8,7 @@ One button connects, and the app opens the screen for the mode chosen on the cam
 
 - Finds the camera's Wi-Fi, joins it and stays on it, although it has no internet access. Since Android 10 the phone shows its own panel for this.
 - Sees when the flash is taken off the camera or put back: without one, the flash shows as off and cannot be chosen.
-- When the camera closes the link by itself, as an NX3000 sometimes does while it focuses, the app waits for it for about a minute, connects again and puts back the settings chosen on the phone.
+- When the camera closes the link by itself, as an NX3000 sometimes does while it focuses, the app looks for it for about three minutes, connects again and puts back the settings chosen on the phone. "Remote Viewfinder" may have to be started again on the camera.
 - Live view decoded by the phone, with as little delay as possible: only the newest image is drawn, and when the decoder of the phone keeps images back, the one of Android takes its place.
 - Mode, shutter speed, aperture, compensation or exposure level, ISO, white balance, metering, drive, quality, size, flash, AF and storage.
 - When the camera chooses the speed, the aperture or the ISO without saying which one, as an NX3000 does in Auto, the screen shows AUTO rather than a wrong value.

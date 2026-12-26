@@ -138,6 +138,14 @@ final class Wifi {
         }, 1500);
     }
 
+    /** How well the phone hears the camera, for the journal. */
+    void signal() {
+        WifiInfo info = bound == null ? null : wm.getConnectionInfo();
+        if (info != null) {
+            Journal.d("wifi: " + info.getRssi() + " dBm, " + info.getLinkSpeed() + " Mbit/s");
+        }
+    }
+
     /** Greets the camera again when the phone still is on its network. */
     boolean again() {
         if (bound == null) {
