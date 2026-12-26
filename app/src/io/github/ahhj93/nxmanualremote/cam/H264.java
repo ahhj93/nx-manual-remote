@@ -1,5 +1,6 @@
 package io.github.ahhj93.nxmanualremote.cam;
 
+import java.io.ByteArrayOutputStream;
 import java.util.Arrays;
 
 /**
@@ -54,8 +55,13 @@ public final class H264 {
         return false;
     }
 
-    /** The image with its header replaced. Returns the same array when there is none. */
+    /**
+     * The image with its header replaced, everywhere it is: the first image of an NX3000 has
+     * it twice, and a decoder believes the last one.
+     */
     public static byte[] replace(byte[] d, int len, byte[] sps) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream(len + 2 * sps.length);
+        int from = 0;
         for (int i = start(d, 0, len); i + 3 < len; ) {
             int next = start(d, i + 3, len);
             if ((d[i + 3] & 0x1F) == SPS) {
@@ -63,15 +69,14 @@ public final class H264 {
                 while (end > i + 4 && d[end - 1] == 0) {
                     end--;
                 }
-                byte[] out = new byte[i + 3 + sps.length + len - end];
-                System.arraycopy(d, 0, out, 0, i + 3);
-                System.arraycopy(sps, 0, out, i + 3, sps.length);
-                System.arraycopy(d, end, out, i + 3 + sps.length, len - end);
-                return out;
+                out.write(d, from, i + 3 - from);
+                out.write(sps, 0, sps.length);
+                from = end;
             }
             i = next;
         }
-        return d.length == len ? d : Arrays.copyOf(d, len);
+        out.write(d, from, len - from);
+        return out.toByteArray();
     }
 
     /** The same header with the promise that no image has to wait. The header itself when it is not understood. */

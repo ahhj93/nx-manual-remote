@@ -110,6 +110,8 @@ Events carry the same values: `RVF_SHUTTER_SPEED_SETUP_VALUE`, `RVF_APERTURE_SET
 
 `GET /livestream.avi` on port 7679 answers 200 or 206 with an AVI file that never ends: H.264, Main profile, 640x480, about 30 images per second (seen), or 320x240 with `/qvga_livestream.avi` (seen). The sizes of the `RIFF` and `LIST` blocks are 0, so only those of the innermost blocks count. One reader at a time.
 
+The first image has its headers twice: units 7, 8, 7, 8, 5 (seen). A decoder believes the last ones, so a change has to be made in both.
+
 The image has black bars when the photo is not 4:3. `RatioOffset` gives their size for each ratio, 28 lines at the top and at the bottom for 3:2 (seen).
 
 After the first image, `ReleaseSelfTimer` with `RELEASETIMER` = `0`. An NX3000 answers 501, as there is nothing to release (seen).

@@ -2,6 +2,7 @@ import io.github.ahhj93.nxmanualremote.cam.Album;
 import io.github.ahhj93.nxmanualremote.cam.AviReader;
 import io.github.ahhj93.nxmanualremote.cam.Camera;
 import io.github.ahhj93.nxmanualremote.cam.Contact;
+import io.github.ahhj93.nxmanualremote.cam.H264;
 import io.github.ahhj93.nxmanualremote.cam.Http;
 import io.github.ahhj93.nxmanualremote.cam.Log;
 import io.github.ahhj93.nxmanualremote.cam.Peaks;
@@ -79,6 +80,15 @@ public final class SessionTest implements Camera.Listener {
         }
     }
 
+    /** The first image of an NX3000 has its headers twice. */
+    private static void headers() {
+        byte[] image = {0, 0, 0, 1, 0x67, 1, 2, 3, 0, 0, 0, 1, 0x68, 4, 0, 0, 1, 0x67, 1, 2, 3, 0, 0, 1, 0x68, 4, 0, 0, 1, 0x65, 5, 6, 9, 9};
+        byte[] wanted = {0, 0, 0, 1, 0x67, 7, 0, 0, 0, 1, 0x68, 4, 0, 0, 1, 0x67, 7, 0, 0, 1, 0x68, 4, 0, 0, 1, 0x65, 5, 6};
+        check("both headers replaced", java.util.Arrays.equals(H264.replace(image, image.length - 2, new byte[] {0x67, 7}), wanted));
+        byte[] none = {0, 0, 1, 0x41, 5, 6, 9};
+        check("no header", java.util.Arrays.equals(H264.replace(none, 6, new byte[] {0x67, 7}), java.util.Arrays.copyOf(none, 6)));
+    }
+
     public static void main(String[] a) throws Exception {
         final boolean verbose = System.getenv("VERBOSE") != null;
         Log.to(new Log.Sink() {
@@ -90,6 +100,7 @@ public final class SessionTest implements Camera.Listener {
             }
         });
         contours();
+        headers();
         givenUp(a);
         Contact contact = new Contact(a[0], a[1], "02:12:34:56:78:9a");
         contact.open(null);
