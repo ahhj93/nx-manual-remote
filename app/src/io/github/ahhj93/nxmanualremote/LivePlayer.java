@@ -261,7 +261,7 @@ final class LivePlayer {
      * bursts, with gaps of one or two seconds. The stream is then opened again.
      */
     private final class Flow {
-        private static final int WINDOW = 300, GAP_MS = 700, SOON_MS = 1500, WITHIN_MS = 15000;
+        private static final int WINDOW = 300, GAP_MS = 700, SOON_MS = 1500, WITHIN_MS = 15000, NOTED_MS = 300;
 
         private final int[] waits = new int[WINDOW];
         private int n, gaps;
@@ -276,6 +276,9 @@ final class LivePlayer {
                 return;
             }
             waits[n++ % WINDOW] = ms;
+            if (ms > NOTED_MS) {
+                Journal.d("live: nothing for " + ms + " ms");
+            }
             if (n % WINDOW == 0) {
                 int[] sorted = waits.clone();
                 Arrays.sort(sorted);

@@ -22,6 +22,8 @@ final class Locator implements LocationListener {
     enum Fix { OFF, SEARCHING, KNOWN }
 
     private static final int EVERY_MS = 3000;
+    /** To find itself by the networks the phone looks for them. It probably hears nothing of the camera meanwhile. */
+    private static final int NETWORKS_MS = 120000;
     /** An older position is not the one of the photo. */
     private static final long FRESH_MS = 180000;
     /** The satellites are more precise than the networks: they are preferred for that long. */
@@ -78,7 +80,7 @@ final class Locator implements LocationListener {
             try {
                 if (lm.getProvider(from) != null) {
                     take(lm.getLastKnownLocation(from));
-                    lm.requestLocationUpdates(from, EVERY_MS, 0, this, Looper.getMainLooper());
+                    lm.requestLocationUpdates(from, from.equals(LocationManager.NETWORK_PROVIDER) ? NETWORKS_MS : EVERY_MS, 0, this, Looper.getMainLooper());
                 }
             } catch (SecurityException e) {
                 Journal.d("gps: " + e.getMessage());
