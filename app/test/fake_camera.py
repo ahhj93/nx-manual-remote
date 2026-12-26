@@ -193,8 +193,9 @@ DESCRIPTION = ('<?xml version="1.0"?>\n<root xmlns="urn:schemas-upnp-org:device-
                '<eventSubURL>/smp_5_</eventSubURL><SCPDURL>/smp_3_</SCPDURL></service></serviceList></device></root>')
 SCPD = ('<?xml version="1.0"?>\n<scpd xmlns="urn:schemas-upnp-org:service-1-0"><actionList>'
         + ''.join('<action><name>%s</name><argumentList>%s</argumentList></action>'
-                  % (a, ''.join('<argument><name>%s</name><direction>in</direction></argument>' % x for x in i.split())) for a, i in ACTIONS.items())
-        + '</actionList></scpd>')
+                  % (a, ''.join('<argument><name>%s</name><direction>in</direction><relatedStateVariable>T_%s</relatedStateVariable></argument>' % (x, x) for x in i.split())) for a, i in ACTIONS.items())
+        + '</actionList><serviceStateTable><stateVariable sendEvents="no"><name>T_GPSINFO</name><dataType>string</dataType></stateVariable>'
+        + '</serviceStateTable></scpd>')
 
 
 class Fault(Exception):

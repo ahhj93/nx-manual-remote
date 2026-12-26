@@ -42,7 +42,6 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
         @Override
         public void run() {
             camera.keepListening();
-            link.signal();
             main.postDelayed(this, TICK_MS);
         }
     };
@@ -298,6 +297,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
                 if (on && !started) {
                     started = true;
                     camera.settle();
+                    link.live();
                     streamSetting();
                 }
                 view.refresh();

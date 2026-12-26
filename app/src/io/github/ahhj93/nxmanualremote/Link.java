@@ -19,6 +19,7 @@ import io.github.ahhj93.nxmanualremote.cam.State;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -78,12 +79,16 @@ final class Link implements Wifi.Listener, Camera.Listener {
     /** Between the end of the live view and the change of mode. */
     private static final int CLOSED_MS = 200;
     /**
-     * An NX3000 that leaves during a focus closes its network 7 to 10 s later, although it
-     * still shows its Wi-Fi mode. Greeted before that, it does not answer.
+     * An NX3000 that leaves during a focus ends its mode within 2 s, and does not answer any
+     * more after 3 s.
      */
-    private static final int CLOSES_MS = 12000;
+    private static final int CLOSES_MS = 4000;
+    /** Since Android 10 the phone has to notice by itself that the network is closed. */
+    private static final int CLOSES_PANEL_MS = 12000;
     /** The phone often goes back to the network by itself: it gets that long. */
     private static final int BY_ITSELF_MS = 6000;
+    /** Unless it was the camera that left. */
+    private static final int GONE_MS = 500;
     /**
      * After that the camera is not expected any more. An NX3000 was not there again after
      * 69 s: its owner needs the time to start its mode again.
@@ -131,6 +136,8 @@ final class Link implements Wifi.Listener, Camera.Listener {
     /** The camera that left and is expected to come back, or "". */
     private String expected = "";
     private long leftAt, readyAt;
+    /** It left during a focus, or just after. */
+    private boolean focused;
     private int times;
     /** What was chosen before it left. */
     private Map<Setting, String> choices = Collections.emptyMap();
@@ -328,9 +335,14 @@ final class Link implements Wifi.Listener, Camera.Listener {
         return old != null || oldAlbum != null || oldPush != null || unfinished != null;
     }
 
-    /** For the journal: a camera that is hard to hear can leave too. */
-    void signal() {
-        wifi.signal();
+    /** The live view runs. */
+    void live() {
+        wifi.signal(); // for the journal: a camera that is hard to hear can leave too
+        // chosen while the live view was opening, the mode once left an NX3000 without images
+        if (camera != null && !choices.isEmpty()) {
+            camera.choose(choices);
+        }
+        choices = Collections.emptyMap();
     }
 
     // ------------------------------------------------------------ the camera comes back
@@ -344,7 +356,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
      * The viewfinder was cut although its owner did not ask for it. Waits for the camera, and
      * goes on where it was. false: it is not worth it.
      */
-    private boolean follow(int ms) {
+    private boolean follow(int ms, boolean leave) {
         if (camera == null || step != Step.READY || present == null) {
             return false;
         }
@@ -356,19 +368,27 @@ final class Link implements Wifi.Listener, Camera.Listener {
             return false;
         }
         expected = name();
-        choices = camera.choices();
-        greetIn(ms);
+        Map<Setting, String> all = new EnumMap<Setting, String>(Setting.class);
+        all.putAll(choices); // not chosen again yet when it left before the live view ran
+        all.putAll(camera.choices());
+        choices = all;
+        greetIn(ms, leave);
         return true;
     }
 
     private void greetIn(int ms) {
+        greetIn(ms, false);
+    }
+
+    /** leave: the network is about to close. */
+    private void greetIn(int ms, final boolean leave) {
         drop(false);
         go(Step.SEARCHING);
         final int now = round;
         main.postDelayed(new Runnable() {
             @Override
             public void run() {
-                if (now == round && step == Step.SEARCHING && !wifi.again()) {
+                if (now == round && step == Step.SEARCHING && (leave && wifi.leave() || !wifi.again())) {
                     wifi.start();
                 }
             }
@@ -382,7 +402,6 @@ final class Link implements Wifi.Listener, Camera.Listener {
         }
         long gone = SystemClock.elapsedRealtime() - leftAt;
         Journal.d("back: not yet, after " + gone / 1000 + " s");
-        wifi.signal();
         // since Android 10 each attempt shows the panel of the phone
         if (Wifi.PANEL || gone > BACK_MS) {
             stopped(Ui.tr("L'appareil photo n'est pas revenu. Relance « Remote Viewfinder » dessus, puis réessaie.",
@@ -396,13 +415,14 @@ final class Link implements Wifi.Listener, Camera.Listener {
     private void back() {
         readyAt = SystemClock.elapsedRealtime();
         if (expected.length() == 0) {
+            choices = Collections.emptyMap();
             return;
         }
         Journal.d("back: after " + (readyAt - leftAt) / 1000 + " s");
         expected = "";
         if (camera != null) {
-            camera.choose(choices);
-            notice = Ui.tr("Liaison reprise", "Connected again");
+            notice = focused ? Ui.tr("Liaison reprise. Vise plutôt un bord net ou bien éclairé.", "Connected again. Aim at a sharp or bright edge instead.")
+                    : Ui.tr("Liaison reprise", "Connected again");
         }
     }
 
@@ -545,10 +565,11 @@ final class Link implements Wifi.Listener, Camera.Listener {
             return;
         }
         if (expected.length() > 0 && SystemClock.elapsedRealtime() - leftAt < BACK_MS) {
-            greetIn(BY_ITSELF_MS); // it closes its network before it comes back
+            greetIn(GONE_MS); // it closes its network before it comes back
             return;
         }
-        if (follow(BY_ITSELF_MS)) {
+        focused = false;
+        if (follow(BY_ITSELF_MS, false)) {
             return;
         }
         stopped(Ui.tr("Le Wi-Fi de l'appareil photo a disparu.", "The Wi-Fi of the camera is gone."), Help.RETRY);
@@ -876,10 +897,11 @@ final class Link implements Wifi.Listener, Camera.Listener {
                 if (now != round || step == Step.IDLE || step == Step.CHANGING) {
                     return;
                 }
-                if (follow(CLOSES_MS)) {
+                focused = detail.equals(Camera.LEFT_AFTER_FOCUS);
+                if (follow(Wifi.PANEL ? CLOSES_PANEL_MS : CLOSES_MS, true)) {
                     return;
                 }
-                if (detail.equals(Camera.LEFT_AFTER_FOCUS)) {
+                if (focused) {
                     stopped(Ui.tr("L'appareil photo coupe la liaison pendant la mise au point. Essaie avec plus de lumière, ou la mise au point manuelle.",
                             "The camera closes the link while it focuses. Try with more light, or focus by hand."), Help.RETRY);
                 } else {

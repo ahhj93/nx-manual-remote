@@ -654,6 +654,39 @@ public final class Contact {
         }
     }
 
+    /** For the journal: what the camera says of the arguments that this app does not know how to write. */
+    private static void unknown(Element service) {
+        StringBuilder s = new StringBuilder();
+        for (Element action : Xml.all(service, "action")) {
+            String name = Xml.text(action, "name");
+            if (!name.matches("ShotWithGPS|HeartBeat|SetLED|FillLight")) {
+                continue;
+            }
+            for (Element arg : Xml.all(action, "argument")) {
+                String type = Xml.text(arg, "relatedStateVariable");
+                s.append(s.length() == 0 ? "" : ", ").append(name).append(' ').append(Xml.text(arg, "direction")).append(' ').append(Xml.text(arg, "name"));
+                for (Element v : Xml.all(service, "stateVariable")) {
+                    if (Xml.text(v, "name").equals(type)) {
+                        describe(v, s);
+                    }
+                }
+            }
+        }
+        if (s.length() > 0) {
+            Log.d("arguments: " + s);
+        }
+    }
+
+    private static void describe(Element e, StringBuilder s) {
+        for (Element c : Xml.children(e)) {
+            if (Xml.children(c).isEmpty()) {
+                s.append(' ').append(Xml.name(c)).append('=').append(Xml.text(c).trim());
+            } else {
+                describe(c, s);
+            }
+        }
+    }
+
     private void read(String description, boolean album) throws IOException {
         String scpd = "/smp_3_";
         Element root = Xml.parse(description);
@@ -673,7 +706,8 @@ public final class Contact {
         String[] at = Http.split(scpd, host, port());
         Http.Reply r = Http.ask(host, Integer.parseInt(at[1]), "GET " + at[2] + " HTTP/1.0\r\nHOST: " + host + "\r\nConnection: close\r\n", "", READ_MS);
         Map<String, List<String>> found = new LinkedHashMap<String, List<String>>();
-        for (Element action : Xml.all(Xml.parse(r.text()), "action")) {
+        Element service = Xml.parse(r.text());
+        for (Element action : Xml.all(service, "action")) {
             List<String> in = new ArrayList<String>();
             for (Element arg : Xml.all(action, "argument")) {
                 if (Xml.text(arg, "direction").equalsIgnoreCase("in")) {
@@ -684,6 +718,7 @@ public final class Contact {
         }
         actions = found;
         Log.d(name + ": " + actions);
+        unknown(service);
         if (mode == null) {
             mode = !album && can("GetInfomation") ? Mode.VIEWFINDER : Mode.ALBUM;
         }

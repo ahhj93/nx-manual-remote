@@ -146,6 +146,19 @@ final class Wifi {
         }
     }
 
+    /**
+     * The camera closed its network, which the phone only notices after 4 to 15 s. Until then
+     * it would not look for it. False when the phone does not let the app choose.
+     */
+    boolean leave() {
+        if (PANEL) {
+            return false;
+        }
+        moved |= bound != null;
+        stop();
+        return true;
+    }
+
     /** Greets the camera again when the phone still is on its network. */
     boolean again() {
         if (bound == null) {

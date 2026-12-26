@@ -41,7 +41,7 @@ This table says what the app expects, from the notes. See the status below.
 
 Focus peaking and the magnifier are new in version 1.1.0 and were not tried with a real camera yet. The live view has 640 x 480 pixels: a contour can look sharp there and be slightly out of focus in the photo. The camera has no command to enlarge it, so the magnifier shows the same pixels larger, without more detail.
 
-Connecting again by itself is new in version 1.2.1, and was only tried with a fake camera.
+Connecting again by itself worked twice with this NX3000, once "Remote Viewfinder" was started again on it. The app also saw its flash being taken off and put back. What version 1.2.5 changed there was only tried with a fake camera.
 
 The GPS position is new in version 1.2.0. The photos it is written in were checked with ExifTool, on photos made for the test: no real photo of a camera yet.
 
