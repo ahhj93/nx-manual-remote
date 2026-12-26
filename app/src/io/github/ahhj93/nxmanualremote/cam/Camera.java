@@ -77,7 +77,6 @@ public final class Camera {
     private volatile boolean handedOver;
     private volatile Phase phase = Phase.READY;
     private volatile boolean flashMoved;
-    private boolean told;
     private volatile Focus focus = Focus.NONE;
     /** In percent of the photo. */
     private volatile int focusX = 50, focusY = 50;
@@ -175,18 +174,13 @@ public final class Camera {
         Element answer = call("GetInfomation", READ_MS, "GPSINFO", "UNKNOWN");
         state.read(answer, contact.name());
         Log.d("state: version " + state.version() + ", mode " + state.current(Setting.MODE) + ", " + state.streamUrl()
-                + ", flash " + (state.noFlash() ? "none" : state.current(Setting.FLASH)));
-        if (!told) {
-            told = true;
-            StringBuilder names = new StringBuilder("answer:");
-            for (Element e : Xml.children(answer)) {
-                names.append(' ').append(Xml.name(e));
-                for (Element f : Xml.children(e)) {
-                    names.append(' ').append(Xml.name(f));
-                }
-            }
-            Log.d(names.toString()); // the names only: what else a camera can tell
-        }
+                + ", flash " + (state.noFlash() ? "none" : state.current(Setting.FLASH)) + ", " + zoomed());
+    }
+
+    /** The widest aperture tells how far a zoom lens with a variable one is zoomed in. */
+    private String zoomed() {
+        java.util.List<String> all = state.values(Setting.APERTURE);
+        return "widest aperture " + (all.isEmpty() ? "unknown" : all.get(0)) + " in " + state.current(Setting.MODE);
     }
 
     /** From now on the listener is told what happens. */
@@ -563,6 +557,7 @@ public final class Camera {
                     return; // another place was touched since
                 }
                 focus = only ? Focus.NONE : Focus.BUSY; // the one before may have ended since the touch
+                Log.d("focus: " + zoomed());
                 try {
                     Element answer = call(action, READ_MS, "AFPOSITION", x + "x" + y);
                     if (!only) {
