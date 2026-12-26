@@ -37,7 +37,7 @@ final class Ui {
     static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
     // options
-    static final String REVIEW = "review", GRID = "grid", VOLUME = "volume", DECODER = "live decoder", PEAKING = "peaking";
+    static final String REVIEW = "review", GRID = "grid", VOLUME = "volume", DECODER = "live decoder", PEAKING = "peaking", PLACE = "place";
     /** Not kept: the viewfinder always starts with the whole image. */
     static final String MAGNIFIER = "magnifier";
 
@@ -71,7 +71,7 @@ final class Ui {
     }
 
     static boolean on(Context c, String option) {
-        return options(c).getBoolean(option, !option.equals(GRID));
+        return options(c).getBoolean(option, !option.equals(GRID) && !option.equals(PLACE));
     }
 
     static void turn(Context c, String option, boolean on) {

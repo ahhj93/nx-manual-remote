@@ -2,14 +2,18 @@ import io.github.ahhj93.nxmanualremote.cam.Album;
 import io.github.ahhj93.nxmanualremote.cam.AviReader;
 import io.github.ahhj93.nxmanualremote.cam.Camera;
 import io.github.ahhj93.nxmanualremote.cam.Contact;
+import io.github.ahhj93.nxmanualremote.cam.Gps;
 import io.github.ahhj93.nxmanualremote.cam.H264;
 import io.github.ahhj93.nxmanualremote.cam.Http;
 import io.github.ahhj93.nxmanualremote.cam.Log;
 import io.github.ahhj93.nxmanualremote.cam.Peaks;
 import io.github.ahhj93.nxmanualremote.cam.Photo;
+import io.github.ahhj93.nxmanualremote.cam.Places;
+import io.github.ahhj93.nxmanualremote.cam.Position;
 import io.github.ahhj93.nxmanualremote.cam.Push;
 import io.github.ahhj93.nxmanualremote.cam.Setting;
 import io.github.ahhj93.nxmanualremote.cam.State;
+import io.github.ahhj93.nxmanualremote.cam.Tagger;
 import java.io.BufferedInputStream;
 import java.io.InputStream;
 import java.net.Socket;
@@ -31,6 +35,8 @@ public final class SessionTest implements Camera.Listener {
 
     /** What the listener was told since the last time. */
     private static volatile String exposure = "";
+    private static volatile Photo sent;
+    private static volatile String taken = "";
 
     private static String told() {
         String s = seen.toString();
@@ -91,6 +97,61 @@ public final class SessionTest implements Camera.Listener {
         check("no header", java.util.Arrays.equals(H264.replace(none, 6, new byte[] {0x67, 7}), java.util.Arrays.copyOf(none, 6)));
     }
 
+    /** The position in a photo, whole or as it comes from the card. */
+    private static void position(final byte[] photo) throws Exception {
+        final Position there = new Position(-33.8567844, 151.2152967, 12.3, 5, 1798299494000L);
+        byte[] out = Gps.tag(photo, photo.length, there);
+        Position read = Gps.of(out);
+        check("position in the photo", Gps.of(photo) == null && Math.abs(read.latitude - there.latitude) < 1e-7 && Math.abs(read.longitude - there.longitude) < 1e-7);
+        byte[] end = java.util.Arrays.copyOfRange(photo, photo.length - 50000, photo.length);
+        check("the image is the same", out.length == photo.length + Gps.ADDED
+                && java.util.Arrays.equals(end, java.util.Arrays.copyOfRange(out, out.length - end.length, out.length)));
+        check("a position is never replaced", Gps.tag(out, out.length, there) == null);
+        check("a photo cut short", Gps.tag(photo, 12, there) == null && Gps.tag(new byte[] {1, 2, 3, 4, 5}, 5, there) == null);
+        for (final boolean known : new boolean[] {true, false}) {
+            java.io.ByteArrayOutputStream file = new java.io.ByteArrayOutputStream();
+            Tagger t = new Tagger(file, new Tagger.Places() {
+                @Override
+                public Position at(String date) {
+                    return known && date.equals("2026:12:26 15:28:14") ? there : null;
+                }
+            });
+            for (int i = 0; i < photo.length; i += 4096) {
+                t.write(photo, i, Math.min(4096, photo.length - i));
+            }
+            t.end();
+            check("copied " + (known ? "with its position" : "as it is"), java.util.Arrays.equals(file.toByteArray(), known ? out : photo));
+        }
+    }
+
+    /** Which photo of the card was taken where. */
+    private static void places() throws Exception {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", java.util.Locale.ENGLISH);
+        java.io.File file = java.io.File.createTempFile("places", "");
+        long t = f.parse("2026:12:26 15:00:00").getTime();
+        Position one = new Position(1, 1, Double.NaN, 5, t);
+        Position two = new Position(2, 2, 100, 5, t);
+        Places p = new Places(file);
+        p.taken("SAM_0001.SRW", t, one);
+        check("before the clock is known", p.of("SAM_0001.JPG", "2026:12:26 14:00:02") != null && p.of("SAM_0001.JPG", "2026:12:29 15:00:00") == null);
+        p.taken("SAM_0002.JPG", t + 60000, two);
+        p.dated("SAM_0002.JPG", "2026:12:26 14:01:01"); // an hour late
+        p.taken("SAM_0003.JPG", t + 120000, null);
+        check("not known yet", p.of("SAM_0003.JPG", "2026:12:26 14:02:01") == null);
+        p.found(two, t + 150000);
+        p.taken("", t + 200000, one);
+        p = new Places(file);
+        check("exact", p.of("SAM_0002_SMALL.JPG", "2026:12:26 14:01:01").latitude == 2);
+        check("same name, another day", p.of("SAM_0002.JPG", "2026:12:20 14:01:01") == null && p.of("SAM_0001.JPG", "2026:12:26 15:00:02") == null);
+        check("by the clock", p.of("SAM_0001.JPG", "2026:12:26 14:00:02").latitude == 1);
+        check("known a little later", p.of("SAM_0003.JPG", "2026:12:26 14:02:01").latitude == 2);
+        check("burst", p.of("SAM_0004.JPG", "2026:12:26 14:03:18").latitude == 1 && p.of("SAM_0009.JPG", "2026:12:26 14:10:00") == null);
+        check("no date", p.of("SAM_0001.JPG", "") == null);
+        p.taken("SAM_0010.JPG", t + 70L * 24 * 3600000, one);
+        check("forgotten after two months", p.of("SAM_0002.JPG", "2026:12:26 14:01:01") == null);
+        file.delete();
+    }
+
     public static void main(String[] a) throws Exception {
         final boolean verbose = System.getenv("VERBOSE") != null;
         Log.to(new Log.Sink() {
@@ -103,6 +164,7 @@ public final class SessionTest implements Camera.Listener {
         });
         contours();
         headers();
+        places();
         givenUp(a);
         Contact contact = new Contact(a[0], a[1], "02:12:34:56:78:9a");
         contact.open(null);
@@ -152,6 +214,8 @@ public final class SessionTest implements Camera.Listener {
         idle();
         check("photo", told().equals("[live false, photo SAM_8843.JPG, live true]"));
         check("what the photo says: " + exposure, exposure.equals("1/40 F4.5 1600"));
+        check("the name of the photo: " + taken, taken.startsWith("SAM_") && sent.date.equals("2026:12:26 15:28:14"));
+        position(sent.data);
         camera.press();
         Thread.sleep(600);
         camera.release(false);
@@ -434,6 +498,12 @@ public final class SessionTest implements Camera.Listener {
     public void photo(Photo photo) {
         seen.add("photo " + photo.name);
         exposure = photo.shutter + " " + photo.aperture + " " + photo.iso;
+        sent = photo;
+    }
+
+    @Override
+    public void taken(String file) {
+        taken = file;
     }
 
     @Override

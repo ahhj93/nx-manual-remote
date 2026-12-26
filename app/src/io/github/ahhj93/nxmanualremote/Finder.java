@@ -86,6 +86,12 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
         if (camera != null) {
             link.show(this);
             main.postDelayed(tick, TICK_MS);
+            link.locator().watch(new Runnable() {
+                @Override
+                public void run() {
+                    view.invalidate();
+                }
+            });
             view.refresh();
         }
     }
@@ -95,6 +101,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
         super.onStop();
         main.removeCallbacks(tick);
         if (camera != null) {
+            link.locator().watch(null);
             link.hide(this);
         }
     }
@@ -225,6 +232,11 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
         if (level == 0) {
             peaks.clear();
         }
+    }
+
+    @Override
+    public Locator.Fix fix() {
+        return link.locator().fix();
     }
 
     /** From the peaking. */

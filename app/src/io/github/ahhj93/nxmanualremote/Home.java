@@ -32,7 +32,7 @@ import java.util.Map;
 
 /** The first screen: the camera, then the photos received. */
 public final class Home extends Activity implements Link.Watcher {
-    private static final int CONNECT = 1, PHOTOS = 2, JOURNAL = 3;
+    private static final int CONNECT = 1, PHOTOS = 2, JOURNAL = 3, PLACE = 4;
 
     private Link link;
     private LinearLayout panel;
@@ -409,6 +409,8 @@ public final class Home extends Activity implements Link.Watcher {
             link.connect(); // even without: the phone may already be on the network of the camera
         } else if (request == JOURNAL) {
             journal();
+        } else if (request == PLACE) {
+            place(true);
         }
         rows.load();
     }
@@ -416,14 +418,21 @@ public final class Home extends Activity implements Link.Watcher {
     // ------------------------------------------------------------------------ options
 
     private void options() {
-        final String[] keys = {Ui.REVIEW, Ui.GRID, Ui.VOLUME};
+        final String[] keys = {Ui.REVIEW, Ui.GRID, Ui.VOLUME, Ui.PLACE};
         String[] names = {Ui.tr("Montrer la photo après la prise", "Show the photo after it is taken"), Ui.tr("Grille des tiers", "Rule of thirds grid"),
-            Ui.tr("Touches de volume = déclencheur", "Volume keys = release button")};
-        boolean[] on = {Ui.on(this, keys[0]), Ui.on(this, keys[1]), Ui.on(this, keys[2])};
+            Ui.tr("Touches de volume = déclencheur", "Volume keys = release button"),
+            Ui.tr("Position GPS dans les photos", "GPS position in the photos")};
+        boolean[] on = {Ui.on(this, keys[0]), Ui.on(this, keys[1]), Ui.on(this, keys[2]), Ui.on(this, keys[3])};
         new AlertDialog.Builder(this).setTitle("Options").setMultiChoiceItems(names, on, new DialogInterface.OnMultiChoiceClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which, boolean checked) {
                 Ui.turn(Home.this, keys[which], checked);
+                if (keys[which].equals(Ui.PLACE)) {
+                    if (checked && !Locator.allowed(Home.this)) {
+                        dialog.dismiss(); // the answer can be no
+                    }
+                    place(false);
+                }
             }
         }).setPositiveButton(Ui.tr("Fermer", "Close"), null).setNeutralButton(Ui.tr("Partager le journal", "Share the journal"), new DialogInterface.OnClickListener() {
             @Override
@@ -435,6 +444,29 @@ public final class Home extends Activity implements Link.Watcher {
                 }
             }
         }).show();
+    }
+
+    /** The option was changed. asked: Android just asked for the permission. */
+    private void place(boolean asked) {
+        if (Ui.on(this, Ui.PLACE) && !Locator.allowed(this)) {
+            if (!asked) {
+                // since Android 12 the second one alone is refused
+                requestPermissions(new String[] {Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION}, PLACE);
+                return;
+            }
+            Ui.turn(this, Ui.PLACE, false);
+            toast(Ui.tr("Sans l'accès à la position précise, elle ne peut pas aller dans les photos.",
+                    "Without the permission for the precise location, it cannot be in the photos."));
+        } else if (Ui.on(this, Ui.PLACE) && !link.locator().on()) {
+            new AlertDialog.Builder(this).setMessage(Ui.tr("La localisation du téléphone est éteinte.", "The location of the phone is off."))
+                    .setNegativeButton(Ui.tr("Fermer", "Close"), null).setPositiveButton(Ui.tr("Activer", "Turn on"), new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            open(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+                        }
+                    }).show();
+        }
+        link.locate();
     }
 
     private void journal() {

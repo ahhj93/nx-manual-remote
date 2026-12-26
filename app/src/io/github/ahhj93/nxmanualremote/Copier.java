@@ -5,7 +5,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import io.github.ahhj93.nxmanualremote.cam.Album;
+import io.github.ahhj93.nxmanualremote.cam.Places;
+import io.github.ahhj93.nxmanualremote.cam.Position;
 import io.github.ahhj93.nxmanualremote.cam.Push;
+import io.github.ahhj93.nxmanualremote.cam.Tagger;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.List;
@@ -25,6 +28,7 @@ final class Copier implements Push.Listener {
     }
 
     private final Context c;
+    private final Places places;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final PowerManager.WakeLock awake;
     private volatile Watcher watcher;
@@ -37,8 +41,9 @@ final class Copier implements Push.Listener {
     private volatile int results;
     private long told;
 
-    Copier(Context c) {
+    Copier(Context c, Places places) {
         this.c = c;
+        this.places = places;
         PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
         awake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nxmr:copy");
         awake.setReferenceCounted(false);
@@ -160,7 +165,8 @@ final class Copier implements Push.Listener {
             Store.Sink s = null;
             try {
                 s = Store.create(c, i.name, i.type);
-                album.copy(i, s.out, new Album.Copying() {
+                Tagger out = tagger(i.name, s);
+                album.copy(i, out, new Album.Copying() {
                     @Override
                     public boolean copied(long n) {
                         bytes = n;
@@ -168,6 +174,7 @@ final class Copier implements Push.Listener {
                         return !stop;
                     }
                 });
+                out.end();
                 s.done();
                 return true;
             } catch (IOException e) {
@@ -182,6 +189,21 @@ final class Copier implements Push.Listener {
             }
         }
         return false;
+    }
+
+    /** The position the phone had when it took this photo goes into its copy. */
+    private Tagger tagger(final String file, Store.Sink s) {
+        final boolean wanted = Ui.on(c, Ui.PLACE);
+        return new Tagger(s.out, new Tagger.Places() {
+            @Override
+            public Position at(String date) {
+                Position p = wanted ? places.of(file, date) : null;
+                if (p != null) {
+                    Journal.d("copy: " + file + " with its position");
+                }
+                return p;
+            }
+        });
     }
 
     private void begun(String file, long length) {
@@ -204,10 +226,11 @@ final class Copier implements Push.Listener {
         awake.acquire(3600 * 1000L);
         begun(file, length);
         final Store.Sink s = Store.create(c, file, type(file));
+        final Tagger out = tagger(file, s);
         return new Push.Target() {
             @Override
             public OutputStream out() {
-                return s.out;
+                return out;
             }
 
             @Override
@@ -221,6 +244,7 @@ final class Copier implements Push.Listener {
                 running = false;
                 awake.release();
                 if (complete) {
+                    out.end();
                     s.done();
                     done++;
                 } else {

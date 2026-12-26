@@ -39,6 +39,9 @@ public final class Camera {
         /** The live view may not be opened nor closed while the camera takes a photo. */
         void liveView(boolean allowed);
 
+        /** The camera took a photo, "SAM_8842.JPG", that is not always sent. Or a burst: "". */
+        void taken(String file);
+
         void photo(Photo photo);
 
         void failed(Problem problem, String detail);
@@ -637,6 +640,9 @@ public final class Camera {
             String quality = state.current(Setting.QUALITY).trim();
             Log.d("photo: " + url + ", " + quality + ", " + state.current(Setting.STORAGE));
             changed();
+            if (l != null && url.length() > 0) {
+                l.taken(url.substring(url.lastIndexOf('/') + 1));
+            }
             if (l == null || !wantPhoto) {
                 return;
             }
@@ -670,6 +676,9 @@ public final class Camera {
                 waitWhileHeld();
             } finally {
                 keep(call("StopShot", SHOT_MS));
+            }
+            if (l != null) {
+                l.taken("");
             }
         } finally {
             if (l != null) {

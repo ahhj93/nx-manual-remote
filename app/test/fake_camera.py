@@ -384,14 +384,15 @@ def browse(values):
 
 
 def exif():
-    """1/40, F4.5, ISO 1600."""
-    def tag(number, kind, value):
-        return struct.pack('<HHI', number, kind, 1) + value
+    """1/40, F4.5, ISO 1600, on 26 December 2026 at 15:28:14."""
+    def tag(number, kind, value, count=1):
+        return struct.pack('<HHI', number, kind, count) + value
     more = 8 + 2 + 12 + 4
-    numbers = more + 2 + 3 * 12 + 4
+    numbers = more + 2 + 4 * 12 + 4
     tiff = (b'II*\0' + struct.pack('<IH', 8, 1) + tag(0x8769, 4, struct.pack('<I', more)) + bytes(4)
-            + struct.pack('<H', 3) + tag(0x829A, 5, struct.pack('<I', numbers)) + tag(0x829D, 5, struct.pack('<I', numbers + 8))
-            + tag(0x8827, 3, struct.pack('<HH', 1600, 0)) + bytes(4) + struct.pack('<IIII', 10, 400, 45, 10))
+            + struct.pack('<H', 4) + tag(0x829A, 5, struct.pack('<I', numbers)) + tag(0x829D, 5, struct.pack('<I', numbers + 8))
+            + tag(0x8827, 3, struct.pack('<HH', 1600, 0)) + tag(0x9003, 2, struct.pack('<I', numbers + 16), 20)
+            + bytes(4) + struct.pack('<IIII', 10, 400, 45, 10) + b'2026:12:26 15:28:14\0')
     return b'\xff\xe1' + struct.pack('>H', len(tiff) + 8) + b'Exif\0\0' + tiff
 
 

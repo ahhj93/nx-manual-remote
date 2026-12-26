@@ -74,6 +74,9 @@ final class FinderView extends View {
         int peaking();
 
         void peaking(int level);
+
+        /** Whether the phone knows where it is, for the photos. */
+        Locator.Fix fix();
     }
 
     private final Host host;
@@ -908,6 +911,7 @@ final class FinderView extends View {
         c.drawRect(r.left, bottom - line, r.right, bottom, fill);
         String s = exposureOf(review);
         s += review.small ? "   " + Ui.tr("copie réduite", "small copy") : "";
+        s += review.place ? "   GPS" : "";
         s += review.notSaved != null ? "   " + Ui.tr("pas enregistrée", "not saved") : review.saved != null ? "   " + Ui.tr("enregistrée", "saved") : "";
         text.setColor(review.notSaved != null ? ORANGE : WHITE);
         textFit(s, Ui.BOLD, 17f * u, r.width() * 0.9f);
@@ -1133,6 +1137,13 @@ final class FinderView extends View {
             box(c, tmp, glass, 3 * u);
             text.setColor(WHITE);
             centred(c, n, tmp.centerX(), cy);
+            left = tmp.right + 6 * u;
+        }
+        if (host.fix() != Locator.Fix.OFF && cam.phase() != Camera.Phase.RECORDING) {
+            // grey: it does not know yet where it is
+            tmp.set(left, m.top + 2 * u, left + 40 * u, m.bottom - 2 * u);
+            box(c, tmp, glass, 3 * u);
+            put(c, "GPS", tmp.centerX(), cy, 14 * u, host.fix() == Locator.Fix.KNOWN ? WHITE : DIM, 34 * u);
         }
         float right = img.right - 6 * u;
         tmp.set(right - 34 * u, m.top + 2 * u, right, m.bottom - 2 * u);

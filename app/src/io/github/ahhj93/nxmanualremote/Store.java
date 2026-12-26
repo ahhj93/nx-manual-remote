@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
+import io.github.ahhj93.nxmanualremote.cam.Gps;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -222,6 +223,7 @@ final class Store {
         Set<String> marks = new HashSet<String>();
         for (Item i : list(c)) {
             marks.add(mark(i.name, i.size));
+            marks.add(mark(i.name, i.size - Gps.ADDED)); // with a position
             marks.add(mark(i.name, -1)); // for a camera that does not give the sizes
         }
         return marks;

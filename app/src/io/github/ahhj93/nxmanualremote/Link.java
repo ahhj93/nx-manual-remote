@@ -9,7 +9,9 @@ import android.os.Looper;
 import io.github.ahhj93.nxmanualremote.cam.Album;
 import io.github.ahhj93.nxmanualremote.cam.Camera;
 import io.github.ahhj93.nxmanualremote.cam.Contact;
+import io.github.ahhj93.nxmanualremote.cam.Gps;
 import io.github.ahhj93.nxmanualremote.cam.Photo;
+import io.github.ahhj93.nxmanualremote.cam.Position;
 import io.github.ahhj93.nxmanualremote.cam.Push;
 import io.github.ahhj93.nxmanualremote.cam.Setting;
 import io.github.ahhj93.nxmanualremote.cam.State;
@@ -60,6 +62,8 @@ final class Link implements Wifi.Listener, Camera.Listener {
         String name = "";
         /** What the photo says of its exposure, or "". */
         String shutter = "", aperture = "", iso = "";
+        /** Its position is known. */
+        boolean place;
         /** The camera only sends a reduced copy. */
         boolean small;
         /** null when it is on the phone or was not to be kept. */
@@ -100,6 +104,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
     private Album album;
     private Push push;
     private Copier copier;
+    private final Locator locator;
     private Photos listing;
     private final List<Album.Item> listed = new ArrayList<Album.Item>();
     private boolean listedAll;
@@ -114,6 +119,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
     private Link(Context c) {
         this.c = c;
         wifi = new Wifi(c, this);
+        locator = new Locator(c);
     }
 
     // -------------------------------------------------------------------- for screens
@@ -164,9 +170,13 @@ final class Link implements Wifi.Listener, Camera.Listener {
 
     Copier copier() {
         if (copier == null) {
-            copier = new Copier(c);
+            copier = new Copier(c, locator.places);
         }
         return copier;
+    }
+
+    Locator locator() {
+        return locator;
     }
 
     /** Of the camera. */
@@ -297,10 +307,16 @@ final class Link implements Wifi.Listener, Camera.Listener {
             Goodbye.to(c, s == Step.CONTACT);
         }
         step = s;
+        locate();
         look();
         for (Watcher w : new ArrayList<Watcher>(watchers)) {
             w.link();
         }
+    }
+
+    /** The phone needs some time to know where it is, so it starts with the connection. Copies do not need it. */
+    void locate() {
+        locator.run(step != Step.IDLE && album == null && push == null);
     }
 
     private void stopped(String why, Help what) {
@@ -384,8 +400,8 @@ final class Link implements Wifi.Listener, Camera.Listener {
                 stopped(Ui.tr("Le Wi-Fi du téléphone est éteint.", "The Wi-Fi of the phone is off."), Help.WIFI);
                 break;
             case Wifi.NO_PERMISSION:
-                stopped(Ui.tr("Android demande l'accès à la position pour chercher un réseau Wi-Fi. L'app ne lit pas ta position.",
-                        "Android needs the location permission to look for a Wi-Fi network. The app does not read your location."), Help.ALLOW);
+                stopped(Ui.tr("Android demande l'accès à la position pour chercher un réseau Wi-Fi. L'app ne lit pas ta position, sauf si tu choisis de la mettre dans les photos.",
+                        "Android needs the location permission to look for a Wi-Fi network. The app does not read your location, unless you choose to have it in the photos."), Help.ALLOW);
                 break;
             case Wifi.LOCATION_OFF:
                 stopped(Ui.tr("Active la localisation du téléphone : sans elle, Android ne donne pas la liste des réseaux Wi-Fi.",
@@ -752,6 +768,13 @@ final class Link implements Wifi.Listener, Camera.Listener {
     }
 
     @Override
+    public void taken(String file) {
+        if (Locator.wanted(c)) {
+            locator.places.taken(file, System.currentTimeMillis(), locator.position());
+        }
+    }
+
+    @Override
     public void photo(final Photo p) {
         Camera cam = camera;
         final boolean keep = cam != null && keeps(cam);
@@ -761,13 +784,20 @@ final class Link implements Wifi.Listener, Camera.Listener {
         r.aperture = p.aperture;
         r.iso = p.iso;
         r.small = p.name.endsWith("_SMALL.JPG");
+        Position place = null;
+        if (Locator.wanted(c)) {
+            locator.places.dated(p.name, p.date);
+            place = locator.places.of(p.name, p.date);
+        }
+        r.place = place != null;
+        final byte[] tagged = place == null ? null : Gps.tag(p.data, p.data.length, place);
         if (keep) {
             disk.execute(new Runnable() {
                 @Override
                 public void run() {
                     try {
-                        r.saved = Store.save(c, p.name, p.data);
-                        Journal.d("saved: " + p.name);
+                        r.saved = Store.save(c, p.name, tagged == null ? p.data : tagged);
+                        Journal.d("saved: " + p.name + (tagged == null ? "" : " with its position"));
                     } catch (IOException e) {
                         Journal.e("not saved", e);
                         r.notSaved = String.valueOf(e.getMessage());

@@ -28,6 +28,7 @@ _Version 1.1.0 in a simulator, with a fake camera. The landscapes and the flower
 - To focus by hand: what is in focus is outlined in red (focus peaking), and the live view can be enlarged.
 - Touch focus, photos, bursts, self-timer, movies and power zoom. Each photo is shown after it is taken.
 - Copies photos and movies from the card, chosen on the phone or on the camera.
+- Puts the GPS position of the phone in the copies of the photos it takes, when this option is turned on.
 - Goes from the viewfinder to the photos on the card and back with a button, on the cameras that can do it.
 - French or English.
 
@@ -53,11 +54,12 @@ No other camera was tried for real yet: [details](app/README.md#status). Reports
 ## Limits
 
 - RAW files stay in the camera, which refuses to send them. With RAW + JPEG, the phone gets the JPEG.
+- The GPS position is only in the copies on the phone: the files on the card do not change.
 - The *AutoShare* and *GroupShare* modes are not supported.
 
 ## Journal
 
-To help find problems, the app notes what it and the camera say. Nothing is sent anywhere: it stays on the phone until you choose "Share the journal" in the options. [What it holds](app/README.md#journal).
+To help find problems, the app notes what it and the camera say. It never holds your position. Nothing is sent anywhere: it stays on the phone until you choose "Share the journal" in the options. [What it holds](app/README.md#journal).
 
 ## Building
 

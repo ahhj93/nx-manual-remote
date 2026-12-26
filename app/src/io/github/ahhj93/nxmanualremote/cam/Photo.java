@@ -20,6 +20,8 @@ public final class Photo {
     public final int rotation;
     /** As the camera writes them, "1/125", "F4.0" and "400", or "" when the photo does not say. */
     public final String shutter, aperture, iso;
+    /** "2026:12:26 15:28:14", by the clock of the camera, or "". */
+    public final String date;
 
     private Photo(String name, byte[] data) {
         this.name = name;
@@ -29,6 +31,7 @@ public final class Photo {
         shutter = x.shutter();
         aperture = x.aperture();
         iso = x.iso();
+        date = x.date();
         Log.d("photo: " + shutter + " " + aperture + " ISO " + iso);
     }
 

@@ -15,6 +15,7 @@ One button connects, and the app opens the screen for the mode chosen on the cam
 - Magnifier: the Magnify tile enlarges the live view two or four times, around the focus point. Two fingers do the same, one finger moves the image. With the lens in manual focus, a tap enlarges what it touches and another one goes back. The release button shows the whole image again.
 - Shows each photo after it is taken, with the speed, the aperture and the ISO that the photo itself gives. With the Storage tile on "Phone and camera" it is also saved in `Pictures/NX Manual Remote`.
 - Copies photos and movies from the card: choose them on the phone, all at once or only the new ones, or on the camera, which then sends them. What is already on the phone is marked.
+- GPS position in the photos, when it is turned on in the options: [how it works](#gps-position).
 - Goes from the viewfinder to the photos on the card and back with a button, without touching the camera, when the camera knows how to change its mode.
 - French or English, Android 5 and later.
 
@@ -38,7 +39,22 @@ This table says what the app expects, from the notes. See the status below.
 
 Focus peaking and the magnifier are new in version 1.1.0 and were not tried with a real camera yet. The live view has 640 x 480 pixels: a contour can look sharp there and be slightly out of focus in the photo. The camera has no command to enlarge it, so the magnifier shows the same pixels larger, without more detail.
 
+The GPS position is new in version 1.2.0. The photos it is written in were checked with ExifTool, on photos made for the test: no real photo of a camera yet.
+
 The rest was tried in a home-made simulator, against fake cameras that follow the notes: an NX3000, an NX1000 and a WB250F, and an NX300 for the copy. What an old camera really does is the least certain. Reports are welcome in the issues, with the journal of the app.
+
+## GPS position
+
+The cameras have no GPS, so the app takes the position of the phone. It is off until you tick "GPS position in the photos" in the options, and only used while the viewfinder is connected.
+
+- "GPS" appears at the top of the viewfinder: grey while the phone looks for its position, white when it knows it. This can take a minute or more, and may not work indoors.
+- A photo saved on the phone as it is taken gets the position at once. For a photo that is only on the card, the app remembers where it was taken, for two months, and writes the position when the photo is copied.
+- When the position is found in the three minutes after a photo, it counts for a later copy from the card.
+- Only photos taken with the app have a position. The name and the date must both fit, as a camera uses its names again.
+- The image is not compressed again, and everything else that the photo says stays.
+- The files on the card do not change, RAW included. NX cameras have a command that takes a photo with a position, but nobody has published how to write it.
+
+The positions stay on the phone, in the private storage of the app and in the photos. A photo you share takes its position with it.
 
 ## Build and test
 
@@ -64,6 +80,8 @@ To release a version, set it in `AndroidManifest.xml` on `main`, with a higher `
 | `cam/State.java`, `cam/Setting.java` | What the camera says about itself |
 | `cam/AviReader.java`, `cam/H264.java` | Take the images out of the live view, and promise the decoder that none has to wait |
 | `cam/Photo.java`, `cam/Exif.java`, `cam/Http.java`, `cam/Callback.java`, `cam/Xml.java` | Photos, requests, events |
+| `cam/Gps.java`, `cam/Tagger.java` | Write a position into a photo, whole or while it is copied |
+| `Locator.java`, `cam/Places.java` | Where the phone is, and where each photo was taken |
 | `Link.java` | The connection as the screens see it, from the search to the goodbye |
 | `Wifi.java` | Finds and joins the network of the camera |
 | `LivePlayer.java` | Decodes and draws the live view |
@@ -79,4 +97,4 @@ To release a version, set it in `AndroidManifest.xml` on `main`, with a higher `
 
 ## Journal
 
-Options, then "Share the journal": it goes to the Downloads folder as `nx-manual-remote-journal.txt`. Hardware addresses are masked and passwords are never written. It names the camera's network.
+Options, then "Share the journal": it goes to the Downloads folder as `nx-manual-remote-journal.txt`. Hardware addresses are masked and passwords are never written. Neither is your position, only whether it is known. It names the camera's network.

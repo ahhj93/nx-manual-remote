@@ -127,6 +127,7 @@ Do not open or close the stream while the camera takes a photo: it blocks an NX1
 - `MULTIAF`: the camera chooses. Answers `AFEXTEND_OK` (seen), a list of zones, or `AFFAIL`.
 - `ReleaseSelfTimer` = `0` lets go of the focus (seen after each of them).
 - `Shot` takes the photo. It answers with its address in `AFSHOTRESULT`, for example `http://192.168.107.1:7679/DCIM/101PHOTO/SAM_8842.JPG`, and with the number of photos left. The address of a RAW file is always refused with 400 (seen).
+- `ShotWithGPS` is declared too by an NX3000, with `GPSINFO` as its argument (seen), a free text. How to write a position there is not known: `UNKNOWN` is the only value ever seen, with `GetInfomation`.
 - Burst: `StartShot` once in focus, `StopShot` when the button is let go. The argument `DriveValue` stays empty.
 - Self-timer: the phone counts, then sends `Shot`.
 - Movie: `StartRecord` and `StopRecord`. The existing client first sends `ReleaseSelfTimer` and `SetStreamQuality`, and opens the live view again.
