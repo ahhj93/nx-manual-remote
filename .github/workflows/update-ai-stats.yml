@@ -25,6 +25,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # a push made by a workflow does not start the others: nothing to skip
           git add README.md
-          git commit -m "docs: update AI contribution stats [skip ci]"
+          git commit -m "docs: update AI contribution stats"
           git push

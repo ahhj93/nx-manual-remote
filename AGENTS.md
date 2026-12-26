@@ -45,7 +45,7 @@ Run both after a change. The tests cover `cam/` only: nothing tests the screens,
 - `Choice` must accept any value: the lists come from the camera and change with the model. An unknown value keeps the camera's own words.
 - Do not scale the canvas of a view before drawing a path: until Android 9 the graphics card draws it at its original size, then enlarges it, and it looks jagged. `Glyph` draws into a bitmap of the final size instead.
 - Without the key of the released app, `build.sh` signs with a throwaway key, and Android refuses to install the result over the released app.
-- The workflow publishes a release when it is run by hand with the box ticked. GitHub runs nothing for a commit whose message holds `[skip ci]`, even in its body. The key is in the secrets of the repository. Never print it, and never give it to a pull request.
+- The workflow publishes a release when it is run by hand with the box ticked. The key is in the secrets of the repository. Never print it, and never give it to a pull request.
 
 ## Code constraints
 
