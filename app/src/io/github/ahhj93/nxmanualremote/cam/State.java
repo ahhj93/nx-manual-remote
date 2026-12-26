@@ -4,10 +4,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.w3c.dom.Element;
 
 /** What the camera says about itself. Filled by the network threads, read by the screen. */
@@ -23,6 +25,14 @@ public final class State {
     /** Ratio of each photo size, and black bars {left, top} of the live view for each ratio. */
     private final Map<String, String> ratios = new HashMap<String, String>();
     private final Map<String, int[]> bars = new HashMap<String, int[]>();
+
+    /**
+     * What the camera chooses itself and may not be true any more. An NX3000 in Auto gives a
+     * speed and an aperture measured before it opened its live view, and never others.
+     */
+    private final Set<Setting> doubtful = EnumSet.noneOf(Setting.class);
+    /** The mode of the last answer that named everything. */
+    private String modeRead = "";
 
     private String highUrl = "";
     private String lowUrl = "";
@@ -64,7 +74,11 @@ public final class State {
                 }
             }
         }
-        // the lists of the speeds and the apertures are also sent when the camera chooses them
+        return byHand(s);
+    }
+
+    /** The lists of the speeds and the apertures are also sent when the camera chooses them. */
+    private boolean byHand(Setting s) {
         String mode = current(Setting.MODE).toUpperCase(Locale.ENGLISH);
         if (mode.length() == 1) {
             switch (s) {
@@ -75,6 +89,42 @@ public final class State {
             }
         }
         return s != Setting.SHUTTER && s != Setting.APERTURE || mode.length() == 0;
+    }
+
+    /** Whether current() is what the camera uses now. */
+    public synchronized boolean known(Setting s) {
+        return options.get(s).current.length() > 0 && !doubtful.contains(s);
+    }
+
+    private boolean chosen(Setting s) {
+        return options.get(s).current.length() > 0 && !byHand(s);
+    }
+
+    /** After an answer that names everything. */
+    private void doubt(String modeBefore, String shutter, String aperture) {
+        String mode = current(Setting.MODE);
+        boolean moved = !shutter.equals(current(Setting.SHUTTER)) || !aperture.equals(current(Setting.APERTURE));
+        if (mode.equals(modeBefore)) {
+            if (moved) {
+                doubtful.clear();
+            }
+            return;
+        }
+        doubtful.clear();
+        // at the start it has not seen anything yet
+        if (modeBefore.length() == 0 || mode.length() > 1) {
+            otherMode();
+        }
+    }
+
+    /** What the camera chooses from now on is not known yet. */
+    private void otherMode() {
+        doubtful.clear();
+        for (Setting s : new Setting[] {Setting.SHUTTER, Setting.APERTURE}) {
+            if (chosen(s)) {
+                doubtful.add(s);
+            }
+        }
     }
 
     private String other(String name) {
@@ -164,12 +214,17 @@ public final class State {
         if (info == null) {
             return;
         }
+        String mode = modeRead;
+        String shutter = current(Setting.SHUTTER);
+        String aperture = current(Setting.APERTURE);
         for (Setting s : Setting.values()) {
             Element block = Xml.child(info, s.block);
             if (block != null) {
                 options.put(s, option(s, block));
             }
         }
+        modeRead = current(Setting.MODE);
+        doubt(mode, shutter, aperture);
         version = Xml.text(info, "Version");
         shots = number(Xml.text(info, "AVAILSHOTS"), shots);
         movieSeconds = number(Xml.text(info, "RemainRecTime"), movieSeconds);
@@ -246,7 +301,11 @@ public final class State {
     }
 
     synchronized void set(Setting s, String value) {
+        boolean other = s == Setting.MODE && !value.equals(options.get(s).current);
         options.get(s).current = value;
+        if (other) {
+            otherMode();
+        }
     }
 
     /** One value of an answer or of an event. False when nothing is known about it. */
@@ -256,7 +315,10 @@ public final class State {
         }
         for (Setting s : Setting.values()) {
             if (name.equals(s.variable) || name.equals(s.block) && s != Setting.SIZE) {
-                options.get(s).current = value;
+                set(s, value);
+                if (chosen(s)) {
+                    doubtful.clear();
+                }
                 return true;
             }
         }

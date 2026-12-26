@@ -870,6 +870,21 @@ final class FinderView extends View {
         line(c, Ui.tr("Appuie pour fermer", "Tap to close"), Ui.REGULAR, GREY, 13f, y + 62f * u);
     }
 
+    /** What the photo says, or else the settings, but nothing that is not sure. */
+    private String exposureOf(Link.Review r) {
+        String shutter = r.shutter.length() > 0 ? r.shutter : setting(Setting.SHUTTER);
+        String aperture = r.aperture.length() > 0 ? r.aperture : setting(Setting.APERTURE);
+        String iso = r.iso.length() > 0 ? r.iso : setting(Setting.ISO);
+        String s = (shutter.length() > 0 ? label(Setting.SHUTTER, shutter) + "   " : "")
+                + (aperture.length() > 0 ? apertureLabel(aperture) + "   " : "")
+                + (iso.length() > 0 ? "ISO " + label(Setting.ISO, iso) : "");
+        return s.length() == 0 ? r.name : s.trim();
+    }
+
+    private String setting(Setting s) {
+        return exposure && state.known(s) ? state.current(s) : "";
+    }
+
     private void drawReview(Canvas c) {
         RectF r = reviewRect;
         fill.setColor(Ui.BLACK);
@@ -891,8 +906,7 @@ final class FinderView extends View {
         float bottom = land ? r.bottom : Math.min(r.bottom, cy + bh * k / 2f + line);
         fill.setColor(0x99000000);
         c.drawRect(r.left, bottom - line, r.right, bottom, fill);
-        String s = !exposure ? review.name : label(Setting.SHUTTER, state.current(Setting.SHUTTER)) + "   " + apertureLabel(state.current(Setting.APERTURE))
-                + "   ISO " + label(Setting.ISO, state.current(Setting.ISO));
+        String s = exposureOf(review);
         s += review.small ? "   " + Ui.tr("copie réduite", "small copy") : "";
         s += review.notSaved != null ? "   " + Ui.tr("pas enregistrée", "not saved") : review.saved != null ? "   " + Ui.tr("enregistrée", "saved") : "";
         text.setColor(review.notSaved != null ? ORANGE : WHITE);
@@ -1148,6 +1162,12 @@ final class FinderView extends View {
         centred(c, s, tmp.centerX() + 9 * u, cy);
     }
 
+    /** The camera chooses it and does not say what. */
+    private boolean secret(Setting s) {
+        return (s == Setting.SHUTTER || s == Setting.APERTURE || s == Setting.ISO) && !state.available(s) && !state.known(s)
+                && cam.value(Setting.MODE).length() > 0;
+    }
+
     private void drawBar(Canvas c) {
         for (int i = 1; i < params.length; i++) {
             Param p = params[i];
@@ -1165,7 +1185,8 @@ final class FinderView extends View {
             } else if (p.id == Setting.ISO) {
                 drawIso(c, r, color);
             } else {
-                put(c, label(p.id, cam.value(p.id)), r.centerX(), r.centerY(), 23 * u, color, r.width() - 10 * u);
+                boolean secret = secret(p.id);
+                put(c, secret ? "AUTO" : label(p.id, cam.value(p.id)), r.centerX(), r.centerY(), (secret ? 17 : 23) * u, color, r.width() - 10 * u);
             }
         }
     }
@@ -1175,7 +1196,9 @@ final class FinderView extends View {
         tmp.set(left, r.centerY() - 6.5f * u, left + 23 * u, r.centerY() + 6.5f * u);
         box(c, tmp, color, 2 * u);
         put(c, "ISO", tmp.centerX(), tmp.centerY(), 11 * u, Ui.BLACK, 21 * u);
-        put(c, label(Setting.ISO, cam.value(Setting.ISO)), (tmp.right + r.right) / 2f, r.centerY(), 23 * u, color, r.right - tmp.right - 8 * u);
+        boolean secret = secret(Setting.ISO);
+        put(c, secret ? "AUTO" : label(Setting.ISO, cam.value(Setting.ISO)), (tmp.right + r.right) / 2f, r.centerY(), (secret ? 17 : 23) * u, color,
+                r.right - tmp.right - 8 * u);
     }
 
     /** "-3..2..1..0..1..2..3+" and the marker underneath. */

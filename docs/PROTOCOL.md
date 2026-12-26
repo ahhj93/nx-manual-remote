@@ -102,6 +102,8 @@ Greet the camera once, and say goodbye. An NX3000 that was greeted twice in a fe
 | Storage | `FileSaveValue` | `SetFileSave` | `FileSaveValue` |
 | Live view size | `StreamQuality` | `SetStreamQuality` | `Quality` |
 
+In `Auto`, an NX3000 gives a speed and an aperture that are not those of the moment: 13 s, 3 s or 1/8 when the session starts, before the live view is open (seen). It gives no ISO nor compensation (`NA`), and sent no event with a speed or an aperture in that mode, in nearly three minutes over seven sessions (seen). In `M`, events do follow the exposure (seen). Asking `GetInfomation` again does not help: eight times in 27 seconds, with the live view open, it still said 13 s and F3.5 (seen). The photo itself says how it was taken, in its EXIF block.
+
 An action can also return the values it changed, such as `ApertureValue`, `AVAILSHOTS` or `RatioChangeStatus`. `RatioChangeStatus` = `1` means that the live view must be opened again.
 
 Events carry the same values: `RVF_SHUTTER_SPEED_SETUP_VALUE`, `RVF_APERTURE_SETUP_VALUE`, `RVF_EV_SETUP_VALUE` (seen), `RVF_REMAIN_SHOT_COUNT_VALUE`, `RVF_REMAIN_REC_TIME_VALUE`, and so on. `RVF_ROTATION_STATUS` is `D` when the camera is level, `L` or `R` when it is on its side (`D` and `L` seen), `U` when it is upside down. The stream keeps sending what the sensor sees: turn it by 270 degrees for `L`, 90 for `R` and 180 for `U` to see it upright.

@@ -18,11 +18,18 @@ public final class Photo {
     public final byte[] data;
     /** Degrees to turn it clockwise. */
     public final int rotation;
+    /** As the camera writes them, "1/125", "F4.0" and "400", or "" when the photo does not say. */
+    public final String shutter, aperture, iso;
 
     private Photo(String name, byte[] data) {
         this.name = name;
         this.data = data;
         this.rotation = rotation(data);
+        Exif x = new Exif(data);
+        shutter = x.shutter();
+        aperture = x.aperture();
+        iso = x.iso();
+        Log.d("photo: " + shutter + " " + aperture + " ISO " + iso);
     }
 
     /** small: this camera only sends a small copy. */
@@ -108,42 +115,7 @@ public final class Photo {
         return null;
     }
 
-    // ------------------------------------------------------------------- orientation
-
     static int rotation(byte[] d) {
-        int p = 2;
-        while (p + 18 < d.length && d[p] == (byte) 0xFF && (d[p + 1] & 0xFF) >= 0xE0) {
-            if (d[p + 1] == (byte) 0xE1 && d[p + 4] == 'E' && d[p + 5] == 'x') {
-                return tiff(d, p + 10);
-            }
-            p += 2 + u16(d, p + 2, false);
-        }
-        return 0;
-    }
-
-    /** The orientation of the TIFF header at t. */
-    private static int tiff(byte[] d, int t) {
-        if (t + 8 > d.length) {
-            return 0;
-        }
-        boolean little = d[t] == 'I';
-        long first = little ? u16(d, t + 4, true) | (long) u16(d, t + 6, true) << 16 : (long) u16(d, t + 4, false) << 16 | u16(d, t + 6, false);
-        if (first < 8 || t + first + 2 > d.length) {
-            return 0;
-        }
-        int p = t + (int) first;
-        int n = u16(d, p, little);
-        p += 2;
-        for (int i = 0; i < n && p + 12 <= d.length; i++, p += 12) {
-            if (u16(d, p, little) == 0x112) {
-                int v = u16(d, p + 8, little);
-                return v == 3 ? 180 : v == 6 ? 90 : v == 8 ? 270 : 0;
-            }
-        }
-        return 0;
-    }
-
-    private static int u16(byte[] d, int i, boolean little) {
-        return little ? (d[i + 1] & 0xFF) << 8 | d[i] & 0xFF : (d[i] & 0xFF) << 8 | d[i + 1] & 0xFF;
+        return new Exif(d).rotation();
     }
 }

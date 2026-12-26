@@ -30,6 +30,8 @@ public final class SessionTest implements Camera.Listener {
     }
 
     /** What the listener was told since the last time. */
+    private static volatile String exposure = "";
+
     private static String told() {
         String s = seen.toString();
         seen.clear();
@@ -149,6 +151,7 @@ public final class SessionTest implements Camera.Listener {
         camera.release(true);
         idle();
         check("photo", told().equals("[live false, photo SAM_8843.JPG, live true]"));
+        check("what the photo says: " + exposure, exposure.equals("1/40 F4.5 1600"));
         camera.press();
         Thread.sleep(600);
         camera.release(false);
@@ -193,8 +196,9 @@ public final class SessionTest implements Camera.Listener {
 
         set(Setting.MODE, "Auto");
         check("nothing to set in Auto", !state.available(Setting.ISO) && !state.available(Setting.SHUTTER));
+        check("no trust in what Auto says", !state.known(Setting.ISO) && !state.known(Setting.SHUTTER) && !state.known(Setting.APERTURE));
         set(Setting.MODE, "P");
-        check("compensation in P", state.available(Setting.EV) && !state.available(Setting.SHUTTER));
+        check("compensation in P", state.available(Setting.EV) && !state.available(Setting.SHUTTER) && state.known(Setting.SHUTTER));
 
         check("can change its mode", contact.switches());
         told();
@@ -429,6 +433,7 @@ public final class SessionTest implements Camera.Listener {
     @Override
     public void photo(Photo photo) {
         seen.add("photo " + photo.name);
+        exposure = photo.shutter + " " + photo.aperture + " " + photo.iso;
     }
 
     @Override

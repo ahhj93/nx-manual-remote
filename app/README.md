@@ -9,10 +9,11 @@ One button connects, and the app opens the screen for the mode chosen on the cam
 - Finds the camera's Wi-Fi, joins it and stays on it, although it has no internet access. Since Android 10 the phone shows its own panel for this.
 - Live view decoded by the phone, with as little delay as possible: only the newest image is drawn, and when the decoder of the phone keeps images back, the one of Android takes its place.
 - Mode, shutter speed, aperture, compensation or exposure level, ISO, white balance, metering, drive, quality, size, flash, AF and storage.
+- When the camera chooses the speed, the aperture or the ISO without saying which one, as an NX3000 does in Auto, the screen shows AUTO rather than a wrong value.
 - Touch focus, photo, burst, self-timer with a countdown on the phone, movies, power zoom. The volume keys also work as a release button.
 - Focus peaking: the contours in focus are drawn in red over the live view, more or less of them as chosen on the Peaking tile. It helps to focus by hand, and shows where the autofocus went.
 - Magnifier: the Magnify tile enlarges the live view two or four times, around the focus point. Two fingers do the same, one finger moves the image. With the lens in manual focus, a tap enlarges what it touches and another one goes back. The release button shows the whole image again.
-- Shows each photo after it is taken. With the Storage tile on "Phone and camera" it is also saved in `Pictures/NX Manual Remote`.
+- Shows each photo after it is taken, with the speed, the aperture and the ISO that the photo itself gives. With the Storage tile on "Phone and camera" it is also saved in `Pictures/NX Manual Remote`.
 - Copies photos and movies from the card: choose them on the phone, all at once or only the new ones, or on the camera, which then sends them. What is already on the phone is marked.
 - Goes from the viewfinder to the photos on the card and back with a button, without touching the camera, when the camera knows how to change its mode.
 - French or English, Android 5 and later.
@@ -62,7 +63,7 @@ To release a version, set it in `AndroidManifest.xml` on `main`, with a higher `
 | `cam/Album.java`, `cam/Push.java` | Photos on the card, chosen on the phone or on the camera |
 | `cam/State.java`, `cam/Setting.java` | What the camera says about itself |
 | `cam/AviReader.java`, `cam/H264.java` | Take the images out of the live view, and promise the decoder that none has to wait |
-| `cam/Photo.java`, `cam/Http.java`, `cam/Callback.java`, `cam/Xml.java` | Photos, requests, events |
+| `cam/Photo.java`, `cam/Exif.java`, `cam/Http.java`, `cam/Callback.java`, `cam/Xml.java` | Photos, requests, events |
 | `Link.java` | The connection as the screens see it, from the search to the goodbye |
 | `Wifi.java` | Finds and joins the network of the camera |
 | `LivePlayer.java` | Decodes and draws the live view |

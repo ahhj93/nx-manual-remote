@@ -125,6 +125,9 @@ def information():
     def block(tag, values, key=None, more=''):
         if auto and tag in ('EVValue', 'ISOValue', 'WBValue', 'MeteringValue', 'QualityValue'):
             return '<%s><Supports>NA</Supports></%s>' % (tag, tag)
+        if auto and tag == 'ShutterSpeedValue':
+            # as it was before the live view, whatever the light is: an NX3000 does this
+            return '<%s>%s<Default>13</Default></%s>' % (tag, options(values), tag)
         return '<%s>%s<Default>%s</Default>%s</%s>' % (tag, options(values), NOW[key or tag], more, tag)
     sizes = ''.join('<Resolution><Width>%s</Width><Height>%s</Height><Ratio>%s</Ratio></Resolution>'
                     % (*s.split()[0].split('x'), s.split()[1]) for s in SIZES)
@@ -380,8 +383,21 @@ def browse(values):
             % (didl.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;'), len(part), len(every)))
 
 
+def exif():
+    """1/40, F4.5, ISO 1600."""
+    def tag(number, kind, value):
+        return struct.pack('<HHI', number, kind, 1) + value
+    more = 8 + 2 + 12 + 4
+    numbers = more + 2 + 3 * 12 + 4
+    tiff = (b'II*\0' + struct.pack('<IH', 8, 1) + tag(0x8769, 4, struct.pack('<I', more)) + bytes(4)
+            + struct.pack('<H', 3) + tag(0x829A, 5, struct.pack('<I', numbers)) + tag(0x829D, 5, struct.pack('<I', numbers + 8))
+            + tag(0x8827, 3, struct.pack('<HH', 1600, 0)) + bytes(4) + struct.pack('<IIII', 10, 400, 45, 10))
+    return b'\xff\xe1' + struct.pack('>H', len(tiff) + 8) + b'Exif\0\0' + tiff
+
+
 def photo():
-    return open(A.photo, 'rb').read() if A.photo else b'\xff\xd8\xff\xd9'
+    d = open(A.photo, 'rb').read() if A.photo else b'\xff\xd8\xff\xd9'
+    return d[:2] + exif() + d[2:]
 
 
 def movie():
@@ -567,7 +583,7 @@ def media(c):
         log('PHOTO', first, '-> 404, only a small copy')
         return c.sendall(b'HTTP/1.1 404 Not Found\r\n\r\n')
     if (path.endswith('.JPG') or path.endswith('_SM')) and A.photo:
-        data = open(A.photo, 'rb').read()
+        data = photo()
         log('PHOTO', first, len(data))
         c.sendall(('HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n' % len(data)).encode() + data)
         return

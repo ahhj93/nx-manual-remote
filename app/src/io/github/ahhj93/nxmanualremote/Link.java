@@ -58,6 +58,8 @@ final class Link implements Wifi.Listener, Camera.Listener {
     static final class Review {
         Bitmap bitmap;
         String name = "";
+        /** What the photo says of its exposure, or "". */
+        String shutter = "", aperture = "", iso = "";
         /** The camera only sends a reduced copy. */
         boolean small;
         /** null when it is on the phone or was not to be kept. */
@@ -755,6 +757,9 @@ final class Link implements Wifi.Listener, Camera.Listener {
         final boolean keep = cam != null && keeps(cam);
         final Review r = new Review();
         r.name = p.name;
+        r.shutter = p.shutter;
+        r.aperture = p.aperture;
+        r.iso = p.iso;
         r.small = p.name.endsWith("_SMALL.JPG");
         if (keep) {
             disk.execute(new Runnable() {
