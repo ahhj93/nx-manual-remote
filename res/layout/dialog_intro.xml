@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@color/nx_background" android:gravity="center" android:orientation="vertical">
-    <ImageView android:layout_width="96dp" android:layout_height="96dp" android:background="@drawable/nx_badge_large" android:contentDescription="@null"
-        android:padding="22dp" android:scaleType="fitCenter" android:src="@drawable/nx_ic_camera_large"/>
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="@string/nx_name"
-        android:textAppearance="@style/Nx.Text.Title" android:textSize="22sp"/>
-</LinearLayout>

@@ -4,7 +4,7 @@ Thanks for helping out! Bug reports, camera and phone test results, and code cha
 
 ## Ground rules
 
-- **Never commit anything taken from the original app.** That means no APK (original or modified), no decompiled code, no smali, and no Samsung layouts, icons, sounds or texts. This includes issues, pull requests and releases.
+- **Never add anything taken from an app of Samsung.** That means no APK, no decompiled code, and no layouts, icons, sounds or texts. This includes issues and pull requests.
 - Do not use camera brand logos, or copy another manufacturer's icons or artwork.
 - By contributing, you agree that your work is released under the [MIT license](LICENSE).
 
@@ -14,26 +14,28 @@ Please include:
 
 - your camera model and firmware version
 - your phone model and Android version
-- the shooting mode (Auto, P, A, S or M) and whether the phone was upright or on its side
+- the Wi-Fi mode of the camera, the shooting mode (Auto, P, A, S or M) and whether the phone was upright or on its side
 - what you did, what you expected and what happened, with a screenshot if you can
+- the journal of the app: Options, then "Share the journal". Read it before you share it
 
 A report that everything works on a given camera and phone is just as useful.
 
 ## Setting up
 
-Install the tools listed in the [README](README.md), get your own copy of the original APK, then run:
+Install the tools listed in [the page of the app](app/README.md#build-and-test), then run:
 
 ```bash
-./build.sh path/to/original.apk
+app/build.sh
+app/test/test.sh
 ```
 
-The result is `dist/nx-manual-remote.apk`.
+The first makes `app/build/nx-manual-remote.apk`. The second runs a whole session with a fake camera.
 
 ## Before you open a pull request
 
 1. Create a branch from `main`.
 2. Keep each pull request to one topic.
-3. Check that `./build.sh` completes without errors.
+3. Check that `app/build.sh` and `app/test/test.sh` complete without errors. GitHub runs them too.
 4. If you changed the interface, try it in portrait and landscape, and attach screenshots.
 5. Say which camera and phone you tested on. If you could not test on real hardware, say so.
 6. Update the README when behaviour, requirements or limits change.
@@ -70,10 +72,10 @@ This project follows [Conventional Commits 1.0.0](https://www.conventionalcommit
 
 Scopes are optional. Common ones here:
 
-- `hud`: the interface, `ReflexHud.java`
-- `patch`: the hooks, `tools/patch.py`
-- `look`: the other screens, `res/`, `Look.java` and `tools/theme.py`
-- `icons`: the recolouring, `tools/recolor.py`, and our own icons, `tools/icons.py`
+- `app`: the app in general
+- `cam`: the dialogue with the camera, `cam/`
+- `hud`: the viewfinder screen, `FinderView.java`
+- `protocol`: the notes, `docs/PROTOCOL.md`
 
 ### Description
 

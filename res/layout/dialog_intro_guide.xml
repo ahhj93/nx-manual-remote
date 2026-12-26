@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:paddingLeft="24dp" android:paddingRight="24dp">
-    <CheckBox android:id="@id/check_box" android:layout_width="match_parent" android:layout_height="48dp" android:paddingLeft="8dp"
-        android:text="@string/not_show_again" android:textAppearance="@style/Nx.Text.Small"/>
-</FrameLayout>

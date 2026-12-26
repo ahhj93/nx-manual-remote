@@ -1,4 +1,4 @@
-# Builds the APK of the standalone app, in app/. Never the modified app: it needs Samsung's APK.
+# Builds the APK of the app.
 #
 # The APK is at the bottom of the page of each run. To publish the version written in
 # app/AndroidManifest.xml: "Run workflow" on main, with the box ticked. This makes the tag too.

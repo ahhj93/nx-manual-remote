@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the standalone app without Gradle. Needs aapt2, javac, dx, zipalign and apksigner:
+# Builds the app without Gradle. Needs aapt2, javac, dx, zipalign and apksigner:
 #   apt install aapt dalvik-exchange zipalign apksigner openjdk-17-jdk-headless libandroid-23-java librsvg2-bin zip
 #
 #   ./build.sh [output.apk]

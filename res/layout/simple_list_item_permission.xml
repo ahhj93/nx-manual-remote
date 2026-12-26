@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:gravity="center_vertical" android:minHeight="44dp" android:orientation="horizontal" android:paddingLeft="24dp" android:paddingRight="24dp">
-    <ImageView android:id="@id/image_permission_needed" android:layout_width="24dp" android:layout_height="24dp" android:contentDescription="@null"
-        android:tint="@color/nx_orange"/>
-    <TextView android:id="@id/text_permission_needed" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginLeft="16dp" android:textAppearance="@style/Nx.Text"/>
-</LinearLayout>

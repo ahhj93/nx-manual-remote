@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <dimen name="gallery_child_list_item_padding">1dp</dimen>
-    <dimen name="gallery_select_popup_window_width">220dp</dimen>
-    <dimen name="custom_dialog_button_margin">4dp</dimen>
-    <integer name="gallery_thumbnail_column_num">3</integer>
-    <integer name="column_num">3</integer>
-</resources>

@@ -1,8 +1,8 @@
-# Standalone app
+# The app
 
-NX Manual Remote as an app of its own: it talks to the camera itself and holds nothing from the original app. It is written from [docs/PROTOCOL.md](../docs/PROTOCOL.md). The interface is the one of this project, moved from the modified app.
+It talks to the camera itself and holds nothing from the apps of Samsung. It is written from [docs/PROTOCOL.md](../docs/PROTOCOL.md).
 
-![The viewfinder, and the photos on the card](../docs/images/standalone.png)
+![The viewfinder, and the photos on the card](../docs/images/app.png)
 
 _Pictures from a simulator with a fake camera and drawn photos._
 

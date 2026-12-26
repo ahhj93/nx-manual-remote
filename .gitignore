@@ -1,12 +1,10 @@
-# Nothing taken from the original app may be published
+# APKs go in the releases, never in the repository
 *.apk
 *.idsig
 *.dex
 *.jar
-*.smali
 /build/
 /app/build/
-/dist/
 __pycache__/
 *.p12
 *.jks
