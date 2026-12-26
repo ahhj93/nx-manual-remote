@@ -32,7 +32,7 @@ _Version 1.1.0 in a simulator, with a fake camera. The landscapes and the flower
 - Goes from the viewfinder to the photos on the card and back with a button, on the cameras that can do it.
 - French or English.
 
-[The page of the app](app/README.md) says more, and with which cameras.
+[The page of the app](app/README.md) says more, and with which cameras. The [changelog](CHANGELOG.md) says what each version brings.
 
 ## Installing
 

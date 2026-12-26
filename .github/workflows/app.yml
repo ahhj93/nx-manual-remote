@@ -2,6 +2,7 @@
 #
 # The APK is at the bottom of the page of each run. To publish the version written in
 # app/AndroidManifest.xml: "Run workflow" on main, with the box ticked. This makes the tag too.
+# The page of the release gets what CHANGELOG.md says about that version.
 #
 # Two secrets of the repository hold the key of the released app:
 #   NXMR_KEYSTORE_BASE64   the .p12 file, in base64
@@ -16,10 +17,14 @@ on:
       - main
     paths:
       - "app/**"
+      - "CHANGELOG.md"
+      - "tools/release_notes.py"
       - ".github/workflows/app.yml"
   pull_request:
     paths:
       - "app/**"
+      - "CHANGELOG.md"
+      - "tools/release_notes.py"
       - ".github/workflows/app.yml"
   workflow_dispatch:
     inputs:
@@ -41,6 +46,10 @@ jobs:
       - name: Read the version
         id: version
         run: sed -n 's/.*android:versionName="\([0-9.]*\)".*/version=\1/p' app/AndroidManifest.xml | tee "$GITHUB_OUTPUT" | grep .
+      - name: Check that the changelog says something about it
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python3 tools/release_notes.py "$VERSION"
       - name: Install the tools
         run: |
           sudo apt-get update
@@ -80,6 +89,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: nx-manual-remote.apk
@@ -89,9 +99,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.apk.outputs.version }}
-          NOTES: >-
+          INSTALL: >-
             Install `nx-manual-remote.apk` on a phone with Android 5 or later.
             [What it does, and with which cameras](https://github.com/${{ github.repository }}/blob/main/app/README.md).
         run: |
+          { printf '%s\n\n' "$INSTALL"; python3 tools/release_notes.py "$VERSION"; } > notes.md
           gh release create "v$VERSION" nx-manual-remote.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "NX Manual Remote $VERSION" --notes "$NOTES"
+            --title "NX Manual Remote $VERSION" --notes-file notes.md

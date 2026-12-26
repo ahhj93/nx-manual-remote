@@ -25,7 +25,9 @@ NX Manual Remote is an Android app that controls Samsung cameras over Wi-Fi, wit
 | `app/test/` | the fake camera, and a whole session against it |
 | `docs/PROTOCOL.md` | how the cameras talk |
 | `.github/workflows/app.yml` | tests the app, builds the APK, publishes the releases |
+| `CHANGELOG.md` | what changes for users; the release gets the text of its version |
 | `tools/ai_stats.py` | updates the table of the README |
+| `tools/release_notes.py` | takes the text of a version out of the changelog |
 | `app/build/` | generated and ignored by git |
 
 ## Commands
@@ -64,4 +66,4 @@ Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
 - Do not rewrite published history, and do not push to `main` unless you were asked to.
 - Documentation, comments, script messages and commit messages are in English.
 - For an AI-assisted commit, include a `Co-authored-by` trailer whose display name is the full AI model name, including its variant, such as `Co-authored-by: GPT-6 Luna <noreply@openai.com>`. Use the complete model label reported by the runtime; write `unknown` if it is not exposed rather than guessing.
-- Update the README when behaviour, requirements or limits change.
+- Update the README when behaviour, requirements or limits change, and `CHANGELOG.md` when users will notice.

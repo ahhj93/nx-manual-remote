@@ -39,6 +39,7 @@ The first makes `app/build/nx-manual-remote.apk`. The second runs a whole sessio
 4. If you changed the interface, try it in portrait and landscape, and attach screenshots.
 5. Say which camera and phone you tested on. If you could not test on real hardware, say so.
 6. Update the README when behaviour, requirements or limits change.
+7. If people who use the app will notice the change, add a line to [CHANGELOG.md](CHANGELOG.md), under the version that is not released yet, or under a new line `## Unreleased`.
 
 ## Commit messages
 
