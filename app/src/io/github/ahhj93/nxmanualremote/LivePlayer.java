@@ -46,11 +46,12 @@ final class LivePlayer {
     /** Before the first image. */
     private static final int START_MS = 5000;
     private static final int SLOW_MS = 60;
-    private static final String[] ANDROID_DECODERS = {"OMX.google.h264.decoder", "c2.android.avc.decoder"};
+    static final String[] ANDROID_DECODERS = {"OMX.google.h264.decoder", "c2.android.avc.decoder"};
 
     private final Context context;
     private final Camera camera;
     private final Listener listener;
+    private final Peaking peaking;
     private volatile Thread thread;
     /** Held while the surface or the decoder is used. */
     private final Object lock = new Object();
@@ -77,10 +78,11 @@ final class LivePlayer {
     /** The stream has images that wait for others: it must not be changed. */
     private boolean untouched;
 
-    LivePlayer(Context context, Camera camera, Listener listener) {
+    LivePlayer(Context context, Camera camera, Listener listener, Peaking peaking) {
         this.context = context.getApplicationContext();
         this.camera = camera;
         this.listener = listener;
+        this.peaking = peaking;
         String known = Ui.options(context).getString(Ui.DECODER, "?");
         if (!known.equals("?")) {
             name = known.length() == 0 ? null : known;
@@ -358,14 +360,25 @@ final class LivePlayer {
             return;
         }
         if (sps != null && !untouched) {
-            d = H264.replace(d, len, H264.live(sps));
+            sps = H264.live(sps);
+            d = H264.replace(d, len, sps);
             len = d.length;
         }
+        peaking.feed(d, len, sps, sps == null ? null : H264.unit(d, len, H264.PPS), width, height);
         decoder.feed(d, len, sps != null);
+    }
+
+    static ByteBuffer unit(byte[] u) {
+        ByteBuffer b = ByteBuffer.allocateDirect(u.length + 4);
+        b.putInt(1);
+        b.put(u);
+        b.flip();
+        return b;
     }
 
     /** With the lock. */
     private void drop() {
+        peaking.lost();
         if (decoder != null) {
             decoder.close();
             decoder = null;
@@ -415,6 +428,7 @@ final class LivePlayer {
         } finally {
             surface.unlockCanvasAndPost(c);
         }
+        peaking.feed(b);
         live(true);
     }
 
@@ -481,14 +495,6 @@ final class LivePlayer {
                 }
             };
             out.start();
-        }
-
-        private ByteBuffer unit(byte[] u) {
-            ByteBuffer b = ByteBuffer.allocateDirect(u.length + 4);
-            b.putInt(1);
-            b.put(u);
-            b.flip();
-            return b;
         }
 
         void feed(byte[] d, int len, boolean key) {

@@ -1,5 +1,6 @@
 package io.github.ahhj93.nxmanualremote;
 
+import io.github.ahhj93.nxmanualremote.cam.Peaks;
 import io.github.ahhj93.nxmanualremote.cam.Setting;
 import java.util.Locale;
 
@@ -33,6 +34,17 @@ final class Choice {
 
     private static Choice text(String text, String name) {
         return new Choice(Glyph.NONE, "", text, name);
+    }
+
+    /** How much the focus peaking shows: 0 is off. */
+    static Choice peaking(int level) {
+        boolean fr = Ui.french();
+        switch (level) {
+            case 0: return icon(Glyph.PEAKING_OFF, fr ? "Désactivé" : "Off");
+            case Peaks.LOW: return text(fr ? "Faible" : "Low", fr ? "Seulement le plus net" : "Only the sharpest");
+            case Peaks.NORMAL: return text("Normal", "Normal");
+            default: return text(fr ? "Fort" : "High", fr ? "Aussi ce qui l'est un peu moins" : "Also a little less sharp");
+        }
     }
 
     static Choice of(Setting setting, String raw) {

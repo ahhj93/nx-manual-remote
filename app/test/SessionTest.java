@@ -4,6 +4,7 @@ import io.github.ahhj93.nxmanualremote.cam.Camera;
 import io.github.ahhj93.nxmanualremote.cam.Contact;
 import io.github.ahhj93.nxmanualremote.cam.Http;
 import io.github.ahhj93.nxmanualremote.cam.Log;
+import io.github.ahhj93.nxmanualremote.cam.Peaks;
 import io.github.ahhj93.nxmanualremote.cam.Photo;
 import io.github.ahhj93.nxmanualremote.cam.Push;
 import io.github.ahhj93.nxmanualremote.cam.Setting;
@@ -14,6 +15,7 @@ import java.net.Socket;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 
 /** A whole session with fake_camera.py, without Android. Run by test.sh. */
 public final class SessionTest implements Camera.Listener {
@@ -47,6 +49,36 @@ public final class SessionTest implements Camera.Listener {
         check(s + " = " + value, camera.state().current(s).equals(value));
     }
 
+    /** Two contours of the same contrast, one sharp and one blurred, in an image with some noise. */
+    private static void contours() {
+        int w = 640;
+        int h = 480;
+        int stride = 672;
+        int start = 5;
+        Random random = new Random(1);
+        byte[] y = new byte[start + stride * h];
+        for (int v = 0; v < h; v++) {
+            for (int u = 0; u < w; u++) {
+                double sharp = u < 200 ? 0 : 1;
+                double blurred = Math.min(1, Math.max(0, (u - 440) / 12.0));
+                y[start + v * stride + u] = (byte) (50 + 60 * sharp + 60 * blurred + 2 * random.nextGaussian());
+            }
+        }
+        Peaks peaks = new Peaks();
+        byte[] mask = new byte[w * h];
+        int before = 0;
+        for (int level = Peaks.LOW; level <= Peaks.HIGH; level++) {
+            int all = peaks.find(y, start, stride, w, h, level, mask, w);
+            int near = 0;
+            for (int i = 0; i < mask.length; i++) {
+                near += mask[i] != 0 && Math.abs(i % w - 200) < 4 ? 1 : 0;
+            }
+            check("contours, level " + level + ": " + near + " pixels on the sharp one, " + (all - near) + " elsewhere",
+                    near > h * 3 / 2 && all - near < h / 20 && all >= before);
+            before = all;
+        }
+    }
+
     public static void main(String[] a) throws Exception {
         final boolean verbose = System.getenv("VERBOSE") != null;
         Log.to(new Log.Sink() {
@@ -57,6 +89,7 @@ public final class SessionTest implements Camera.Listener {
                 }
             }
         });
+        contours();
         givenUp(a);
         Contact contact = new Contact(a[0], a[1], "02:12:34:56:78:9a");
         contact.open(null);

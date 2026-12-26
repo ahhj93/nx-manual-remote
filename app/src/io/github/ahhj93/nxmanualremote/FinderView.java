@@ -24,6 +24,7 @@ import io.github.ahhj93.nxmanualremote.cam.Camera;
 import io.github.ahhj93.nxmanualremote.cam.Setting;
 import io.github.ahhj93.nxmanualremote.cam.State;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -50,8 +51,8 @@ final class FinderView extends View {
     private static final int STUCK_MS = 15000;
 
     interface Host {
-        /** Where the whole image of the stream goes, bars included. */
-        void place(RectF stream, int degrees);
+        /** Where the whole image of the stream goes, bars included, and the photo in it. */
+        void place(RectF stream, RectF photo, int degrees);
 
         int[] streamSize();
 
@@ -65,6 +66,11 @@ final class FinderView extends View {
         boolean hasCard();
 
         void openCard();
+
+        /** How much is shown of what is in focus. 0: nothing. */
+        int peaking();
+
+        void peaking(int level);
     }
 
     private final Host host;
@@ -204,7 +210,7 @@ final class FinderView extends View {
         float ph = (sh - 2 * by) * k;
         pic.set(img.exactCenterX() - pw / 2, img.exactCenterY() - ph / 2, img.exactCenterX() + pw / 2, img.exactCenterY() + ph / 2);
         stream.set(pic.left - bx * k, pic.top - by * k, pic.right + bx * k, pic.bottom + by * k);
-        host.place(stream, degrees);
+        host.place(stream, pic, degrees);
     }
 
     /** Width of a column of settings over the image, with its margins. */
@@ -260,14 +266,15 @@ final class FinderView extends View {
         float cw = 48 * u;
         float margin = 6 * u;
         float top = 41 * u;
-        float step = Math.min((h - bar - 2 * u - top) / 6f, 56 * u);
+        int half = Math.max(6, (icons.size() + 1) / 2);
+        float step = Math.min((h - bar - 2 * u - top) / half, 56 * u);
         for (int i = 0; i < icons.size(); i++) {
             if (!showSettings()) {
                 icons.get(i).r.setEmpty();
                 continue;
             }
-            float x = i < 6 ? margin : img.right - margin - cw;
-            float y = top + i % 6 * step;
+            float x = i < half ? margin : img.right - margin - cw;
+            float y = top + i % half * step;
             icons.get(i).r.set(x, y, x + cw, y + step - 5 * u);
         }
         // exposure: the mode at the top, the rest at the bottom
@@ -305,13 +312,14 @@ final class FinderView extends View {
         layoutBar(4 * u, w - 8 * u, img.bottom + 4 * u, img.bottom + bar);
 
         float top = img.bottom + bar + gap;
-        int cols = ctrlTop - top < px(180) ? 6 : 4;
-        int rows = (icons.size() + cols - 1) / cols;
+        int n = icons.size();
+        int cols = ctrlTop - top < px(180) ? Math.max(6, (n + 1) / 2) : Math.max(4, (n + 2) / 3);
+        int rows = (n + cols - 1) / cols;
         float unit = Math.min((ctrlTop - top) / rows, 76 * u);
         float y0 = top + (ctrlTop - top - unit * rows) / 2f;
         float cw = (w - 2f * gap) / cols;
         float half = gap / 2f + 0.5f * u;
-        for (int i = 0; i < icons.size(); i++) {
+        for (int i = 0; i < n; i++) {
             float x = gap + i % cols * cw;
             float y = y0 + i / cols * unit;
             icons.get(i).r.set(x + half, y + half, x + cw - half, y + unit - half);
@@ -354,13 +362,22 @@ final class FinderView extends View {
     }
 
     private static final class Icon {
-        /** null for the photo review, which belongs to the app. */
+        /** null for what the app does itself. */
         final Setting id;
+        /** Then its option. */
+        final String option;
         final String label;
         final RectF r = new RectF();
 
         Icon(Setting id, String label) {
             this.id = id;
+            this.option = "";
+            this.label = label;
+        }
+
+        Icon(String option, String label) {
+            this.id = null;
+            this.option = option;
             this.label = label;
         }
     }
@@ -368,11 +385,12 @@ final class FinderView extends View {
     private final Param[] params = {new Param(Setting.MODE), new Param(Setting.SHUTTER), new Param(Setting.APERTURE),
         new Param(Setting.EV), new Param(Setting.ISO)};
 
-    /** Upright: three rows of four. On its side: the first six on the left, the others on the right. */
+    /** Upright: three rows. On its side: the first half on the left, the others on the right. */
     private final List<Icon> icons = new ArrayList<Icon>();
     private final Icon[] everyIcon = {
         new Icon(Setting.AREA, Ui.tr("Zone AF", "AF area")),
         new Icon(Setting.TOUCH, Ui.tr("AF tactile", "Touch AF")),
+        new Icon(Ui.PEAKING, "Peaking"),
         new Icon(Setting.DRIVE, Ui.tr("Acquisition", "Drive")),
         new Icon(Setting.METERING, Ui.tr("Mesure", "Metering")),
         new Icon(Setting.QUALITY, Ui.tr("Qualité", "Quality")),
@@ -382,7 +400,7 @@ final class FinderView extends View {
         new Icon(Setting.MOVIE, Ui.tr("Vidéo", "Movie")),
         new Icon(Setting.STREAM, Ui.tr("Flux", "Stream")),
         new Icon(Setting.STORAGE, Ui.tr("Stockage", "Storage")),
-        new Icon(null, Ui.tr("Aperçu", "Review")),
+        new Icon(Ui.REVIEW, Ui.tr("Aperçu", "Review")),
     };
 
     private int[] bars = {0, 0};
@@ -1065,8 +1083,9 @@ final class FinderView extends View {
     }
 
     private void drawIcon(Canvas c, Icon i) {
-        boolean off = i.id == null && !Ui.on(getContext(), Ui.REVIEW);
-        Choice v = i.id == null ? Choice.icon(off ? Glyph.PHOTO_OFF : Glyph.PHOTO, i.label) : Choice.of(i.id, cam.value(i.id));
+        boolean off = i.option.equals(Ui.PEAKING) ? host.peaking() == 0 : i.option.equals(Ui.REVIEW) && !Ui.on(getContext(), Ui.REVIEW);
+        Choice v = i.option.equals(Ui.PEAKING) ? Choice.icon(off ? Glyph.PEAKING_OFF : Glyph.PEAKING, i.label)
+                : i.option.equals(Ui.REVIEW) ? Choice.icon(off ? Glyph.PHOTO_OFF : Glyph.PHOTO, i.label) : Choice.of(i.id, cam.value(i.id));
         boolean on = calm() && available(i);
         boolean open = strip != null && strip.icon == i;
         boolean label = !land && i.r.height() >= 46 * u && i.r.width() >= 44 * u;
@@ -1327,11 +1346,28 @@ final class FinderView extends View {
 
         Strip(Icon icon) {
             this.icon = icon;
-            values = state.values(icon.id);
+            values = icon.id == null ? Arrays.asList("0", "1", "2", "3") : state.values(icon.id);
             for (String v : values) {
-                choices.add(Choice.of(icon.id, v));
+                choices.add(icon.id == null ? Choice.peaking(Integer.parseInt(v)) : Choice.of(icon.id, v));
             }
             place();
+        }
+
+        private String value() {
+            return icon.id == null ? String.valueOf(host.peaking()) : cam.value(icon.id);
+        }
+
+        private void choose(String v) {
+            if (icon.id == null) {
+                host.peaking(Integer.parseInt(v));
+                return;
+            }
+            if (!v.equals(value())) {
+                cam.set(icon.id, v);
+            }
+            if (icon.id == Setting.STREAM) {
+                Ui.options(getContext()).edit().putString("stream", v).apply();
+            }
         }
 
         void place() {
@@ -1367,7 +1403,7 @@ final class FinderView extends View {
         void draw(Canvas c) {
             box(c, r, land ? 0xEE121214 : 0xFF121214, 5 * u);
             frame(c, r, EDGE, 1.1f * u, 5 * u);
-            int chosen = values.indexOf(cam.value(icon.id));
+            int chosen = values.indexOf(value());
             float y = r.top + 16 * u;
             text.setTextAlign(Paint.Align.LEFT);
             text.setColor(GREY);
@@ -1410,12 +1446,7 @@ final class FinderView extends View {
                 down = -1;
                 if (i >= 0 && i == at(x, y) && idle()) {
                     playSoundEffect(SoundEffectConstants.CLICK);
-                    if (!values.get(i).equals(cam.value(icon.id))) {
-                        cam.set(icon.id, values.get(i));
-                    }
-                    if (icon.id == Setting.STREAM) {
-                        Ui.options(getContext()).edit().putString("stream", values.get(i)).apply();
-                    }
+                    choose(values.get(i));
                     strip = null;
                 }
             } else if (action == MotionEvent.ACTION_CANCEL) {
@@ -1658,11 +1689,11 @@ final class FinderView extends View {
             return;
         }
         playSoundEffect(SoundEffectConstants.CLICK);
-        if (i.id == null) {
+        if (i.option.equals(Ui.REVIEW)) {
             boolean on = !Ui.on(getContext(), Ui.REVIEW);
             Ui.turn(getContext(), Ui.REVIEW, on);
             say(on ? Ui.tr("Aperçu après la photo : activé", "Photo review: on") : Ui.tr("Aperçu après la photo : désactivé", "Photo review: off"));
-        } else if (!was && state.available(i.id)) {
+        } else if (!was && available(i)) {
             strip = new Strip(i);
         } else if (!was) {
             say(i.label + " : " + Ui.tr("pas disponible maintenant", "not available now"));

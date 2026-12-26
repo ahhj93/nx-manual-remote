@@ -20,7 +20,7 @@ final class Glyph {
     static final int NONE = 0, SINGLE = 1, BURST = 2, TIMER = 3, METER_MULTI = 4, METER_SPOT = 5, METER_CENTER = 6,
             AF_POINT = 7, AF_WHOLE = 8, AF_FACE = 9, SUN = 10, CLOUD = 11, BULB = 12, TUBE = 13, FLASH = 14, FLASH_OFF = 15,
             TOUCH = 16, TOUCH_OFF = 17, TOUCH_POINT = 18, TOUCH_SHOT = 19, PHOTO = 20, PHOTO_OFF = 21, CARD = 22,
-            PHONE_CARD = 23, CAMERA = 24;
+            PHONE_CARD = 23, CAMERA = 24, PEAKING = 25, PEAKING_OFF = 26;
 
     private static final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Paint solid = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -226,6 +226,15 @@ final class Glyph {
                 p.close();
                 c.drawPath(p, line);
                 c.drawCircle(12f, 13f, 3.7f, line);
+                break;
+            case PEAKING:
+            case PEAKING_OFF:
+                // the outline of what a photo shows, in a focus frame
+                corners(c, 2.5f, 4f, 21.5f, 20f, 3.5f);
+                poly(c, 5.5f, 16.5f, 9.6f, 9.6f, 12.2f, 13.4f, 14.4f, 10.8f, 18.5f, 16.5f, 5.5f, 16.5f);
+                if (icon == PEAKING_OFF) {
+                    c.drawLine(3f, 22f, 21f, 2f, line);
+                }
                 break;
             default:
                 break;

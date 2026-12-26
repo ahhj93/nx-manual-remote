@@ -37,7 +37,7 @@ final class Ui {
     static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
     // options
-    static final String REVIEW = "review", GRID = "grid", VOLUME = "volume", DECODER = "live decoder";
+    static final String REVIEW = "review", GRID = "grid", VOLUME = "volume", DECODER = "live decoder", PEAKING = "peaking";
 
     private Ui() {
     }

@@ -10,6 +10,7 @@ One button connects, and the app opens the screen for the mode chosen on the cam
 - Live view decoded by the phone, with as little delay as possible: only the newest image is drawn, and when the decoder of the phone keeps images back, the one of Android takes its place.
 - Mode, shutter speed, aperture, compensation or exposure level, ISO, white balance, metering, drive, quality, size, flash, AF and storage.
 - Touch focus, photo, burst, self-timer with a countdown on the phone, movies, power zoom. The volume keys also work as a release button.
+- Focus peaking: the contours in focus are drawn in red over the live view, more or less of them as chosen on the Peaking tile. It helps to focus by hand, and shows where the autofocus went.
 - Shows each photo after it is taken. With the Storage tile on "Phone and camera" it is also saved in `Pictures/NX Manual Remote`.
 - Copies photos and movies from the card: choose them on the phone, all at once or only the new ones, or on the camera, which then sends them. What is already on the phone is marked.
 - Goes from the viewfinder to the photos on the card and back with a button, without touching the camera, when the camera knows how to change its mode.
@@ -32,6 +33,8 @@ This table says what the app expects, from the notes. See the status below.
 ## Status
 
 **Tried by one user**, with a Samsung NX3000 and an Energizer Power Max P600S (Android 7.1.1): the connection, the live view at 28 images per second, touch focus, the mode, the flash, photos in RAW + JPEG and their copy to the phone, a live view that stays smooth after a photo, the copy of photos from the card, and the button that goes from one screen to the other.
+
+Focus peaking is new in version 1.1.0 and was not tried with a real camera yet. The live view has 640 x 480 pixels: a contour can look sharp there and be slightly out of focus in the photo.
 
 The rest was tried in a home-made simulator, against fake cameras that follow the notes: an NX3000, an NX1000 and a WB250F, and an NX300 for the copy. What an old camera really does is the least certain. Reports are welcome in the issues, with the journal of the app.
 
@@ -62,6 +65,7 @@ To release a version, set it in `AndroidManifest.xml` on `main`, with a higher `
 | `Link.java` | The connection as the screens see it, from the search to the goodbye |
 | `Wifi.java` | Finds and joins the network of the camera |
 | `LivePlayer.java` | Decodes and draws the live view |
+| `Peaking.java`, `PeakingView.java`, `cam/Peaks.java` | Decode it a second time to look for the contours in focus, and draw them. The live view does not wait for them |
 | `Finder.java`, `FinderView.java`, `Glyph.java`, `Choice.java` | The viewfinder |
 | `Transfer.java`, `Copier.java` | The copy of photos |
 | `Home.java`, `Viewer.java`, `Store.java` | First screen and received photos |

@@ -18,8 +18,9 @@ import io.github.ahhj93.nxmanualremote.cam.Camera;
 import io.github.ahhj93.nxmanualremote.cam.Setting;
 import java.util.List;
 
-/** The viewfinder: the live image, and FinderView over it. */
-public final class Finder extends Activity implements Link.Screen, Link.Watcher, FinderView.Host, LivePlayer.Listener, SurfaceHolder.Callback {
+/** The viewfinder: the live image, the contours in focus over it, then FinderView. */
+public final class Finder extends Activity implements Link.Screen, Link.Watcher, FinderView.Host, LivePlayer.Listener, Peaking.Listener,
+        SurfaceHolder.Callback {
     private static final int TICK_MS = 10000;
     private static final int LEAVE_MS = 2500;
 
@@ -27,6 +28,8 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
     private Link link;
     private Camera camera;
     private LivePlayer player;
+    private Peaking peaking;
+    private PeakingView peaks;
     private SurfaceView surface;
     private FinderView view;
     private final int[] size = {640, 480};
@@ -51,17 +54,21 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
             return;
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        player = new LivePlayer(this, camera, this);
+        peaking = new Peaking(this);
+        player = new LivePlayer(this, camera, this, peaking);
         surface = new SurfaceView(this);
         surface.getHolder().addCallback(this);
+        peaks = new PeakingView(this);
         view = new FinderView(this, this);
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Ui.BLACK);
         surface.setVisibility(View.GONE); // until its size is known
         root.addView(surface, new FrameLayout.LayoutParams(1, 1));
+        root.addView(peaks, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         root.addView(view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
         view.camera(camera);
+        peaking.level(peaking());
         player.start();
         link.watch(this, true);
         lastPhoto();
@@ -95,6 +102,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
         super.onDestroy();
         if (camera != null) {
             player.close();
+            peaking.level(0);
             link.watch(this, false);
             link.hide(this);
         }
@@ -167,10 +175,12 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
         player.show(null);
+        peaks.clear();
     }
 
     @Override
-    public void place(RectF r, int degrees) {
+    public void place(RectF r, RectF photo, int degrees) {
+        peaks.place(r, photo, degrees);
         FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) surface.getLayoutParams();
         int left = Math.round(r.left);
         int top = Math.round(r.top);
@@ -189,6 +199,46 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
             public void run() {
                 surface.setLayoutParams(q);
                 surface.setVisibility(View.VISIBLE);
+            }
+        });
+    }
+
+    @Override
+    public int peaking() {
+        return Ui.options(this).getInt(Ui.PEAKING, 0);
+    }
+
+    @Override
+    public void peaking(int level) {
+        Ui.options(this).edit().putInt(Ui.PEAKING, level).apply();
+        peaking.level(level);
+        if (level == 0) {
+            peaks.clear();
+        }
+    }
+
+    /** From the peaking. */
+    @Override
+    public void peaks(final byte[] mask, final int width, final int height) {
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                if (peaking() > 0 && player.on()) {
+                    peaks.show(mask, width, height);
+                }
+                peaking.taken();
+            }
+        });
+    }
+
+    /** From the peaking. */
+    @Override
+    public void noPeaks() {
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                peaking(0);
+                view.say(Ui.tr("Le peaking ne marche pas sur ce téléphone", "Focus peaking does not work on this phone"));
             }
         });
     }
@@ -218,6 +268,9 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
                     size[0] = player.width();
                     size[1] = player.height();
                     view.resized();
+                }
+                if (!on) {
+                    peaks.clear();
                 }
                 if (on && !started) {
                     started = true;
