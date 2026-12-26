@@ -9,7 +9,7 @@ One button connects, and the app opens the screen for the mode chosen on the cam
 - Finds the camera's Wi-Fi, joins it and stays on it, although it has no internet access. Since Android 10 the phone shows its own panel for this.
 - Sees when the flash is taken off the camera or put back: without one, the flash shows as off and cannot be chosen.
 - Warns before it focuses where the live view is too dark or too plain, since an NX3000 sometimes closes the link while it searches there. A second touch focuses anyway. Needs Android 7.
-- When the camera closes the link by itself, as an NX3000 sometimes does while it focuses, the app looks for it for about three minutes, connects again and puts back the settings chosen on the phone. "Remote Viewfinder" may have to be started again on the camera.
+- When the camera closes the link by itself, as an NX3000 sometimes does while it focuses, the app looks for it for about three minutes, connects again and puts back the settings chosen on the phone. "Remote Viewfinder" may have to be started again on the camera. When no image comes after that, the app starts the viewfinder of the camera once more by itself.
 - Live view decoded by the phone, with as little delay as possible: only the newest image is drawn, and when the decoder of the phone keeps images back, the one of Android takes its place. That one keeps two images too, unless it is given empty ones in between, which the app does.
 - Mode, shutter speed, aperture, compensation or exposure level, ISO, white balance, metering, drive, quality, size, flash, AF and storage.
 - When the camera chooses the speed, the aperture or the ISO without saying which one, as an NX3000 does in Auto, the screen shows AUTO rather than a wrong value.
@@ -42,7 +42,7 @@ This table says what the app expects, from the notes. See the status below.
 
 Focus peaking and the magnifier are new in version 1.1.0 and were not tried with a real camera yet. The live view has 640 x 480 pixels: a contour can look sharp there and be slightly out of focus in the photo. The camera has no command to enlarge it, so the magnifier shows the same pixels larger, without more detail.
 
-Connecting again by itself worked twice with this NX3000, once "Remote Viewfinder" was started again on it. The app also saw its flash being taken off and put back. The warning before a difficult focus sees the dark on this phone. Only tried with a fake camera: how fast it connects again since version 1.2.5, and the live view without images kept back since version 1.2.7, which was measured with the source code of the decoder of Android 7.
+Connecting again by itself worked twice with this NX3000, once "Remote Viewfinder" was started again on it. The app also saw its flash being taken off and put back. The warning before a difficult focus sees the dark on this phone. Since version 1.2.7 the live view needs 20 to 33 ms there from its reception to the screen, instead of 80 to 96. Only tried with a fake camera: starting the viewfinder of the camera again when no image comes, since version 1.2.8.
 
 The GPS position is new in version 1.2.0. The photos it is written in were checked with ExifTool, on photos made for the test: no real photo of a camera yet.
 

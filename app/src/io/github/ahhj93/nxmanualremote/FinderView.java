@@ -1968,8 +1968,9 @@ final class FinderView extends View {
     }
 
     /**
-     * Where there is nothing to see, an NX3000 searches for long, and then closes the link
-     * one time out of five. So the first touch there only warns.
+     * An NX3000 sometimes closes the link while it focuses, the more so the longer it takes.
+     * Where there is nothing to see it searches for long, and in vain. So the first touch
+     * there only warns.
      */
     private void focus(final int px, final int py, float x, float y, boolean upright) {
         final Camera on = cam;

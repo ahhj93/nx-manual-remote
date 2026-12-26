@@ -333,6 +333,19 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
         });
     }
 
+    /** From the player. */
+    @Override
+    public void stuck() {
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                if (!isFinishing() && link.camera() == camera && link.step() == Link.Step.READY && !link.restart()) {
+                    view.say(Link.noImage());
+                }
+            }
+        });
+    }
+
     /** The camera can start with the small stream: the large one is better, unless the small one was chosen. */
     private void streamSetting() {
         String wanted = Ui.options(this).getString("stream", "high");

@@ -205,7 +205,8 @@ public final class Home extends Activity implements Link.Watcher {
                 cancel();
                 break;
             case CHANGING:
-                title(link.camera() != null ? Ui.tr("Ouverture des photos de la carte…", "Opening the photos on the card…")
+                title(link.restarting() ? Ui.tr("Pas d'image, relance du viseur…", "No image, starting the viewfinder again…")
+                        : link.camera() != null ? Ui.tr("Ouverture des photos de la carte…", "Opening the photos on the card…")
                         : Ui.tr("Ouverture du viseur…", "Opening the viewfinder…"), true);
                 cancel();
                 break;

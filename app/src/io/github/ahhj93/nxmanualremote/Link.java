@@ -136,8 +136,8 @@ final class Link implements Wifi.Listener, Camera.Listener {
     /** The camera that left and is expected to come back, or "". */
     private String expected = "";
     private long leftAt, readyAt;
-    /** It left during a focus, or just after. */
-    private boolean focused;
+    /** The viewfinder of the camera was started again, as no image came. Once for each connection. */
+    private boolean restarted, restarting;
     private int times;
     /** What was chosen before it left. */
     private Map<Setting, String> choices = Collections.emptyMap();
@@ -343,6 +343,36 @@ final class Link implements Wifi.Listener, Camera.Listener {
             camera.choose(choices);
         }
         choices = Collections.emptyMap();
+        restarted = false;
+    }
+
+    /**
+     * The live view is open but no image ever came. After an NX3000 left during a focus, this
+     * lasts until its viewfinder is started again. The camera can do that without being
+     * touched, by way of the photos on its card. False when this was already tried.
+     */
+    boolean restart() {
+        if (step != Step.READY || camera == null || restarted || !switches()) {
+            return false;
+        }
+        Journal.d("link: no image, starts the viewfinder of the camera again");
+        restarted = true;
+        choices = merged();
+        change(true);
+        return true;
+    }
+
+    /** Whether the viewfinder is being started again. */
+    boolean restarting() {
+        return step == Step.CHANGING && restarting;
+    }
+
+    /** What was chosen here. The older choices count too when the live view did not run since. */
+    private Map<Setting, String> merged() {
+        Map<Setting, String> all = new EnumMap<Setting, String>(Setting.class);
+        all.putAll(choices);
+        all.putAll(camera.choices());
+        return all;
     }
 
     // ------------------------------------------------------------ the camera comes back
@@ -368,10 +398,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
             return false;
         }
         expected = name();
-        Map<Setting, String> all = new EnumMap<Setting, String>(Setting.class);
-        all.putAll(choices); // not chosen again yet when it left before the live view ran
-        all.putAll(camera.choices());
-        choices = all;
+        choices = merged();
         greetIn(ms, leave);
         return true;
     }
@@ -421,8 +448,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
         Journal.d("back: after " + (readyAt - leftAt) / 1000 + " s");
         expected = "";
         if (camera != null) {
-            notice = focused ? Ui.tr("Liaison reprise. Vise plutôt un bord net ou bien éclairé.", "Connected again. Aim at a sharp or bright edge instead.")
-                    : Ui.tr("Liaison reprise", "Connected again");
+            notice = Ui.tr("Liaison reprise", "Connected again");
         }
     }
 
@@ -568,7 +594,6 @@ final class Link implements Wifi.Listener, Camera.Listener {
             greetIn(GONE_MS); // it closes its network before it comes back
             return;
         }
-        focused = false;
         if (follow(BY_ITSELF_MS, false)) {
             return;
         }
@@ -580,6 +605,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
         if (step == Step.CONTACT || step == Step.PERMISSION || step == Step.READY || step == Step.CHANGING) {
             return;
         }
+        restarted = false;
         go(Step.CONTACT);
         wifi.stayAwake(true);
         final int now = round;
@@ -726,9 +752,15 @@ final class Link implements Wifi.Listener, Camera.Listener {
      * camera() or album() is still the one to be left.
      */
     void change() {
+        change(false);
+    }
+
+    /** back: only to come back at once. */
+    private void change(final boolean back) {
         if (step != Step.READY || !switches()) {
             return;
         }
+        restarting = back;
         final Contact there = contact;
         final Camera viewfinder = camera;
         final Album card = album;
@@ -753,7 +785,12 @@ final class Link implements Wifi.Listener, Camera.Listener {
                     changed = true;
                     there.again(progress(now));
                     Journal.d("changed: " + there.mode());
-                    if (viewfinder == null) {
+                    if (back) {
+                        new Album(there).change();
+                        there.again(progress(now));
+                        Journal.d("changed: " + there.mode());
+                    }
+                    if (back || viewfinder == null) {
                         ready = Camera.connect(there);
                     }
                 } catch (IOException e) {
@@ -801,10 +838,14 @@ final class Link implements Wifi.Listener, Camera.Listener {
         } else if (there.left() || before != null && before.gone()) {
             connect(false);
         } else {
-            notice = before == null ? Ui.tr("L'appareil photo n'a pas ouvert le viseur. Vérifie son objectif.", "The camera did not open the viewfinder. Check its lens.")
+            notice = restarting ? noImage() : before == null ? Ui.tr("L'appareil photo n'a pas ouvert le viseur. Vérifie son objectif.", "The camera did not open the viewfinder. Check its lens.")
                     : Ui.tr("L'appareil photo n'a pas ouvert les photos de sa carte.", "The camera did not open the photos on its card.");
             go(Step.READY);
         }
+    }
+
+    static String noImage() {
+        return Ui.tr("Pas d'image. Relance « Remote Viewfinder » sur l'appareil photo.", "No image. Start “Remote Viewfinder” on the camera again.");
     }
 
     /** What the next screen has to say when it opens, once. */
@@ -897,11 +938,10 @@ final class Link implements Wifi.Listener, Camera.Listener {
                 if (now != round || step == Step.IDLE || step == Step.CHANGING) {
                     return;
                 }
-                focused = detail.equals(Camera.LEFT_AFTER_FOCUS);
                 if (follow(Wifi.PANEL ? CLOSES_PANEL_MS : CLOSES_MS, true)) {
                     return;
                 }
-                if (focused) {
+                if (detail.equals(Camera.LEFT_AFTER_FOCUS)) {
                     stopped(Ui.tr("L'appareil photo coupe la liaison pendant la mise au point. Essaie avec plus de lumière, ou la mise au point manuelle.",
                             "The camera closes the link while it focuses. Try with more light, or focus by hand."), Help.RETRY);
                 } else {

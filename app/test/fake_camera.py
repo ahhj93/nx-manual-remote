@@ -24,6 +24,7 @@ p.add_argument('--slow', type=float, default=0, help='seconds before the answer 
 p.add_argument('--refuse', type=int, default=0, help='status of the first answers to the pairing, e.g. 401')
 p.add_argument('--ask', type=float, default=0, help='seconds the owner needs to allow the phone')
 p.add_argument('--dark', action='store_true', help='focus fails and the camera leaves')
+p.add_argument('--stuck', action='store_true', help='with --back: no live view then, until its viewfinder is started again')
 p.add_argument('--back', type=float, default=0, help='with --dark: seconds before it comes back, once, with its first settings')
 p.add_argument('--blurred', action='store_true', help='focus fails')
 p.add_argument('--ratio', default='0')
@@ -99,6 +100,8 @@ FIRST = dict(NOW)
 SHOTS = [2433]
 PHOTO = [8842]
 GONE = threading.Event()
+# its live view is broken
+STUCK = threading.Event()
 # it left once already
 LEFT = []
 # the lens is in manual focus
@@ -344,6 +347,8 @@ def switch(wanted):
     if A.switch == 'stay':
         return
     time.sleep(1 if A.switch == 'event' else 0.4)
+    if wanted == 'RVF':
+        STUCK.clear()
     if A.switch == 'event':
         A.mode = wanted
         log('NOW', wanted)
@@ -397,6 +402,8 @@ def come_back():
     time.sleep(A.back)
     NOW.update(FIRST)
     SUBSCRIBER.clear()
+    if A.stuck:
+        STUCK.set()
     GONE.clear()
     log('camera is back')
 
@@ -607,7 +614,7 @@ def media(c):
         header = (b'RIFF\0\0\0\0AVI LIST\0\0\0\0hdrl' + block(b'avih', struct.pack('<14I', 0, 0, 0, 272, 0, 0, 1, 0, 640, 480, 0, 0, 0, 0))
                   + b'LIST\0\0\0\0strl' + block(b'strh', b'vidsH264' + struct.pack('<12I', 0, 0, 0, 1001, 30000, 0, 0, 1048576, 10000, 921600, 0, 0))
                   + block(b'strf', struct.pack('<IiiHHIIiiII', 40, 640, 480, 1, 24, 0x34363248, 921600, 0, 0, 0, 0)) + b'LIST\0\0\0\0movi')
-        while A.silent and not WOKEN.is_set():
+        while A.silent and not WOKEN.is_set() or STUCK.is_set():
             time.sleep(0.1)
         c.sendall(header)
         shots = SHOTS[0]

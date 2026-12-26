@@ -39,6 +39,9 @@ final class LivePlayer {
     interface Listener {
         /** The first image is there, or there has been none for a while. Any thread. */
         void live(boolean on);
+
+        /** The camera took the connection and never sent an image. Any thread. */
+        void stuck();
     }
 
     /**
@@ -203,6 +206,7 @@ final class LivePlayer {
 
     private void loop() {
         int failures = 0;
+        boolean ever = false;
         while (running()) {
             if (!allowed) {
                 SystemClock.sleep(10);
@@ -210,6 +214,7 @@ final class LivePlayer {
             }
             again = false;
             int images = 0;
+            long t = SystemClock.elapsedRealtime();
             try {
                 images = play();
             } catch (IOException e) {
@@ -228,6 +233,10 @@ final class LivePlayer {
                 continue;
             }
             failures = images > 0 ? 1 : failures + 1;
+            ever |= images > 0;
+            if (!ever && camera.recent() && SystemClock.elapsedRealtime() - t >= START_MS) {
+                listener.stuck();
+            }
             if (failures > 2) {
                 live(false);
             }
