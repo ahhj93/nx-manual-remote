@@ -60,6 +60,8 @@ public final class Camera {
     private final State state = new State();
     /** What was asked and not answered yet. */
     private final Map<Setting, String> asked = new EnumMap<Setting, String>(Setting.class);
+    /** What was chosen in this session. An EnumMap starts with the mode, on which the others depend. */
+    private final Map<Setting, String> choices = new EnumMap<Setting, String>(Setting.class);
     private final ExecutorService worker = Executors.newSingleThreadExecutor(new ThreadFactory() {
         @Override
         public Thread newThread(Runnable r) {
@@ -368,7 +370,7 @@ public final class Camera {
                     }
                 }
                 try {
-                    change(s, value);
+                    choose(s, value);
                 } finally {
                     synchronized (asked) {
                         if (asked.get(s) == value) {
@@ -377,27 +379,71 @@ public final class Camera {
                     }
                 }
             }
+        });
+    }
 
-            private void change(Setting s, String value) throws IOException {
-                if (!can(s.action)) {
-                    state.set(s, value); // only for this app
-                    return;
+    private void choose(Setting s, String value) throws IOException {
+        if (can(s.action)) {
+            Element answer = call(s.action, READ_MS, s.argument, value);
+            state.set(s, value);
+            boolean reopen = s == Setting.STREAM;
+            for (Element e : Xml.children(answer)) {
+                String n = Xml.name(e);
+                if (n.equals("GETINFORMATIONRESULT")) {
+                    state.read(answer, contact.name());
+                } else if (n.equals("RatioChangeStatus")) {
+                    reopen |= Xml.text(e).equals("1");
+                } else {
+                    state.put(n, Xml.text(e));
                 }
-                Element answer = call(s.action, READ_MS, s.argument, value);
-                state.set(s, value);
-                boolean reopen = s == Setting.STREAM;
-                for (Element e : Xml.children(answer)) {
-                    String n = Xml.name(e);
-                    if (n.equals("GETINFORMATIONRESULT")) {
-                        state.read(answer, contact.name());
-                    } else if (n.equals("RatioChangeStatus")) {
-                        reopen |= Xml.text(e).equals("1");
-                    } else {
-                        state.put(n, Xml.text(e));
+            }
+            Listener l = listener;
+            if (reopen && l != null) {
+                l.reopen();
+            }
+        } else {
+            state.set(s, value); // only for this app
+        }
+        synchronized (choices) {
+            choices.put(s, value);
+        }
+    }
+
+    /** What was chosen here, for the session that comes after this one. */
+    public Map<Setting, String> choices() {
+        synchronized (choices) {
+            return new EnumMap<Setting, String>(choices);
+        }
+    }
+
+    /**
+     * Chooses the same again, as a camera that left starts with other settings. What it does
+     * not offer any more is left out.
+     */
+    public void choose(final Map<Setting, String> before) {
+        queue(Problem.SETTING, new Job() {
+            @Override
+            public void run() throws IOException {
+                for (Map.Entry<Setting, String> e : before.entrySet()) {
+                    Setting s = e.getKey();
+                    if (!state.available(s) || !state.values(s).contains(e.getValue()) || e.getValue().equals(state.current(s))) {
+                        continue;
+                    }
+                    try {
+                        choose(s, e.getValue());
+                    } catch (Contact.Fault f) {
+                        if (f.status == 404) {
+                            throw f;
+                        }
+                        Log.d("again: " + f.getMessage());
                     }
                 }
-                if (reopen && listener != null) {
-                    listener.reopen();
+                synchronized (choices) {
+                    for (Map.Entry<Setting, String> e : before.entrySet()) {
+                        if (!choices.containsKey(e.getKey())) {
+                            choices.put(e.getKey(), e.getValue());
+                        }
+                    }
                 }
             }
         });

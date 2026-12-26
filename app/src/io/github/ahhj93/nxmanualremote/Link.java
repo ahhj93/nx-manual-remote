@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import io.github.ahhj93.nxmanualremote.cam.Album;
 import io.github.ahhj93.nxmanualremote.cam.Camera;
 import io.github.ahhj93.nxmanualremote.cam.Contact;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -75,6 +77,17 @@ final class Link implements Wifi.Listener, Camera.Listener {
     private static final long AWAY_MS = 120000;
     /** Between the end of the live view and the change of mode. */
     private static final int CLOSED_MS = 200;
+    /**
+     * An NX3000 that leaves during a focus closes its network 7 to 10 s later, although it
+     * still shows its Wi-Fi mode. Greeted before that, it does not answer.
+     */
+    private static final int CLOSES_MS = 12000;
+    /** The phone often goes back to the network by itself: it gets that long. */
+    private static final int BY_ITSELF_MS = 6000;
+    /** After that the camera is not expected any more. */
+    private static final int BACK_MS = 60000;
+    /** It leaves again and again: how many times it is followed, when it stays for less than that. */
+    private static final int TIMES = 3, SHORT_MS = 20000;
 
     private static Link one;
 
@@ -112,6 +125,12 @@ final class Link implements Wifi.Listener, Camera.Listener {
     /** The screen that needs the camera now, or null. */
     private Object present;
     private String notice = "";
+    /** The camera that left and is expected to come back, or "". */
+    private String expected = "";
+    private long leftAt, readyAt;
+    private int times;
+    /** What was chosen before it left. */
+    private Map<Setting, String> choices = Collections.emptyMap();
     /** Changes with each attempt: old answers do not count. */
     private volatile int round;
     private long photos;
@@ -207,6 +226,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
     }
 
     private void connect(boolean goodbye) {
+        expected = "";
         end(goodbye);
         round++;
         message = "";
@@ -244,6 +264,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
     }
 
     void quit() {
+        expected = "";
         message = "";
         help = Help.NONE;
         end(true);
@@ -251,6 +272,24 @@ final class Link implements Wifi.Listener, Camera.Listener {
     }
 
     private void end(boolean goodbye) {
+        if (!drop(goodbye)) {
+            wifi.stop();
+            return;
+        }
+        // the goodbye still needs the network
+        final int now = round;
+        main.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (now == round) {
+                    wifi.stop();
+                }
+            }
+        }, goodbye ? 700 : 0);
+    }
+
+    /** Ends the session, but stays on the network. Whether there was one. */
+    private boolean drop(boolean goodbye) {
         round++;
         main.removeCallbacks(away);
         Contact unfinished = opening;
@@ -276,26 +315,84 @@ final class Link implements Wifi.Listener, Camera.Listener {
             copier.stop();
             copier = null;
         }
-        if (old != null || oldAlbum != null || oldPush != null || unfinished != null) {
-            if (old != null) {
-                old.close(goodbye);
-            } else if (oldAlbum != null) {
-                oldAlbum.close(goodbye);
-            } else if (oldPush != null) {
-                oldPush.close(goodbye);
-            }
-            // the goodbye still needs the network
-            final int now = round;
-            main.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    if (now == round) {
-                        wifi.stop();
-                    }
+        if (old != null) {
+            old.close(goodbye);
+        } else if (oldAlbum != null) {
+            oldAlbum.close(goodbye);
+        } else if (oldPush != null) {
+            oldPush.close(goodbye);
+        }
+        return old != null || oldAlbum != null || oldPush != null || unfinished != null;
+    }
+
+    // ------------------------------------------------------------ the camera comes back
+
+    /** The camera that left and is expected to come back, or "". */
+    String expected() {
+        return expected;
+    }
+
+    /**
+     * The viewfinder was cut although its owner did not ask for it. Waits for the camera, and
+     * goes on where it was. false: it is not worth it.
+     */
+    private boolean follow(int ms) {
+        if (camera == null || step != Step.READY || present == null) {
+            return false;
+        }
+        leftAt = SystemClock.elapsedRealtime();
+        times = leftAt - readyAt < SHORT_MS ? times + 1 : 1;
+        if (times > TIMES) {
+            Journal.d("back: it left " + times + " times");
+            return false;
+        }
+        expected = name();
+        choices = camera.choices();
+        greetIn(ms);
+        return true;
+    }
+
+    private void greetIn(int ms) {
+        drop(false);
+        go(Step.SEARCHING);
+        final int now = round;
+        main.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (now == round && step == Step.SEARCHING && !wifi.again()) {
+                    wifi.start();
                 }
-            }, goodbye ? 700 : 0);
+            }
+        }, ms);
+    }
+
+    /** Whether the camera is still expected, after an attempt that failed. */
+    private boolean retry(int ms) {
+        if (expected.length() == 0) {
+            return false;
+        }
+        long gone = SystemClock.elapsedRealtime() - leftAt;
+        Journal.d("back: not yet, after " + gone / 1000 + " s");
+        // since Android 10 each attempt shows the panel of the phone
+        if (Wifi.PANEL || gone > BACK_MS) {
+            stopped(Ui.tr("L'appareil photo n'est pas revenu. Relance « Remote Viewfinder » dessus, puis réessaie.",
+                    "The camera did not come back. Start “Remote Viewfinder” on it again, then retry."), Help.RETRY);
         } else {
-            wifi.stop();
+            greetIn(ms);
+        }
+        return true;
+    }
+
+    private void back() {
+        readyAt = SystemClock.elapsedRealtime();
+        if (expected.length() == 0) {
+            return;
+        }
+        Journal.d("back: after " + (readyAt - leftAt) / 1000 + " s");
+        expected = "";
+        if (camera != null) {
+            camera.choose(choices);
+            notice = Ui.tr("Liaison reprise", "Connected again");
         }
     }
 
@@ -327,6 +424,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
         Journal.d("link: " + why);
         message = why;
         help = what;
+        expected = "";
         end(goodbye);
         go(Step.IDLE);
     }
@@ -414,10 +512,16 @@ final class Link implements Wifi.Listener, Camera.Listener {
                 break;
             }
             case Wifi.NOTHING:
+                if (retry(1000)) {
+                    break;
+                }
                 stopped(Ui.tr("Aucun appareil trouvé. Vérifie que « Remote Viewfinder » ou « MobileLink » est ouvert sur l'appareil photo.",
                         "No camera found. Check that “Remote Viewfinder” or “MobileLink” is open on the camera."), Help.RETRY);
                 break;
             default:
+                if (retry(1000)) {
+                    break;
+                }
                 stopped(Ui.tr("Le téléphone n'a pas réussi à rejoindre le Wi-Fi de l'appareil photo.",
                         "The phone could not join the Wi-Fi of the camera."), Help.RETRY);
                 break;
@@ -428,6 +532,13 @@ final class Link implements Wifi.Listener, Camera.Listener {
     public void lost() {
         if (step == Step.CHANGING) {
             connect(false); // its network starts again too
+            return;
+        }
+        if (expected.length() > 0 && SystemClock.elapsedRealtime() - leftAt < BACK_MS) {
+            greetIn(BY_ITSELF_MS); // it closes its network before it comes back
+            return;
+        }
+        if (follow(BY_ITSELF_MS)) {
             return;
         }
         stopped(Ui.tr("Le Wi-Fi de l'appareil photo a disparu.", "The Wi-Fi of the camera is gone."), Help.RETRY);
@@ -504,6 +615,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
                         } else {
                             ready(result, viewfinder, pushed);
                             if (now == round) {
+                                back();
                                 go(Step.READY);
                             }
                         }
@@ -673,6 +785,9 @@ final class Link implements Wifi.Listener, Camera.Listener {
 
     private void refused(IOException e) {
         int why = e instanceof Contact.Refused ? ((Contact.Refused) e).reason : 0;
+        if ((why == 0 || why == Contact.Refused.NO_MODE) && retry(3000)) {
+            return;
+        }
         if (why == Contact.Refused.OTHER_MODE) {
             stopped(Ui.tr("L'app ne connaît pas le mode Wi-Fi choisi sur l'appareil photo. Choisis « Remote Viewfinder » ou « MobileLink ».",
                     "The app does not know the Wi-Fi mode chosen on the camera. Choose “Remote Viewfinder” or “MobileLink”."), Help.RETRY);
@@ -751,9 +866,12 @@ final class Link implements Wifi.Listener, Camera.Listener {
                 if (now != round || step == Step.IDLE || step == Step.CHANGING) {
                     return;
                 }
+                if (follow(CLOSES_MS)) {
+                    return;
+                }
                 if (detail.equals(Camera.LEFT_AFTER_FOCUS)) {
-                    stopped(Ui.tr("L'appareil photo n'a pas pu faire la mise au point et a quitté le mode. Cela arrive quand il fait trop sombre.",
-                            "The camera could not focus and left the mode. This happens when it is too dark."), Help.RETRY);
+                    stopped(Ui.tr("L'appareil photo coupe la liaison pendant la mise au point. Essaie avec plus de lumière, ou la mise au point manuelle.",
+                            "The camera closes the link while it focuses. Try with more light, or focus by hand."), Help.RETRY);
                 } else {
                     stopped(Ui.tr("L'appareil photo a coupé la liaison.", "The camera closed the link."), Help.RETRY);
                 }

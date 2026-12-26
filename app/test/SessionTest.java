@@ -97,6 +97,35 @@ public final class SessionTest implements Camera.Listener {
         check("no header", java.util.Arrays.equals(H264.replace(none, 6, new byte[] {0x67, 7}), java.util.Arrays.copyOf(none, 6)));
     }
 
+    /** The camera leaves during a focus and comes back with other settings. */
+    private static void comeBack(String[] a) throws Exception {
+        set(Setting.ISO, "1600");
+        set(Setting.MODE, "A");
+        set(Setting.APERTURE, "F8.0");
+        told();
+        camera.focusAt(20, 60);
+        for (int i = 0; i < 60 && !seen.contains("gone focus"); i++) {
+            Thread.sleep(50);
+        }
+        check("left while it focused", seen.contains("gone focus"));
+        java.util.Map<Setting, String> before = camera.choices();
+        check("what was chosen: " + before, before.toString().equals("{MODE=A, APERTURE=F8.0, ISO=1600}"));
+        camera.close(false);
+        // the camera still is without a mode: the contact waits for it
+        Thread.sleep(2000);
+        Contact again = new Contact(a[0], a[1], "02:12:34:56:78:9a");
+        again.open(null);
+        camera = Camera.connect(again);
+        camera.start(new SessionTest());
+        check("its first settings", camera.value(Setting.ISO).equals("400") && camera.value(Setting.MODE).equals("M"));
+        camera.choose(before);
+        idle();
+        check("the same as before", camera.value(Setting.ISO).equals("1600") && camera.value(Setting.MODE).equals("A") && camera.value(Setting.APERTURE).equals("F8.0"));
+        check("for the next time too", camera.choices().equals(before));
+        camera.close(true);
+        end();
+    }
+
     /** The position in a photo, whole or as it comes from the card. */
     private static void position(final byte[] photo) throws Exception {
         final Position there = new Position(-33.8567844, 151.2152967, 12.3, 5, 1798299494000L);
@@ -186,6 +215,9 @@ public final class SessionTest implements Camera.Listener {
         camera = Camera.connect(contact);
         camera.start(new SessionTest());
         State state = camera.state();
+        if (options.contains("--back")) {
+            comeBack(a);
+        }
         if (!camera.has(Setting.SHUTTER)) {
             simple(state);
         }

@@ -63,7 +63,8 @@ Greet the camera once, and say goodbye. An NX3000 that was greeted twice in a fe
 - `GET /smp_3_` lists the actions of this model with their arguments. Send only these actions, with all their arguments.
 - `POST /smp_4_` runs an action, with a usual SOAP envelope and `SOAPACTION: "urn:schemas-upnp-org:service:ContentDirectory:1#<action>"` (seen).
 - `SUBSCRIBE /smp_5_` gives events, as usual with UPnP. The first one holds every variable, `NULL` for most (seen). The answer says how long the subscription lasts; ask again with its `SID` before the end.
-- Error 501, "Action Failed": the camera could not do it (seen). In the dark, a failed focus also makes the camera leave the mode (seen three times). Once it left during the second of two focuses in a row, in the dark too, after it had answered that the first one was good (seen).
+- Error 501, "Action Failed": the camera could not do it (seen).
+- An NX3000 can leave during a focus (seen six times, three of them with the existing app). It answers 501 after 1.6 s, or the result of the focus, and says `ssdp:byebye`. One was in the dark, for the others it is not known. It tells `CurrentMode` = `IDLE` 1.5 s later, and closes its network 7 to 10 s after it left (seen). According to its owner, it still shows its Wi-Fi mode. Its network was there again 18 s after one of them (seen), so a client can wait for it, greet it again and choose the same settings, as it starts with its first ones.
 - Every other request is answered with 404 once the camera has left the mode (seen).
 
 ## State

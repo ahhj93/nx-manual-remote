@@ -138,6 +138,15 @@ final class Wifi {
         }, 1500);
     }
 
+    /** Greets the camera again when the phone still is on its network. */
+    boolean again() {
+        if (bound == null) {
+            return false;
+        }
+        check(bound, 0);
+        return true;
+    }
+
     private void seek() {
         if (sought) {
             return;

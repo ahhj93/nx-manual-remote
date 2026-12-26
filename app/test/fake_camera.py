@@ -24,6 +24,7 @@ p.add_argument('--slow', type=float, default=0, help='seconds before the answer 
 p.add_argument('--refuse', type=int, default=0, help='status of the first answers to the pairing, e.g. 401')
 p.add_argument('--ask', type=float, default=0, help='seconds the owner needs to allow the phone')
 p.add_argument('--dark', action='store_true', help='focus fails and the camera leaves')
+p.add_argument('--back', type=float, default=0, help='with --dark: seconds before it comes back, once, with its first settings')
 p.add_argument('--blurred', action='store_true', help='focus fails')
 p.add_argument('--ratio', default='0')
 p.add_argument('--live', default='end', choices=['end', 'keep', 'stall'],
@@ -90,9 +91,12 @@ NOW = {'DialModeValue': 'M', 'ShutterSpeedValue': '1/125', 'ApertureValue': 'F4.
 for d in A.default:
     k, v = d.split('=', 1)
     NOW[k] = v
+FIRST = dict(NOW)
 SHOTS = [2433]
 PHOTO = [8842]
 GONE = threading.Event()
+# it left once already
+LEFT = []
 # between two modes: nothing answers
 AWAY = threading.Event()
 SHOOTING = threading.Event()
@@ -206,8 +210,11 @@ def run(action, value):
     if action in ('touchAF', 'MULTIAF', 'AF'):
         time.sleep(0.4)
         HELD[0] = True
-        if A.dark:
+        if A.dark and not (A.back and LEFT):
             GONE.set()
+            if A.back:
+                LEFT.append(1)
+                threading.Thread(target=come_back, daemon=True).start()
             raise Fault
         good = 'AFFAIL' if A.blurred else 'AFOK' if action == 'touchAF' else 'AFEXTEND_OK'
         return '<TOUCHAF_RESULT>%s</TOUCHAF_RESULT>' % good if action == 'touchAF' else '<AFSTATUS>%s</AFSTATUS>' % good
@@ -329,7 +336,7 @@ def mode(c):
     bye = 'byebye' in q
     log('MODE', q.split('\r\n')[0], 'byebye' if bye else 'alive')
     time.sleep(0.3)
-    now = 'IDLE' if time.time() - T0 < A.idle else TOLD[0]
+    now = 'IDLE' if time.time() - T0 < A.idle or GONE.is_set() else TOLD[0]
     c.sendall(('HTTP/1.1 200 OK\r\nServer: SEC Mode Server\r\nOperation-Mode: %s\r\nDefault-URL: unavailable\r\n\r\n' % now).encode())
     m = re.search(r'CALLBACK: <([^>]+)>', q)
 
@@ -339,6 +346,21 @@ def mode(c):
     if m and not bye:
         CALLBACK[:] = [m.group(1)]
         threading.Thread(target=call, daemon=True).start()
+
+
+def come_back():
+    """As an NX3000 after a focus in the dark. Its network is not acted out here."""
+    announce('ssdp:byebye')
+    time.sleep(1.5)
+    try:
+        tell_mode(CALLBACK[0], 'IDLE')
+    except OSError:
+        log('nobody hears that it left')
+    time.sleep(A.back)
+    NOW.update(FIRST)
+    SUBSCRIBER.clear()
+    GONE.clear()
+    log('camera is back')
 
 
 def envelope(action, result):

@@ -154,6 +154,13 @@ public final class Home extends Activity implements Link.Watcher {
         }
         panel.removeAllViews();
         String name = link.spot() == null ? Ui.tr("l'appareil photo", "the camera") : link.spot().name();
+        if (link.expected().length() > 0 && (step == Link.Step.SEARCHING || step == Link.Step.JOINING || step == Link.Step.CONTACT)) {
+            title(Ui.tr("Reconnexion à ", "Reconnecting to ") + link.expected() + "…", true);
+            body(Ui.tr("Il a coupé la liaison. Laisse-le en mode Wi-Fi : l'app la reprend toute seule.",
+                    "It closed the link. Leave it in its Wi-Fi mode: the app connects again by itself."));
+            cancel();
+            return;
+        }
         switch (step) {
             case SEARCHING:
                 title(Ui.tr("Recherche de l'appareil photo…", "Looking for the camera…"), true);
