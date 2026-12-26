@@ -64,6 +64,15 @@ final class Ui {
         }
     }
 
+    /** Tells apart two versions of the same name, made for a test. */
+    static int build(Context c) {
+        try {
+            return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode;
+        } catch (PackageManager.NameNotFoundException e) {
+            return 0;
+        }
+    }
+
     // ----------------------------------------------------------------------- options
 
     static SharedPreferences options(Context c) {

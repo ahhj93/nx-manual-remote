@@ -39,7 +39,7 @@ final class Journal {
         now = new File(c.getFilesDir(), "journal.txt");
         before = new File(c.getFilesDir(), "journal-before.txt");
         start();
-        d("---- NX Manual Remote " + Ui.version(c) + ", " + Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE
+        d("---- NX Manual Remote " + Ui.version(c) + " (" + Ui.build(c) + "), " + Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE
                 + " (" + Build.VERSION.SDK_INT + "), " + Build.HARDWARE);
         final Thread.UncaughtExceptionHandler next = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
