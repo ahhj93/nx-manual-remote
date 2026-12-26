@@ -64,11 +64,17 @@ final class Peaking {
         }
     }
 
-    /** One image of the stream, which is copied. sps: null unless the image stands alone. */
-    void feed(byte[] d, int len, byte[] sps, byte[] pps, int width, int height) {
+    /**
+     * One image of the stream, which is copied. sps: null unless the image stands alone.
+     * empty: the images that make it come out of the decoder, or null.
+     */
+    void feed(byte[] d, int len, byte[] sps, byte[] pps, int width, int height, byte[][] empty) {
         Worker w = worker;
         if (w != null && (sps != null || !w.broken)) {
             w.give(new Frame(Arrays.copyOf(d, len), sps, pps, null, width, height));
+            for (int i = 0; empty != null && i < empty.length && !w.broken; i++) {
+                w.give(new Frame(empty[i], null, null, null, width, height));
+            }
         }
     }
 
@@ -96,8 +102,8 @@ final class Peaking {
     }
 
     private final class Worker extends Thread {
-        /** About one second. When more images wait, it is too slow and starts again. */
-        private static final int WAITING = 30;
+        /** About one second, with the empty ones. When more images wait, it is too slow and starts again. */
+        private static final int WAITING = 90;
         private static final int TRIES = 3;
         /** Without images for this long, the decoder is given back to the phone. */
         private static final int IDLE_MS = 2000;

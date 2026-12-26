@@ -64,7 +64,7 @@ Greet the camera once, and say goodbye. An NX3000 that was greeted twice in a fe
 - `POST /smp_4_` runs an action, with a usual SOAP envelope and `SOAPACTION: "urn:schemas-upnp-org:service:ContentDirectory:1#<action>"` (seen).
 - `SUBSCRIBE /smp_5_` gives events, as usual with UPnP. The first one holds every variable, `NULL` for most (seen). The answer says how long the subscription lasts; ask again with its `SID` before the end.
 - Error 501, "Action Failed": the camera could not do it (seen).
-- An NX3000 can leave during a focus, or up to 0.3 s after it (seen ten times, three of them with the existing app). With this app it left after 7 of 36 difficult focuses, that failed or took more than 1.2 s, and after none of the 42 easy ones. Why is not known. The Wi-Fi was strong. Its AF lamp was not ruled out. It says `ssdp:byebye`, and its services answer 404 at once. It tells `CurrentMode` = `IDLE` 1 to 2 s later, does not answer any more after 3 s, and its screen says that the device is disconnected (told by its owner). The phone only notices 4 to 15 s after the goodbye that the network is closed (seen).
+- An NX3000 can leave during a focus, or up to 0.3 s after it (seen eleven times, three of them with the existing app). With this app it left after 8 of 55 difficult focuses, that failed or took more than 1.2 s, and after none of the 47 easy ones. Why is not known. The Wi-Fi was strong, and its AF lamp was turned off. It says `ssdp:byebye`, and its services answer 404 at once. It tells `CurrentMode` = `IDLE` 1 to 2 s later, does not answer any more after 3 s, and its screen says that the device is disconnected (told by its owner). The phone only notices 4 to 15 s after the goodbye that the network is closed (seen).
 - It cannot be asked to stay: greeted at once, with every connection left open, its server for the modes still answers `RVF` for a second, but its services never come back (tried three times). A client can leave the network, look for it until the mode is started again, greet the camera and choose the same settings, as it starts with its first ones (seen, twice).
 - Do not choose settings while the live view opens. Once `SetDialMode` was sent at that moment, and no image ever came in that session (seen). Wait for the first image.
 - Its manual gives other reasons to leave: a weak Wi-Fi, a call on the phone, or about 3 minutes without doing anything.
@@ -124,6 +124,8 @@ Events carry the same values: `RVF_SHUTTER_SPEED_SETUP_VALUE`, `RVF_APERTURE_SET
 
 The first image has its headers twice: units 7, 8, 7, 8, 5 (seen). A decoder believes the last ones, so a change has to be made in both.
 
+The software decoder of Android 7 always keeps two images, 67 ms, and that of recent versions one, whatever the headers promise (measured with their source code). It gives an image out once two more pictures came. A picture that copies the last one, that no other refers to, and that is 18 bytes long does as well. The decoder then needs more memory: it takes it from the number of reference frames in the header.
+
 The image has black bars when the photo is not 4:3. `RatioOffset` gives their size for each ratio, 28 lines at the top and at the bottom for 3:2 (seen).
 
 After the first image, `ReleaseSelfTimer` with `RELEASETIMER` = `0`. An NX3000 answers 501, as there is nothing to release (seen).
@@ -137,7 +139,7 @@ Do not open or close the stream while the camera takes a photo: it blocks an NX1
 - `MULTIAF`: the camera chooses. Answers `AFEXTEND_OK` (seen), a list of zones, or `AFFAIL`.
 - `ReleaseSelfTimer` = `0` lets go of the focus (seen after each of them).
 - `Shot` takes the photo. It answers with its address in `AFSHOTRESULT`, for example `http://192.168.107.1:7679/DCIM/101PHOTO/SAM_8842.JPG`, and with the number of photos left. The address of a RAW file is always refused with 400 (seen).
-- `ShotWithGPS` is declared too by an NX3000, with `GPSINFO` as its argument (seen), a free text. How to write a position there is not known: `UNKNOWN` is the only value ever seen, with `GetInfomation`.
+- `ShotWithGPS` is declared too by an NX3000, with `GPSINFO` as its argument (seen), a free text without any rule in `/smp_3_` (seen). How to write a position there is not known: `UNKNOWN` is the only value ever seen, with `GetInfomation`.
 - Burst: `StartShot` once in focus, `StopShot` when the button is let go. The argument `DriveValue` stays empty.
 - Self-timer: the phone counts, then sends `Shot`.
 - Movie: `StartRecord` and `StopRecord`. The existing client first sends `ReleaseSelfTimer` and `SetStreamQuality`, and opens the live view again.

@@ -17,6 +17,7 @@ import io.github.ahhj93.nxmanualremote.cam.Camera;
 import io.github.ahhj93.nxmanualremote.cam.H264;
 import io.github.ahhj93.nxmanualremote.cam.Http;
 import io.github.ahhj93.nxmanualremote.cam.Late;
+import io.github.ahhj93.nxmanualremote.cam.Nudge;
 import java.io.BufferedInputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -31,7 +32,8 @@ import java.util.Arrays;
  * as soon as it is decoded, and only the newest one.
  *
  * Decoders like to keep images back. The stream is changed to tell them not to, and when
- * the decoder of the phone still does, the one of Android takes its place.
+ * the decoder of the phone still does, the one of Android takes its place. That one keeps
+ * two images whatever the stream says, so it is nudged: see Nudge.
  */
 final class LivePlayer {
     interface Listener {
@@ -83,12 +85,17 @@ final class LivePlayer {
     private boolean settled;
     /** The stream has images that wait for others: it must not be changed. */
     private boolean untouched;
+    /** What makes the decoder give its images at once, or null. */
+    private Nudge nudge;
+    /** It did not like that. */
+    private boolean plain;
 
     LivePlayer(Context context, Camera camera, Listener listener, Peaking peaking) {
         this.context = context.getApplicationContext();
         this.camera = camera;
         this.listener = listener;
         this.peaking = peaking;
+        plain = Ui.options(context).getBoolean(Ui.PLAIN, false);
         String known = Ui.options(context).getString(Ui.DECODER, "?");
         if (!known.equals("?")) {
             name = known.length() == 0 ? null : known;
@@ -271,10 +278,11 @@ final class LivePlayer {
 
         final Late behind = new Late();
         private final int[] waits = new int[WINDOW];
-        private int n, gaps;
+        private int n, gaps, complete;
         private long last, firstGap;
 
-        void image() {
+        void image(boolean alone) {
+            complete += alone ? 1 : 0;
             long now = System.nanoTime();
             int ms = (int) ((now - last) / 1000000);
             boolean calm = last > 0 && allowed && (shotAt == 0 || now - shotAt > SOON_MS * 1000000L);
@@ -290,7 +298,8 @@ final class LivePlayer {
                 int[] sorted = waits.clone();
                 Arrays.sort(sorted);
                 Journal.d("live: received every " + sorted[WINDOW / 2] + " ms, 95% " + sorted[WINDOW * 95 / 100] + ", worst " + sorted[WINDOW - 1]
-                        + ", waiting " + behind.average() + " ms");
+                        + ", waiting " + behind.average() + " ms, " + complete + " complete");
+                complete = 0;
             }
             if (ms < GAP_MS) {
                 return;
@@ -331,9 +340,10 @@ final class LivePlayer {
                     size(avi.width(), avi.height());
                     started = true;
                 }
-                flow.image();
+                boolean alone = alone(avi.data(), len);
+                flow.image(alone);
                 boolean skipping = flow.behind.skips();
-                boolean show = flow.behind.take(len, in.available(), alone(avi.data(), len));
+                boolean show = flow.behind.take(len, in.available(), alone);
                 late = flow.behind.ms();
                 if (!show && !skipping) {
                     Journal.d("live: " + late + " ms behind, goes on with the newest image");
@@ -366,6 +376,11 @@ final class LivePlayer {
         }
         byte[] sps = H264.unit(d, len, H264.SPS);
         if (decoder != null && (decoder.failed || decoder.turned != rotation)) {
+            if (decoder.failed && nudge != null && !plain && decoder.stopped()) {
+                Journal.d("live: goes on without empty images");
+                plain = true;
+                Ui.options(context).edit().putBoolean(Ui.PLAIN, true).apply();
+            }
             drop();
         }
         if (decoder == null) {
@@ -376,6 +391,7 @@ final class LivePlayer {
                 return; // a decoder can only start there
             }
             decoder = new Decoder(sps, H264.unit(d, len, H264.PPS));
+            nudge = decoder.nudged ? Nudge.of(sps, H264.unit(d, len, H264.PPS)) : null;
         }
         if (!untouched && H264.waits(d, len)) {
             Journal.d("live: some images wait for others");
@@ -384,12 +400,20 @@ final class LivePlayer {
             return;
         }
         if (sps != null && !untouched) {
-            sps = H264.live(sps);
+            sps = H264.live(sps, nudge != null);
             d = H264.replace(d, len, sps);
             len = d.length;
         }
-        peaking.feed(d, len, sps, sps == null ? null : H264.unit(d, len, H264.PPS), width, height);
+        byte[][] empty = nudge == null ? null : nudge.after(d, len);
+        peaking.feed(d, len, sps, sps == null ? null : H264.unit(d, len, H264.PPS), width, height, empty);
         decoder.feed(d, len, sps != null);
+        for (int i = 0; empty != null && i < empty.length && !decoder.failed; i++) {
+            decoder.nudge(empty[i], i);
+        }
+    }
+
+    static boolean android(String decoder) {
+        return Arrays.asList(ANDROID_DECODERS).contains(decoder);
     }
 
     static ByteBuffer unit(byte[] u) {
@@ -460,6 +484,9 @@ final class LivePlayer {
 
     private final class Decoder {
         private static final int WINDOW = 60;
+        /** Time between two images, for the decoder. The empty ones have a time of their own. */
+        private static final long FRAME_US = 33333, EMPTY_US = 11111;
+        private static final int SILENT = 30;
 
         private final MediaCodec codec;
         private final Thread out;
@@ -470,15 +497,15 @@ final class LivePlayer {
         private volatile int drawn;
         private volatile boolean closing;
         volatile boolean failed;
+        private volatile boolean broke;
+        /** The number of the last image that came out. */
+        private volatile long last;
+        final boolean nudged;
         final int turned = rotation;
         private long since;
 
         Decoder(byte[] sps, byte[] pps) throws IOException {
             MediaFormat f = MediaFormat.createVideoFormat("video/avc", width, height);
-            f.setByteBuffer("csd-0", unit(untouched ? sps : H264.live(sps)));
-            if (pps != null) {
-                f.setByteBuffer("csd-1", unit(pps));
-            }
             f.setInteger("rotation-degrees", turned);
             if (Build.VERSION.SDK_INT >= 23) {
                 f.setInteger("priority", 0);
@@ -497,6 +524,11 @@ final class LivePlayer {
                 }
             }
             codec = m == null ? MediaCodec.createDecoderByType("video/avc") : m;
+            nudged = !untouched && !plain && android(codec.getName()) && Nudge.of(sps, pps) != null;
+            f.setByteBuffer("csd-0", unit(untouched ? sps : H264.live(sps, nudged)));
+            if (pps != null) {
+                f.setByteBuffer("csd-1", unit(pps));
+            }
             try {
                 codec.configure(f, surface, null, 0);
                 codec.start();
@@ -504,7 +536,7 @@ final class LivePlayer {
                 codec.release();
                 throw e;
             }
-            Journal.d("live: decoder " + codec.getName() + ", turned by " + turned);
+            Journal.d("live: decoder " + codec.getName() + ", turned by " + turned + (nudged ? ", with empty images" : ""));
             out = new Thread("live out") {
                 @Override
                 public void run() {
@@ -513,12 +545,36 @@ final class LivePlayer {
                     } catch (RuntimeException e) {
                         if (!closing) {
                             Journal.e("decoder", e);
+                            broke = true;
                             failed = true;
                         }
                     }
                 }
             };
             out.start();
+        }
+
+        /** An image that only makes the ones before it come out. n: which one. */
+        void nudge(byte[] d, int n) {
+            try {
+                int i = codec.dequeueInputBuffer(20000);
+                if (i < 0) {
+                    return;
+                }
+                ByteBuffer b = codec.getInputBuffer(i);
+                b.clear();
+                b.put(d);
+                codec.queueInputBuffer(i, 0, d.length, (fed - 1) * FRAME_US + (n + 1) * EMPTY_US, 0);
+            } catch (IllegalStateException e) {
+                Journal.e("decoder", e);
+                broke = true;
+                failed = true;
+            }
+        }
+
+        /** Whether it broke, or images go in and none comes out. */
+        boolean stopped() {
+            return broke || fed - last > SILENT;
         }
 
         void feed(byte[] d, int len, boolean key) {
@@ -542,14 +598,19 @@ final class LivePlayer {
                 }
                 b.put(d, 0, len);
                 given[fed & 255] = System.nanoTime();
-                codec.queueInputBuffer(i, 0, len, fed * 33333L, key ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0);
+                codec.queueInputBuffer(i, 0, len, fed * FRAME_US, key ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0);
                 fed++;
+                if (nudged && stopped()) {
+                    failed = true;
+                    return;
+                }
                 if (fed == 45 && drawn == 0) {
                     Journal.d("live: no image out of " + fed);
                     other(Integer.MAX_VALUE);
                 }
             } catch (IllegalStateException e) {
                 Journal.e("decoder", e);
+                broke = true;
                 failed = true;
                 if (drawn == 0) {
                     other(Integer.MAX_VALUE);
@@ -563,12 +624,15 @@ final class LivePlayer {
             while (!closing) {
                 // with one image in hand, only look whether a newer one is there
                 int i = codec.dequeueOutputBuffer(info, held < 0 ? 100000 : 0);
-                if (i >= 0) {
+                if (i >= 0 && nudged && info.presentationTimeUs % FRAME_US != 0) {
+                    codec.releaseOutputBuffer(i, false); // an empty one shows the same again
+                } else if (i >= 0) {
                     if (held >= 0) {
                         codec.releaseOutputBuffer(held, false);
                     }
                     held = i;
-                    long number = (info.presentationTimeUs + 16666) / 33333;
+                    long number = (info.presentationTimeUs + FRAME_US / 2) / FRAME_US;
+                    last = number;
                     delay((int) ((System.nanoTime() - given[(int) (number & 255)]) / 1000000));
                 } else if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     MediaFormat f = codec.getOutputFormat();

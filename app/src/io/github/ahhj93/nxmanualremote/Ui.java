@@ -37,7 +37,7 @@ final class Ui {
     static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
     // options
-    static final String REVIEW = "review", GRID = "grid", VOLUME = "volume", DECODER = "live decoder", PEAKING = "peaking", PLACE = "place";
+    static final String REVIEW = "review", GRID = "grid", VOLUME = "volume", DECODER = "live decoder", PLAIN = "live plain", PEAKING = "peaking", PLACE = "place";
     /** Not kept: the viewfinder always starts with the whole image. */
     static final String MAGNIFIER = "magnifier";
 

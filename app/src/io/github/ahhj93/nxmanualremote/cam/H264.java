@@ -12,6 +12,8 @@ import java.util.Arrays;
  */
 public final class H264 {
     public static final int SLICE = 1, KEY = 5, SPS = 7, PPS = 8;
+    /** The most images that a decoder can keep to make others from. */
+    static final int ROOM = 16;
 
     private H264() {
     }
@@ -81,8 +83,13 @@ public final class H264 {
 
     /** The same header with the promise that no image has to wait. The header itself when it is not understood. */
     public static byte[] live(byte[] sps) {
+        return live(sps, false);
+    }
+
+    /** roomy: a decoder also takes as much memory as it can, which Nudge needs. */
+    public static byte[] live(byte[] sps, boolean roomy) {
         try {
-            byte[] out = rewrite(sps);
+            byte[] out = rewrite(sps, roomy);
             return out == null ? sps : out;
         } catch (RuntimeException e) {
             Log.d("SPS: " + e);
@@ -90,14 +97,21 @@ public final class H264 {
         }
     }
 
-    private static byte[] rewrite(byte[] sps) {
+    /** These profiles tell more about the colors. */
+    static boolean high(int profile) {
+        return profile == 100 || profile == 110 || profile == 122 || profile == 244 || profile == 44 || profile == 83
+                || profile == 86 || profile == 118 || profile == 128;
+    }
+
+    private static byte[] rewrite(byte[] sps, boolean roomy) {
         Bits in = new Bits(unescape(sps, 1));
         Writer out = new Writer();
         int profile = in.copy(out, 8);
-        in.copy(out, 16);
+        in.copy(out, 8);
+        int level = in.read(8);
+        out.write(roomy ? 51 : level, 8); // the lower ones do not allow that much memory
         in.copyUe(out);
-        if (profile == 100 || profile == 110 || profile == 122 || profile == 244 || profile == 44 || profile == 83
-                || profile == 86 || profile == 118 || profile == 128) {
+        if (high(profile)) {
             int chroma = in.copyUe(out);
             if (chroma == 3) {
                 in.copy(out, 1);
@@ -121,7 +135,11 @@ public final class H264 {
                 in.copyUe(out);
             }
         }
-        int references = in.copyUe(out);
+        int references = in.ue();
+        if (roomy) {
+            references = ROOM;
+        }
+        out.ue(references);
         in.copy(out, 1);
         in.copyUe(out);
         in.copyUe(out);
@@ -204,7 +222,7 @@ public final class H264 {
     }
 
     /** Without the 3 that keeps two zeros from looking like a start code. */
-    private static byte[] unescape(byte[] d, int from) {
+    static byte[] unescape(byte[] d, int from) {
         byte[] out = new byte[d.length];
         int n = 0;
         int zeros = 0;
@@ -219,7 +237,7 @@ public final class H264 {
         return Arrays.copyOf(out, n);
     }
 
-    private static byte[] escape(byte first, byte[] d) {
+    static byte[] escape(byte first, byte[] d) {
         byte[] out = new byte[d.length * 3 / 2 + 2];
         int n = 0;
         out[n++] = first;
@@ -235,7 +253,7 @@ public final class H264 {
         return Arrays.copyOf(out, n);
     }
 
-    private static final class Bits {
+    static final class Bits {
         private final byte[] d;
         private int at;
 
@@ -274,7 +292,7 @@ public final class H264 {
         }
     }
 
-    private static final class Writer {
+    static final class Writer {
         private byte[] d = new byte[64];
         private int at;
 

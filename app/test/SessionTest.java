@@ -8,6 +8,7 @@ import io.github.ahhj93.nxmanualremote.cam.H264;
 import io.github.ahhj93.nxmanualremote.cam.Http;
 import io.github.ahhj93.nxmanualremote.cam.Late;
 import io.github.ahhj93.nxmanualremote.cam.Log;
+import io.github.ahhj93.nxmanualremote.cam.Nudge;
 import io.github.ahhj93.nxmanualremote.cam.Peaks;
 import io.github.ahhj93.nxmanualremote.cam.Photo;
 import io.github.ahhj93.nxmanualremote.cam.Places;
@@ -285,6 +286,7 @@ public final class SessionTest implements Camera.Listener {
         check("no compensation in M", !state.available(Setting.EV));
         check("bars of 3:2", state.bars()[0] == 0 && state.bars()[1] == 28);
         liveView();
+        nudged();
 
         set(Setting.ISO, "1600");
         set(Setting.SHUTTER, "1/60");
@@ -595,6 +597,62 @@ public final class SessionTest implements Camera.Listener {
         check("an edge: " + edge[0], edge[0] > 100);
         check("without the black bars", Aim.look(p, 160, 120, new float[] {0.6f, 0, 0.62f, 1}, 0.62f, 0.5f)[0] == 0);
         check("in a corner", Aim.look(p, 160, 120, whole, 0, 1)[0] < Aim.POOR && Aim.look(p, 160, 120, whole, 1.2f, -0.3f)[0] <= 255);
+    }
+
+    /** Empty images between those of the camera: another decoder must show the same, each image several times. */
+    private static void nudged() throws Exception {
+        String[] at = camera.stream();
+        Socket s = Http.open(at[0], Integer.parseInt(at[1]), 5000);
+        s.getOutputStream().write(Http.bytes("GET " + at[2] + " HTTP/1.0\r\n\r\n"));
+        InputStream in = new BufferedInputStream(s.getInputStream());
+        Http.readHead(in);
+        AviReader avi = new AviReader(in);
+        java.io.File before = new java.io.File("build/test/before.h264");
+        java.io.File after = new java.io.File("build/test/after.h264");
+        java.io.OutputStream a = new java.io.FileOutputStream(before);
+        java.io.OutputStream b = new java.io.FileOutputStream(after);
+        Nudge nudge = null;
+        List<Integer> times = new ArrayList<Integer>();
+        for (int i = 0; i < 50; i++) {
+            int len = avi.next();
+            a.write(avi.data(), 0, len);
+            byte[] d = java.util.Arrays.copyOf(avi.data(), len);
+            byte[] sps = H264.unit(d, len, H264.SPS);
+            if (sps != null) {
+                sps = H264.live(sps, true);
+                d = H264.replace(d, len, sps);
+                nudge = nudge == null ? Nudge.of(sps, H264.unit(d, d.length, H264.PPS)) : nudge;
+            }
+            b.write(d);
+            byte[][] more = nudge.after(d, d.length);
+            for (byte[] m : more) {
+                b.write(m);
+            }
+            times.add(1 + more.length);
+        }
+        a.close();
+        b.close();
+        s.close();
+        List<String> once = sums(before);
+        List<String> wanted = new ArrayList<String>();
+        for (int i = 0; i < once.size(); i++) {
+            wanted.addAll(Collections.nCopies(times.get(i), once.get(i)));
+        }
+        check("empty images change nothing: " + once.size() + " and " + wanted.size(), once.size() == 50 && times.contains(3) && times.contains(2) && sums(after).equals(wanted));
+        check("too special", Nudge.of(new byte[] {0x67, 77, 0}, null) == null && nudge.after(new byte[] {0, 0, 1, 9, 48}, 5) == null);
+    }
+
+    /** What ffmpeg makes of each image of a stream. */
+    private static List<String> sums(java.io.File f) throws Exception {
+        Process p = new ProcessBuilder("ffmpeg", "-v", "error", "-f", "h264", "-i", f.getPath(), "-fps_mode", "passthrough", "-f", "framemd5", "-").redirectErrorStream(true).start();
+        List<String> all = new ArrayList<String>();
+        java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
+        for (String l = r.readLine(); l != null; l = r.readLine()) {
+            if (!l.startsWith("#")) {
+                all.add(l.substring(l.lastIndexOf(',') + 1).trim());
+            }
+        }
+        return all;
     }
 
     private static void liveView() throws Exception {
