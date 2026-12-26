@@ -21,7 +21,7 @@ _Version 1.0.0 in a simulator, with a fake camera. The landscapes are drawn._
 
 - Live view with the mode, shutter speed, aperture, exposure scale and ISO always on screen, and a touch dial to change them.
 - White balance, metering, drive, quality, size, flash, AF and storage in tiles, when the camera can set them from the phone.
-- Focus peaking: what is in focus is outlined in red, to focus by hand.
+- To focus by hand: what is in focus is outlined in red (focus peaking), and the live view can be enlarged.
 - Touch focus, photos, bursts, self-timer, movies and power zoom. Each photo is shown after it is taken.
 - Copies photos and movies from the card, chosen on the phone or on the camera.
 - Goes from the viewfinder to the photos on the card and back with a button, on the cameras that can do it.

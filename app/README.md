@@ -11,6 +11,7 @@ One button connects, and the app opens the screen for the mode chosen on the cam
 - Mode, shutter speed, aperture, compensation or exposure level, ISO, white balance, metering, drive, quality, size, flash, AF and storage.
 - Touch focus, photo, burst, self-timer with a countdown on the phone, movies, power zoom. The volume keys also work as a release button.
 - Focus peaking: the contours in focus are drawn in red over the live view, more or less of them as chosen on the Peaking tile. It helps to focus by hand, and shows where the autofocus went.
+- Magnifier: the Magnify tile enlarges the live view two or four times, around the focus point. Two fingers do the same, one finger moves the image. With the lens in manual focus, a tap enlarges what it touches and another one goes back. The release button shows the whole image again.
 - Shows each photo after it is taken. With the Storage tile on "Phone and camera" it is also saved in `Pictures/NX Manual Remote`.
 - Copies photos and movies from the card: choose them on the phone, all at once or only the new ones, or on the camera, which then sends them. What is already on the phone is marked.
 - Goes from the viewfinder to the photos on the card and back with a button, without touching the camera, when the camera knows how to change its mode.
@@ -34,7 +35,7 @@ This table says what the app expects, from the notes. See the status below.
 
 **Tried by one user**, with a Samsung NX3000 and an Energizer Power Max P600S (Android 7.1.1): the connection, the live view at 28 images per second, touch focus, the mode, the flash, photos in RAW + JPEG and their copy to the phone, a live view that stays smooth after a photo, the copy of photos from the card, and the button that goes from one screen to the other.
 
-Focus peaking is new in version 1.1.0 and was not tried with a real camera yet. The live view has 640 x 480 pixels: a contour can look sharp there and be slightly out of focus in the photo.
+Focus peaking and the magnifier are new in version 1.1.0 and were not tried with a real camera yet. The live view has 640 x 480 pixels: a contour can look sharp there and be slightly out of focus in the photo. The camera has no command to enlarge it, so the magnifier shows the same pixels larger, without more detail.
 
 The rest was tried in a home-made simulator, against fake cameras that follow the notes: an NX3000, an NX1000 and a WB250F, and an NX300 for the copy. What an old camera really does is the least certain. Reports are welcome in the issues, with the journal of the app.
 

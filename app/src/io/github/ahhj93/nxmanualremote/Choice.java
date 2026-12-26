@@ -47,6 +47,17 @@ final class Choice {
         }
     }
 
+    /** By how much the live view is enlarged: 1 is not at all. */
+    static Choice magnifier(float zoom) {
+        String name = Ui.tr("Loupe", "Magnify");
+        return zoom == 1 ? icon(Glyph.MAGNIFIER, name) : text(times(zoom), name);
+    }
+
+    static String times(float zoom) {
+        int tenths = Math.round(zoom * 10);
+        return "×" + tenths / 10 + (tenths % 10 == 0 ? "" : (Ui.french() ? "," : ".") + tenths % 10);
+    }
+
     static Choice of(Setting setting, String raw) {
         boolean fr = Ui.french();
         String v = raw == null ? "" : raw.trim();

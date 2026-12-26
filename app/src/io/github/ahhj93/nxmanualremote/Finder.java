@@ -3,8 +3,10 @@ package io.github.ahhj93.nxmanualremote;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Matrix;
 import android.graphics.RectF;
 import android.media.ThumbnailUtils;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -179,24 +181,32 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
     }
 
     @Override
-    public void place(RectF r, RectF photo, int degrees) {
-        peaks.place(r, photo, degrees);
+    public void place(RectF stream, RectF photo, Matrix enlarged, int degrees) {
+        peaks.place(stream, photo, enlarged, degrees);
+        RectF r = new RectF();
+        enlarged.mapRect(r, stream);
         FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) surface.getLayoutParams();
         int left = Math.round(r.left);
         int top = Math.round(r.top);
         int w = Math.round(r.right) - left;
         int h = Math.round(r.bottom) - top;
+        // only what is on the screen grows, not the images behind it
+        final int fixedWidth = Math.round(stream.width());
+        final int fixedHeight = Math.round(stream.height());
         player.turn(degrees);
         if (p.width == w && p.height == h && p.leftMargin == left && p.topMargin == top) {
             return;
         }
         final FrameLayout.LayoutParams q = new FrameLayout.LayoutParams(w, h);
-        q.leftMargin = left;
+        // before Android 7, a new size only counts together with a new place, where 0 and -1 are the same
+        boolean still = Build.VERSION.SDK_INT < 24 && p.leftMargin == left && p.topMargin == top;
+        q.leftMargin = still ? left - 2 : left;
         q.topMargin = top;
         // this is called while the views are being laid out
         main.post(new Runnable() {
             @Override
             public void run() {
+                surface.getHolder().setFixedSize(fixedWidth, fixedHeight);
                 surface.setLayoutParams(q);
                 surface.setVisibility(View.VISIBLE);
             }

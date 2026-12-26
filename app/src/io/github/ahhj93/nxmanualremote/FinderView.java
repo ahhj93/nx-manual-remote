@@ -51,8 +51,11 @@ final class FinderView extends View {
     private static final int STUCK_MS = 15000;
 
     interface Host {
-        /** Where the whole image of the stream goes, bars included, and the photo in it. */
-        void place(RectF stream, RectF photo, int degrees);
+        /**
+         * Where the whole image of the stream goes, bars included, and the photo in it. Then
+         * all is enlarged, and only what stays in the place of the photo is seen.
+         */
+        void place(RectF stream, RectF photo, Matrix enlarged, int degrees);
 
         int[] streamSize();
 
@@ -210,7 +213,148 @@ final class FinderView extends View {
         float ph = (sh - 2 * by) * k;
         pic.set(img.exactCenterX() - pw / 2, img.exactCenterY() - ph / 2, img.exactCenterX() + pw / 2, img.exactCenterY() + ph / 2);
         stream.set(pic.left - bx * k, pic.top - by * k, pic.right + bx * k, pic.bottom + by * k);
-        host.place(stream, pic, degrees);
+        enlarge();
+    }
+
+    // --------------------------------------------------------------------- magnifier
+
+    private static final float MAX_ZOOM = 5, NEARLY = 1.15f;
+
+    /** By how much the image is enlarged, and the middle of what is seen, in parts of the photo. */
+    private float zoom = 1, midX = 0.5f, midY = 0.5f;
+    /** The same when the image was last enlarged, to come back there. */
+    private float keptX = 0.5f, keptY = 0.5f;
+    private final Matrix enlarged = new Matrix();
+    private boolean dragTold;
+
+    /** Shows the image with this zoom. */
+    private void enlarge() {
+        float half = 0.5f / zoom;
+        midX = Math.max(half, Math.min(1 - half, midX));
+        midY = Math.max(half, Math.min(1 - half, midY));
+        enlarged.setTranslate(-pic.left - midX * pic.width(), -pic.top - midY * pic.height());
+        enlarged.postScale(zoom, zoom);
+        enlarged.postTranslate(pic.centerX(), pic.centerY());
+        host.place(stream, pic, enlarged, degrees);
+        invalidate();
+    }
+
+    /** The place in the photo, from 0 to 1, that is under this point of the screen. */
+    private float photoX(float x) {
+        return midX + (x - pic.centerX()) / pic.width() / zoom;
+    }
+
+    private float photoY(float y) {
+        return midY + (y - pic.centerY()) / pic.height() / zoom;
+    }
+
+    /** What was under the first point goes under the second one. */
+    private void magnify(float to, float fromX, float fromY, float toX, float toY) {
+        float x = photoX(fromX);
+        float y = photoY(fromY);
+        zoom = Math.max(1, Math.min(MAX_ZOOM, to));
+        midX = x - (toX - pic.centerX()) / pic.width() / zoom;
+        midY = y - (toY - pic.centerY()) / pic.height() / zoom;
+        enlarge();
+    }
+
+    private void wholeImage() {
+        if (zoom != 1) {
+            keptX = midX;
+            keptY = midY;
+            zoom = 1;
+            enlarge();
+        }
+    }
+
+    /** Once, twice, four times, and once again. */
+    private void nextZoom() {
+        if (zoom >= 4) {
+            wholeImage();
+            return;
+        }
+        if (zoom == 1) {
+            boolean point = !state.manualFocus() && pointed();
+            midX = point ? focusX() : keptX;
+            midY = point ? focusY() : keptY;
+        }
+        zoom = zoom < 2 ? 2 : 4;
+        enlarge();
+        if (!dragTold) {
+            dragTold = true;
+            say(Ui.tr("Glisse sur l'image pour la déplacer", "Drag the image to move it"));
+        }
+    }
+
+    /** Where the camera focuses, in the photo as it is shown. */
+    private float focusX() {
+        float a = cam.focusX() / 100f;
+        float b = cam.focusY() / 100f;
+        return degrees == 90 ? 1 - b : degrees == 270 ? b : degrees == 180 ? 1 - a : a;
+    }
+
+    private float focusY() {
+        float a = cam.focusX() / 100f;
+        float b = cam.focusY() / 100f;
+        return degrees == 90 ? a : degrees == 270 ? 1 - a : degrees == 180 ? 1 - b : b;
+    }
+
+    /** Which part of the photo is seen, in a corner. */
+    private void drawMap(Canvas c) {
+        float mw = 60 * u;
+        float mh = mw * pic.height() / pic.width();
+        if (mh > 60 * u) {
+            mw *= 60 * u / mh;
+            mh = 60 * u;
+        }
+        float left = land ? Math.max(pic.left, img.left + (showSettings() ? columns() : 0)) + 8 * u : pic.left + 8 * u;
+        float bottom = (land && showExposure() ? h - bar : pic.bottom) - 8 * u;
+        tmp.set(left, bottom - mh, left + mw, bottom);
+        box(c, tmp, DENSE, 0);
+        frame(c, tmp, 0xB0FFFFFF, 1.1f * u, 0);
+        float half = 0.5f / zoom;
+        tmp.set(left + (midX - half) * mw, bottom - mh + (midY - half) * mh, left + (midX + half) * mw, bottom - mh + (midY + half) * mh);
+        frame(c, tmp, ORANGE, 1.8f * u, 0);
+        tmp.set(left + mw + 5 * u, bottom - 20 * u, left + mw + 45 * u, bottom);
+        box(c, tmp, DENSE, 3 * u);
+        put(c, Choice.times(zoom), tmp.centerX(), tmp.centerY(), 14 * u, WHITE, 36 * u);
+    }
+
+    // The fingers on the image: their middle and how far they are from it.
+    private boolean dragged;
+    private float handX, handY, handSpan;
+    private int hands;
+
+    private void hold(MotionEvent e) {
+        int gone = e.getActionMasked() == MotionEvent.ACTION_POINTER_UP ? e.getActionIndex() : -1;
+        hands = e.getPointerCount() - (gone < 0 ? 0 : 1);
+        handX = 0;
+        handY = 0;
+        handSpan = 0;
+        for (int i = 0; i < e.getPointerCount(); i++) {
+            handX += i == gone ? 0 : e.getX(i) / hands;
+            handY += i == gone ? 0 : e.getY(i) / hands;
+        }
+        for (int i = 0; i < e.getPointerCount(); i++) {
+            handSpan += i == gone ? 0 : (float) Math.hypot(e.getX(i) - handX, e.getY(i) - handY) / hands;
+        }
+    }
+
+    private void dragImage(MotionEvent e) {
+        if (!dragged) {
+            if (zoom == 1 || Math.hypot(e.getX() - downX, e.getY() - downY) < 8 * d) {
+                return;
+            }
+            dragged = true;
+            closeAll();
+            hold(e);
+            return;
+        }
+        float x = handX;
+        float y = handY;
+        float span = handSpan;
+        hold(e);
+        magnify(hands > 1 && span > 4 * d ? zoom * handSpan / span : zoom, x, y, handX, handY);
     }
 
     /** Width of a column of settings over the image, with its margins. */
@@ -391,6 +535,7 @@ final class FinderView extends View {
         new Icon(Setting.AREA, Ui.tr("Zone AF", "AF area")),
         new Icon(Setting.TOUCH, Ui.tr("AF tactile", "Touch AF")),
         new Icon(Ui.PEAKING, "Peaking"),
+        new Icon(Ui.MAGNIFIER, Ui.tr("Loupe", "Magnify")),
         new Icon(Setting.DRIVE, Ui.tr("Acquisition", "Drive")),
         new Icon(Setting.METERING, Ui.tr("Mesure", "Metering")),
         new Icon(Setting.QUALITY, Ui.tr("Qualité", "Quality")),
@@ -424,6 +569,11 @@ final class FinderView extends View {
         int turn = side == 'L' ? 270 : side == 'R' ? 90 : side == 'U' ? 180 : 0;
         int[] b = state.bars();
         if (turn != degrees || b[0] != bars[0] || b[1] != bars[1] || zooms() != zoomed) {
+            if (turn != degrees) {
+                zoom = 1;
+                keptX = 0.5f;
+                keptY = 0.5f;
+            }
             degrees = turn;
             bars = b;
             zoomed = zooms();
@@ -440,8 +590,8 @@ final class FinderView extends View {
         }
         if (cam.phase() != Camera.Phase.READY) {
             closeDial();
-            strip = null;
-        } else if (strip != null && !available(strip.icon)) {
+        }
+        if (strip != null && !(usable(strip.icon) && available(strip.icon))) {
             strip = null;
         }
         if (host.live()) {
@@ -484,6 +634,11 @@ final class FinderView extends View {
         return p == Camera.Phase.READY || p == Camera.Phase.FOCUSING || p == Camera.Phase.FOCUSED || p == Camera.Phase.SHOOTING;
     }
 
+    /** What helps to focus also works during a movie: the camera has nothing to do with it. */
+    private boolean usable(Icon i) {
+        return idle() || cam.phase() == Camera.Phase.RECORDING && (i.option.equals(Ui.PEAKING) || i.option.equals(Ui.MAGNIFIER));
+    }
+
     private boolean available(Icon i) {
         return i.id == null || state.available(i.id);
     }
@@ -497,6 +652,8 @@ final class FinderView extends View {
             invalidate();
         } else if (dialId != null) {
             closeDial();
+        } else if (zoom > 1) {
+            wholeImage();
         } else {
             return false;
         }
@@ -807,7 +964,13 @@ final class FinderView extends View {
         c.drawRect(0, pic.top, pic.left, pic.bottom, fill);
         c.drawRect(pic.right, pic.top, w, pic.bottom, fill);
 
+        c.save();
+        c.clipRect(pic);
         drawImageMarks(c);
+        c.restore();
+        if (zoom > 1) {
+            drawMap(c);
+        }
         if (land && strip != null) {
             fill.setColor(0x50000000);
             c.drawRect(img, fill);
@@ -842,7 +1005,7 @@ final class FinderView extends View {
 
     /** Thirds and focus frame. */
     private void drawImageMarks(Canvas c) {
-        if (Ui.on(getContext(), Ui.GRID)) {
+        if (Ui.on(getContext(), Ui.GRID) && zoom == 1) {
             stroke.setColor(0x70FFFFFF);
             stroke.setStrokeWidth(Math.max(1f, 0.7f * u));
             for (int i = 1; i < 3; i++) {
@@ -871,23 +1034,25 @@ final class FinderView extends View {
             hw = pic.width() * 0.3f;
             hh = pic.height() * 0.3f;
         } else {
-            float a = cam.focusX() / 100f;
-            float b = cam.focusY() / 100f;
-            float x = degrees == 90 ? 1 - b : degrees == 270 ? b : degrees == 180 ? 1 - a : a;
-            float y = degrees == 90 ? a : degrees == 270 ? 1 - a : degrees == 180 ? 1 - b : b;
             if (degrees % 180 != 0) {
                 float t = hw;
                 hw = hh;
                 hh = t;
             }
-            cx = Math.max(pic.left + hw, Math.min(pic.right - hw, pic.left + x * pic.width()));
-            cy = Math.max(pic.top + hh, Math.min(pic.bottom - hh, pic.top + y * pic.height()));
+            cx = Math.max(pic.left + hw, Math.min(pic.right - hw, pic.left + focusX() * pic.width()));
+            cy = Math.max(pic.top + hh, Math.min(pic.bottom - hh, pic.top + focusY() * pic.height()));
         }
+        tmp.set(cx - hw, cy - hh, cx + hw, cy + hh);
+        enlarged.mapRect(tmp);
+        cx = tmp.centerX();
+        cy = tmp.centerY();
+        hw = tmp.width() / 2;
+        hh = tmp.height() / 2;
         // a dark line under it keeps it visible on a bright image
         for (int pass = 0; pass < 2; pass++) {
             stroke.setColor(pass == 0 ? 0x80000000 : color);
             stroke.setStrokeWidth((pass == 0 ? 3.4f : 1.8f) * u);
-            float s = Math.min(hw, hh) * 0.55f;
+            float s = Math.min(Math.min(hw, hh) * 0.55f, 16 * u);
             for (int i = 0; i < 4; i++) {
                 float sx = i % 2 == 0 ? -1 : 1;
                 float sy = i < 2 ? -1 : 1;
@@ -1085,9 +1250,10 @@ final class FinderView extends View {
     private void drawIcon(Canvas c, Icon i) {
         boolean off = i.option.equals(Ui.PEAKING) ? host.peaking() == 0 : i.option.equals(Ui.REVIEW) && !Ui.on(getContext(), Ui.REVIEW);
         Choice v = i.option.equals(Ui.PEAKING) ? Choice.icon(off ? Glyph.PEAKING_OFF : Glyph.PEAKING, i.label)
+                : i.option.equals(Ui.MAGNIFIER) ? Choice.magnifier(zoom)
                 : i.option.equals(Ui.REVIEW) ? Choice.icon(off ? Glyph.PHOTO_OFF : Glyph.PHOTO, i.label) : Choice.of(i.id, cam.value(i.id));
-        boolean on = calm() && available(i);
-        boolean open = strip != null && strip.icon == i;
+        boolean on = (calm() || usable(i)) && available(i);
+        boolean open = strip != null && strip.icon == i || i.option.equals(Ui.MAGNIFIER) && zoom > 1;
         boolean label = !land && i.r.height() >= 46 * u && i.r.width() >= 44 * u;
         box(c, i.r, touched == i ? Ui.PRESSED : land ? GLASS : Ui.TILE, 4 * u);
         drawChoice(c, v, i.r.centerX(), i.r.centerY() - (label ? 7 * u : 0), i.r.width(), open ? ORANGE : !on || off ? DIM : WHITE);
@@ -1444,7 +1610,7 @@ final class FinderView extends View {
             } else if (action == MotionEvent.ACTION_UP) {
                 int i = down;
                 down = -1;
-                if (i >= 0 && i == at(x, y) && idle()) {
+                if (i >= 0 && i == at(x, y) && usable(icon)) {
                     playSoundEffect(SoundEffectConstants.CLICK);
                     choose(values.get(i));
                     strip = null;
@@ -1522,6 +1688,15 @@ final class FinderView extends View {
             case MotionEvent.ACTION_MOVE:
                 if (touched == DIAL && dialDrag) {
                     drag(e, x);
+                } else if (touched == IMAGE) {
+                    dragImage(e);
+                }
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+            case MotionEvent.ACTION_POINTER_UP:
+                if (touched == IMAGE) {
+                    dragged = true;
+                    hold(e);
                 }
                 break;
             case MotionEvent.ACTION_UP:
@@ -1540,6 +1715,7 @@ final class FinderView extends View {
     private void down(MotionEvent e, float x, float y) {
         touched = at(x, y);
         longDone = false;
+        dragged = false;
         downX = x;
         downY = y;
         if (review != null && touched != REVIEW) {
@@ -1608,6 +1784,10 @@ final class FinderView extends View {
             letGo(done && near(shutter, x, y, 40 * d));
         } else if (t == zoomIn || t == zoomOut) {
             cam.zoom(t == zoomIn, false);
+        } else if (t == IMAGE && dragged) {
+            if (zoom < NEARLY) {
+                wholeImage();
+            }
         } else if (longDone || !same) {
             return;
         } else if (t == record) {
@@ -1685,7 +1865,7 @@ final class FinderView extends View {
     private void touchIcon(Icon i) {
         boolean was = strip != null && strip.icon == i;
         closeAll();
-        if (!idle()) {
+        if (!usable(i)) {
             return;
         }
         playSoundEffect(SoundEffectConstants.CLICK);
@@ -1693,6 +1873,8 @@ final class FinderView extends View {
             boolean on = !Ui.on(getContext(), Ui.REVIEW);
             Ui.turn(getContext(), Ui.REVIEW, on);
             say(on ? Ui.tr("Aperçu après la photo : activé", "Photo review: on") : Ui.tr("Aperçu après la photo : désactivé", "Photo review: off"));
+        } else if (i.option.equals(Ui.MAGNIFIER)) {
+            nextZoom();
         } else if (!was && available(i)) {
             strip = new Strip(i);
         } else if (!was) {
@@ -1701,8 +1883,8 @@ final class FinderView extends View {
     }
 
     private void touchImage(float x, float y) {
-        float a = (x - pic.left) / pic.width();
-        float b = (y - pic.top) / pic.height();
+        float a = photoX(x);
+        float b = photoY(y);
         // back to the image as the camera sees it
         float fx = degrees == 90 ? b : degrees == 270 ? 1 - b : degrees == 180 ? 1 - a : a;
         float fy = degrees == 90 ? 1 - a : degrees == 270 ? a : degrees == 180 ? 1 - b : b;
@@ -1712,7 +1894,12 @@ final class FinderView extends View {
             return;
         }
         if (state.manualFocus()) {
-            say(Ui.tr("L'objectif est en mise au point manuelle", "The lens is in manual focus"));
+            // the lens is turned by hand: a closer look is what helps
+            if (zoom > 1) {
+                wholeImage();
+            } else {
+                magnify(2, x, y, x, y);
+            }
             return;
         }
         if (!pointed()) {
@@ -1745,6 +1932,7 @@ final class FinderView extends View {
             return;
         }
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        wholeImage(); // as it will be in the photo
         cam.wantPhotos(Ui.on(getContext(), Ui.REVIEW) || Link.keeps(cam));
         cam.press();
         refresh();
