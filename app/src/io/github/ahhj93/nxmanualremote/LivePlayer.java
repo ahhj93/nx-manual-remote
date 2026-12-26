@@ -16,6 +16,7 @@ import io.github.ahhj93.nxmanualremote.cam.AviReader;
 import io.github.ahhj93.nxmanualremote.cam.Camera;
 import io.github.ahhj93.nxmanualremote.cam.H264;
 import io.github.ahhj93.nxmanualremote.cam.Http;
+import io.github.ahhj93.nxmanualremote.cam.Late;
 import java.io.BufferedInputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -46,6 +47,8 @@ final class LivePlayer {
     /** Before the first image. */
     private static final int START_MS = 5000;
     private static final int SLOW_MS = 60;
+    /** A decoder can keep more images than it did before. Started again, it often does not. */
+    private static final int STUCK_MS = 200, RESTARTS = 3;
     static final String[] ANDROID_DECODERS = {"OMX.google.h264.decoder", "c2.android.avc.decoder"};
 
     private final Context context;
@@ -70,6 +73,9 @@ final class LivePlayer {
     private volatile boolean started;
     private volatile int width = 640, height = 480;
     private volatile String stats = "";
+    private volatile int late;
+    /** The least time that an image needed in the decoder, and how often it was started again since. */
+    private int best = Integer.MAX_VALUE, restarts;
 
     /** What was learned about the decoders of this phone. */
     private String name;
@@ -263,6 +269,7 @@ final class LivePlayer {
     private final class Flow {
         private static final int WINDOW = 300, GAP_MS = 700, SOON_MS = 1500, WITHIN_MS = 15000, NOTED_MS = 300;
 
+        final Late behind = new Late();
         private final int[] waits = new int[WINDOW];
         private int n, gaps;
         private long last, firstGap;
@@ -282,7 +289,8 @@ final class LivePlayer {
             if (n % WINDOW == 0) {
                 int[] sorted = waits.clone();
                 Arrays.sort(sorted);
-                Journal.d("live: received every " + sorted[WINDOW / 2] + " ms, 95% " + sorted[WINDOW * 95 / 100] + ", worst " + sorted[WINDOW - 1]);
+                Journal.d("live: received every " + sorted[WINDOW / 2] + " ms, 95% " + sorted[WINDOW * 95 / 100] + ", worst " + sorted[WINDOW - 1]
+                        + ", waiting " + behind.average() + " ms");
             }
             if (ms < GAP_MS) {
                 return;
@@ -324,8 +332,16 @@ final class LivePlayer {
                     started = true;
                 }
                 flow.image();
+                boolean skipping = flow.behind.skips();
+                boolean show = flow.behind.take(len, in.available(), alone(avi.data(), len));
+                late = flow.behind.ms();
+                if (!show && !skipping) {
+                    Journal.d("live: " + late + " ms behind, goes on with the newest image");
+                }
                 synchronized (lock) {
-                    if (surface != null) {
+                    if (!show) {
+                        peaking.lost();
+                    } else if (surface != null) {
                         image(avi.data(), len, n);
                     }
                 }
@@ -335,6 +351,11 @@ final class LivePlayer {
             socket = null;
             s.close();
         }
+    }
+
+    /** Whether the image needs no other one. */
+    private static boolean alone(byte[] d, int len) {
+        return (d[0] & 0xFF) == 0xFF && (d[1] & 0xFF) == 0xD8 || H264.unit(d, len, H264.SPS) != null;
     }
 
     /** One image of the stream, with the lock. */
@@ -445,7 +466,7 @@ final class LivePlayer {
         /** When each image was given to the decoder, by its number. */
         private final long[] given = new long[256];
         private final int[] delays = new int[WINDOW];
-        private int fed, measured;
+        private int fed, measured, stuck;
         private volatile int drawn;
         private volatile boolean closing;
         volatile boolean failed;
@@ -576,13 +597,14 @@ final class LivePlayer {
             int middle = sorted[WINDOW / 2];
             long now = SystemClock.elapsedRealtime();
             if (since > 0 && now > since) {
-                stats = width + "x" + height + ", " + Math.round(WINDOW * 1000f / (now - since)) + Ui.tr(" images/s, ", " fps, ") + middle
+                stats = width + "x" + height + ", " + Math.round(WINDOW * 1000f / (now - since)) + Ui.tr(" images/s, ", " fps, ") + (middle + late)
                         + Ui.tr(" ms dans le téléphone", " ms in the phone");
                 if (measured / WINDOW % 5 == 2) {
                     Journal.d("live: " + stats + ", 95% " + sorted[WINDOW * 95 / 100] + ", worst " + sorted[WINDOW - 1] + ", " + codec.getName());
                 }
             }
             since = now;
+            restart(middle);
             if (!settled && measured > WINDOW) {
                 if (middle > SLOW_MS && firstDelay < 0) {
                     other(middle);
@@ -593,6 +615,20 @@ final class LivePlayer {
                 } else {
                     keep();
                 }
+            }
+        }
+
+        /** When the decoder keeps many images, or many more than it did before. */
+        private void restart(int middle) {
+            if (middle < best) {
+                best = middle;
+                restarts = 0;
+            }
+            stuck = middle > STUCK_MS || middle > 2 * best + SLOW_MS ? stuck + 1 : 0;
+            if (stuck == 3 && settled && restarts < RESTARTS) {
+                restarts++;
+                Journal.d("live: " + middle + " ms in the decoder, " + best + " at best, starts it again");
+                failed = true;
             }
         }
 
