@@ -35,6 +35,8 @@ p.add_argument('--switch', default='event', choices=['event', 'restart', 'tell',
 p.add_argument('--idle', type=float, default=0, help='seconds before it enters its mode')
 p.add_argument('--silent', action='store_true', help='the live view sends nothing until its quality is chosen')
 p.add_argument('--bursts', action='store_true', help='after a photo, the live view has gaps until it is opened again')
+p.add_argument('--flash', default='', choices=['', 'off', 'moves'],
+               help='no flash on it, or one that is taken off after a flash mode was chosen, and put back after 2 s')
 p.add_argument('--turn', default='', help='letters of RVF_ROTATION_STATUS sent every 3 s')
 A = p.parse_args()
 
@@ -109,6 +111,23 @@ HELD = [False]
 WOKEN = threading.Event()
 
 
+STROBE = ['DETACHED' if A.flash == 'off' else 'ATTACHED']
+
+
+def shown_flash():
+    return '<CurrentFlashDisplay>%s</CurrentFlashDisplay>' % (NOW['FLASHMODE'] if STROBE[0] == 'ATTACHED' else 'Off')
+
+
+def move_flash():
+    """Taken off, then put back. The mode it has then is only known by asking."""
+    for status, mode, after in (('DETACHED', 'Off', 1), ('ATTACHED', 'Fill-in', 2)):
+        time.sleep(after)
+        STROBE[0] = status
+        NOW['FLASHMODE'] = mode
+        log('FLASH', status)
+        event('<RVF_FLASH_STROBE_STATUS>%s</RVF_FLASH_STROBE_STATUS>' % status)
+
+
 def old_information():
     """What the cameras before 2014 say: photo sizes, flash, zoom."""
     sizes = ''.join('<Resolution><Width>%s</Width><Height>%s</Height></Resolution>' % tuple(s.split()[0].split('x')) for s in SIZES[:4])
@@ -138,6 +157,7 @@ def information():
     return ('<GETINFORMATIONRESULT><Version>CSC_1.0</Version>' + block('DialModeValue', ['Auto', 'P', 'A', 'S', 'M'])
             + '<Resolutions>%s<Default>%s</Default><Disable><Quality>RAW</Quality></Disable></Resolutions>' % (sizes, NOW['RESOLUTION'])
             + '<Flash>%s<Default>%s</Default></Flash>' % (options(['Off', 'Fill-in', 'Fill-in_Red', '1st_Curtain', '2nd_Curtain'], 'Support'), NOW['FLASHMODE'])
+            + '<FlashDisplay>%s%s</FlashDisplay><FlashStrobeStatus>%s</FlashStrobeStatus>' % (options(['Off', 'Fill-in'], 'Support'), shown_flash(), STROBE[0])
             + '<ZoomInfo><DefaultZoom>0</DefaultZoom><MaxZoom>%d</MaxZoom><MinZoom>0</MinZoom></ZoomInfo>' % A.zoom
             + '<AVAILSHOTS>%d</AVAILSHOTS><RemainRecTime>1200</RemainRecTime><ROTATION>0</ROTATION>' % SHOTS[0]
             + '<StreamQuality><Quality><Option>high</Option><Option>low</Option></Quality><Default>%s</Default></StreamQuality>' % NOW['Quality']
@@ -199,6 +219,10 @@ def run(action, value):
             return '<AVAILSHOTS>%d</AVAILSHOTS><RatioChangeStatus>0</RatioChangeStatus>' % SHOTS[0]
         if action == 'SetResolution':
             return '<AVAILSHOTS>%d</AVAILSHOTS><ResolutionRatio>3:2</ResolutionRatio><RatioChangeStatus>%s</RatioChangeStatus>' % (SHOTS[0], A.ratio)
+        if action == 'SetFlash' and RECENT:
+            if A.flash == 'moves':
+                threading.Thread(target=move_flash, daemon=True).start()
+            return shown_flash()
         if action == 'SetISO':
             threading.Thread(target=event, args=('<RVF_EV_SETUP_VALUE>-0.7</RVF_EV_SETUP_VALUE>',)).start()
         return ''

@@ -1911,6 +1911,8 @@ final class FinderView extends View {
             nextZoom();
         } else if (!was && available(i)) {
             strip = new Strip(i);
+        } else if (!was && i.id == Setting.FLASH && state.noFlash()) {
+            say(Ui.tr("Pas de flash sur l'appareil photo", "No flash on the camera"));
         } else if (!was) {
             say(i.label + " : " + Ui.tr("pas disponible maintenant", "not available now"));
         }

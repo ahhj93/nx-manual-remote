@@ -40,6 +40,10 @@ public final class State {
     private int movieSeconds = -1;
     private char rotation = 'D';
     private boolean manualFocus;
+    /** The camera told that no flash is on it. Many never tell. */
+    private boolean flashOff;
+    /** What the camera shows for its flash on its own screen, or "". */
+    private String flashShown = "";
     private int minZoom, maxZoom, zoom;
     private String version = "";
 
@@ -57,13 +61,26 @@ public final class State {
 
     /** "" when it is not known. */
     public synchronized String current(Setting s) {
-        return options.get(s).current;
+        // it may keep the value that was chosen, but does not use it
+        return s == Setting.FLASH && noFlash() ? "Off" : options.get(s).current;
+    }
+
+    /**
+     * Whether there is no flash to choose for. A camera that says so but still shows a flash
+     * has one of its own.
+     */
+    public synchronized boolean noFlash() {
+        return flashOff && (flashShown.length() == 0 || flashShown.equalsIgnoreCase("Off"));
+    }
+
+    synchronized boolean flashOff() {
+        return flashOff;
     }
 
     /** Whether the camera offers a choice now. */
     public synchronized boolean available(Setting s) {
         Option o = options.get(s);
-        if (o.values.size() < 2) {
+        if (o.values.size() < 2 || s == Setting.FLASH && noFlash()) {
             return false;
         }
         for (Map.Entry<String, List<String>> rule : o.disabled.entrySet()) {
@@ -232,6 +249,9 @@ public final class State {
         if (focus.length() > 0) {
             manualFocus = focus.equalsIgnoreCase("mf");
         }
+        put("RVF_FLASH_STROBE_STATUS", Xml.text(info, "FlashStrobeStatus"));
+        Element display = Xml.child(info, "FlashDisplay");
+        flashShown = display == null ? "" : Xml.text(display, "CurrentFlashDisplay");
         turn(Xml.text(info, "ROTATION"), model);
         Element z = Xml.child(info, "ZoomInfo");
         if (z != null) {
@@ -331,6 +351,12 @@ public final class State {
             shots = number(value, shots);
         } else if (name.equals("RemainRecTime") || name.equals("RVF_REMAIN_REC_TIME_VALUE")) {
             movieSeconds = number(value, movieSeconds);
+        } else if (name.equals("RVF_FLASH_STROBE_STATUS")) {
+            boolean off = value.equalsIgnoreCase("DETACHED");
+            flashShown = off == flashOff ? flashShown : ""; // of the time before
+            flashOff = off;
+        } else if (name.equals("CurrentFlashDisplay")) {
+            flashShown = value;
         } else if (name.equals("RVF_ROTATION_STATUS")) {
             turn(value);
         } else if (name.equals("CURRENTZOOM") || name.equals("RVF_CURRENT_ZOOM_VALUE")) {

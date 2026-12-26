@@ -199,6 +199,7 @@ public final class SessionTest implements Camera.Listener {
         contact.open(null);
         List<String> options = java.util.Arrays.asList(a);
         String change = options.contains("--switch") ? options.get(options.indexOf("--switch") + 1) : "";
+        String flash = options.contains("--flash") ? options.get(options.indexOf("--flash") + 1) : "";
         if (contact.mode() == Contact.Mode.ALBUM && change.length() > 0) {
             Album album = new Album(contact);
             boolean refused = refused(null, album);
@@ -217,6 +218,26 @@ public final class SessionTest implements Camera.Listener {
         State state = camera.state();
         if (options.contains("--back")) {
             comeBack(a);
+        }
+        if (flash.equals("off")) {
+            check("no flash", state.noFlash() && !state.available(Setting.FLASH) && camera.value(Setting.FLASH).equals("Off"));
+            camera.close(true);
+            end();
+        } else if (flash.equals("moves")) {
+            check("a flash", !state.noFlash() && state.available(Setting.FLASH));
+            set(Setting.FLASH, "2nd_Curtain");
+            for (int i = 0; i < 60 && !state.noFlash(); i++) {
+                Thread.sleep(50);
+            }
+            check("taken off", state.noFlash() && !state.available(Setting.FLASH) && camera.value(Setting.FLASH).equals("Off"));
+            Thread.sleep(700);
+            check("still off once asked", state.noFlash());
+            for (int i = 0; i < 80 && !camera.value(Setting.FLASH).equals("Fill-in"); i++) {
+                Thread.sleep(50);
+            }
+            check("put back, with the mode of the camera: " + camera.value(Setting.FLASH), state.available(Setting.FLASH) && camera.value(Setting.FLASH).equals("Fill-in"));
+            camera.close(true);
+            end();
         }
         if (!camera.has(Setting.SHUTTER)) {
             simple(state);

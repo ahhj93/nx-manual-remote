@@ -7,6 +7,7 @@ It talks to the camera itself and holds nothing from the apps of Samsung. It is 
 One button connects, and the app opens the screen for the mode chosen on the camera: the viewfinder for *Remote Viewfinder*, the copy of photos for *MobileLink*.
 
 - Finds the camera's Wi-Fi, joins it and stays on it, although it has no internet access. Since Android 10 the phone shows its own panel for this.
+- Sees when the flash is taken off the camera or put back: without one, the flash shows as off and cannot be chosen.
 - When the camera closes the link by itself, as an NX3000 sometimes does while it focuses, the app waits for it for about a minute, connects again and puts back the settings chosen on the phone.
 - Live view decoded by the phone, with as little delay as possible: only the newest image is drawn, and when the decoder of the phone keeps images back, the one of Android takes its place.
 - Mode, shutter speed, aperture, compensation or exposure level, ISO, white balance, metering, drive, quality, size, flash, AF and storage.

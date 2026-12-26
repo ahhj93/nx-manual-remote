@@ -76,6 +76,7 @@ public final class Camera {
     /** The contact goes on without this session. */
     private volatile boolean handedOver;
     private volatile Phase phase = Phase.READY;
+    private volatile boolean flashMoved;
     private volatile Focus focus = Focus.NONE;
     /** In percent of the photo. */
     private volatile int focusX = 50, focusY = 50;
@@ -127,12 +128,42 @@ public final class Camera {
 
     private void keep(Map<String, String> values) {
         boolean some = false;
+        boolean flash = state.flashOff();
         for (Map.Entry<String, String> v : values.entrySet()) {
             some |= state.put(v.getKey(), v.getValue());
+        }
+        if (flash != state.flashOff()) {
+            flashMoved = true;
+            readFlash();
         }
         if (some) {
             changed();
         }
+    }
+
+    /** A flash was put on the camera or taken off it: only the camera knows what it does then. */
+    private void readFlash() {
+        if (!flashMoved || phase != Phase.READY) {
+            return; // later
+        }
+        queue(Problem.SETTING, new Job() {
+            @Override
+            public void run() throws IOException {
+                if (!flashMoved || phase != Phase.READY) {
+                    return;
+                }
+                flashMoved = false;
+                try {
+                    refresh();
+                } catch (Contact.Fault e) {
+                    if (e.status == 404) {
+                        throw e;
+                    }
+                    Log.d("flash: " + e.getMessage());
+                }
+                Log.d("flash: " + (state.noFlash() ? "none" : state.current(Setting.FLASH)));
+            }
+        });
     }
 
     private void refresh() throws IOException {
@@ -821,6 +852,7 @@ public final class Camera {
     private void phase(Phase p) {
         phase = p;
         changed();
+        readFlash();
     }
 
     private void changed() {
