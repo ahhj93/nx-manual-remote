@@ -2,10 +2,6 @@
 
 It talks to the camera itself and holds nothing from the apps of Samsung. It is written from [docs/PROTOCOL.md](../docs/PROTOCOL.md).
 
-![The viewfinder, and the photos on the card](../docs/images/app.png)
-
-_Pictures from a simulator with a fake camera and drawn photos._
-
 ## What it does
 
 One button connects, and the app opens the screen for the mode chosen on the camera: the viewfinder for *Remote Viewfinder*, the copy of photos for *MobileLink*.

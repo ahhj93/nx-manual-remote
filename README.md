@@ -5,9 +5,17 @@ A remote viewfinder with DSLR-style manual controls for Samsung cameras with Wi-
 > [!NOTE]
 > Unofficial project, not affiliated with Samsung or any other camera maker. All trademarks belong to their respective owners.
 
-![The viewfinder, and the photos on the card](docs/images/app.png)
+![Viewfinder in landscape: the settings lie over the live image, with the exposure at the bottom](docs/images/landscape.png)
 
-_Pictures from a simulator with a fake camera and drawn photos._
+| Touch dial | Strip of choices |
+| --- | --- |
+| ![Shutter speeds on a dial above the exposure bar](docs/images/landscape-dial.png) | ![White balance choices at the bottom of the screen](docs/images/landscape-choices.png) |
+
+| Viewfinder in portrait | Choices in portrait | Copy from the card | First screen |
+| --- | --- | --- | --- |
+| ![The settings are under the live image](docs/images/portrait.png) | ![White balance choices at the bottom of the screen](docs/images/portrait-choices.png) | ![Five photos of the card are chosen, with a button to copy them](docs/images/copy.png) | ![A button to connect the camera, and the photos already received](docs/images/home.png) |
+
+_Version 1.0.0 in a simulator, with a fake camera. The landscapes are drawn._
 
 ## What it does
 
