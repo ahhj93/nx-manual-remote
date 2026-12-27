@@ -2,6 +2,12 @@
 
 What changes for the people who use the app, newest version first. The text of a version is also shown on its page in the [releases](https://github.com/ahhj93/nx-manual-remote/releases).
 
+## 1.1.1
+
+Nothing changes on the screen. The part of the app that talks to the camera was rewritten in Kotlin, so that a version for the iPhone can use it too. The app takes 0.28 MB instead of 0.22.
+
+The known problems of 1.1.0 are still there.
+
 ## 1.1.0
 
 ### New
