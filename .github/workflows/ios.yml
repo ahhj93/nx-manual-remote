@@ -14,6 +14,7 @@ on:
       - "shared/**"
       - "app/test/fake_camera.py"
       - "app/test/images.sh"
+      - "app/AndroidManifest.xml"
       - ".github/workflows/ios.yml"
   pull_request:
     paths: *paths
@@ -61,10 +62,10 @@ jobs:
       - name: Build the app
         run: |
           gradle --console=plain -p ios linkReleaseExecutableIosArm64
-          ios/bundle.sh iphone nx-manual-remote.ipa
-          unzip -l nx-manual-remote.ipa
+          ios/bundle.sh iphone nx-manual-remote-unsigned.ipa
+          unzip -l nx-manual-remote-unsigned.ipa
       - uses: actions/upload-artifact@v7
         with:
-          name: nx-manual-remote-iphone
-          path: nx-manual-remote.ipa
+          name: nx-manual-remote-unsigned
+          path: nx-manual-remote-unsigned.ipa
           if-no-files-found: error

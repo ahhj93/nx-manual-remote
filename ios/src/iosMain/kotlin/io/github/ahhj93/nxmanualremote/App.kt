@@ -173,7 +173,7 @@ private fun Home(link: Link) {
                 Label(status, 15, if (busy) WHITE else ORANGE)
             }
         }
-        Label(tr("Version d'essai $VERSION pour iPhone. Le journal est dans l'app Fichiers : Sur mon iPhone > NX Remote.",
-                "Trial version $VERSION for iPhone. The journal is in the Files app: On My iPhone > NX Remote."), 13, DIM)
+        Label(tr("Version $VERSION. Le journal est dans l'app Fichiers : Sur mon iPhone > NX Remote.",
+                "Version $VERSION. The journal is in the Files app: On My iPhone > NX Remote."), 13, DIM)
     }
 }

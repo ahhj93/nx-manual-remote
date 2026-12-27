@@ -135,4 +135,7 @@ internal object Phone {
     }
 }
 
-internal const val VERSION = "0.5"
+/** Set by ios/bundle.sh: the version of the Android app, then which test version this is. */
+internal val VERSION: String = NSBundle.mainBundle.let {
+    "${it.objectForInfoDictionaryKey("CFBundleShortVersionString") ?: "?"} (${it.objectForInfoDictionaryKey("NXMRCommit") ?: "?"})"
+}
