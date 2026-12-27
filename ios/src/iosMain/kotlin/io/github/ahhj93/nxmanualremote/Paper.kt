@@ -110,6 +110,13 @@ internal class Paper(private val c: Canvas) : Pen {
         c.translate(-x, -y)
     }
 
+    override fun stamp(name: String, side: Int, x: Int, y: Int, paint: (Pen) -> Unit) {
+        save()
+        move(x.toFloat(), y.toFloat())
+        paint(this)
+        restore()
+    }
+
     companion object {
         /** Letter by letter: measureTextWidth() only counted the first half of a text on an iPhone. */
         private fun wide(s: String, f: Font): Float = f.getWidths(f.getStringGlyphs(s)).sum()

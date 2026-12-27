@@ -21,6 +21,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import io.github.ahhj93.nxmanualremote.cam.Album;
+import io.github.ahhj93.nxmanualremote.screen.Glyph;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -241,6 +242,7 @@ public final class Transfer extends Activity implements Link.Watcher, Link.Photo
 
     /** A drawing and a word, like the button that leads here. */
     private final class FinderButton extends View {
+        private final Paper paper = new Paper();
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         FinderButton() {
@@ -257,7 +259,7 @@ public final class Transfer extends Activity implements Link.Watcher, Link.Photo
         protected void onDraw(Canvas c) {
             float d = getResources().getDisplayMetrics().density;
             float cy = getHeight() / 2f;
-            Glyph.draw(c, Glyph.CAMERA, "", small() ? getWidth() / 2f : 19 * d, cy, 19 * d, Ui.WHITE);
+            Glyph.draw(paper.on(c), Glyph.CAMERA, "", small() ? getWidth() / 2f : 19 * d, cy, 19 * d, Ui.WHITE);
             if (!small()) {
                 p.setTextSize(15 * d);
                 c.drawText(Ui.tr("Viseur", "Live"), 34 * d, cy - (p.ascent() + p.descent()) / 2, p);

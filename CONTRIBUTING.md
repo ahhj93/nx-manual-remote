@@ -75,7 +75,7 @@ Scopes are optional. Common ones here:
 
 - `app`: the app in general
 - `cam`: the dialogue with the camera, `shared/`
-- `hud`: the viewfinder screen, `FinderView.java`
+- `hud`: the viewfinder screen, `Viewfinder.kt`
 - `protocol`: the notes, `docs/PROTOCOL.md`
 
 ### Description

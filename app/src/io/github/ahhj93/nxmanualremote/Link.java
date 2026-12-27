@@ -3,7 +3,6 @@ package io.github.ahhj93.nxmanualremote;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -16,6 +15,7 @@ import io.github.ahhj93.nxmanualremote.cam.Position;
 import io.github.ahhj93.nxmanualremote.cam.Push;
 import io.github.ahhj93.nxmanualremote.cam.Setting;
 import io.github.ahhj93.nxmanualremote.cam.State;
+import io.github.ahhj93.nxmanualremote.screen.Viewfinder;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -49,7 +49,7 @@ final class Link implements Wifi.Listener, Camera.Listener {
 
         void liveView(boolean allowed);
 
-        void photo(Review review);
+        void photo(Viewfinder.Review review);
 
         void failed(Camera.Problem problem);
     }
@@ -60,20 +60,6 @@ final class Link implements Wifi.Listener, Camera.Listener {
     }
 
     /** The photo just taken, or why there is none. */
-    static final class Review {
-        Bitmap bitmap;
-        String name = "";
-        /** What the photo says of its exposure, or "". */
-        String shutter = "", aperture = "", iso = "";
-        /** Its position is known. */
-        boolean place;
-        /** The camera only sends a reduced copy. */
-        boolean small;
-        /** null when it is on the phone or was not to be kept. */
-        volatile String notSaved;
-        volatile Uri saved;
-    }
-
     /** The viewfinder is left when nobody looks at it for that long. */
     private static final long AWAY_MS = 120000;
     /** Between the end of the live view and the change of mode. */
@@ -968,36 +954,38 @@ final class Link implements Wifi.Listener, Camera.Listener {
     public void photo(final Photo p) {
         Camera cam = camera;
         final boolean keep = cam != null && keeps(cam);
-        final Review r = new Review();
-        r.name = p.name;
-        r.shutter = p.shutter;
-        r.aperture = p.aperture;
-        r.iso = p.iso;
-        r.small = p.name.endsWith("_SMALL.JPG");
         Position place = null;
         if (Locator.wanted(c)) {
             locator.places.dated(p.name, p.date);
             place = locator.places.of(p.name, p.date);
         }
-        r.place = place != null;
         final byte[] tagged = place == null ? null : Gps.tag(p.data, p.data.length, place);
+        // main thread: what became of the copy, and what is on the screen
+        final int[] copied = {0};
+        final Viewfinder.Review[] shown = {null};
         if (keep) {
             disk.execute(new Runnable() {
                 @Override
                 public void run() {
+                    boolean kept = false;
                     try {
-                        r.saved = Store.save(c, p.name, tagged == null ? p.data : tagged);
+                        Store.save(c, p.name, tagged == null ? p.data : tagged);
                         Journal.d("saved: " + p.name + (tagged == null ? "" : " with its position"));
+                        kept = true;
                     } catch (IOException e) {
                         Journal.e("not saved", e);
-                        r.notSaved = String.valueOf(e.getMessage());
                     } catch (RuntimeException e) {
                         Journal.e("not saved", e);
-                        r.notSaved = String.valueOf(e.getMessage());
                     }
+                    final int result = kept ? 1 : -1;
                     main.post(new Runnable() {
                         @Override
                         public void run() {
+                            copied[0] = result;
+                            if (shown[0] != null) {
+                                shown[0].setSaved(result > 0);
+                                shown[0].setNotSaved(result < 0);
+                            }
                             photos++;
                             changed();
                         }
@@ -1008,22 +996,27 @@ final class Link implements Wifi.Listener, Camera.Listener {
         if (screen == null) {
             return;
         }
+        Bitmap b = null;
         try {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
             BitmapFactory.decodeByteArray(p.data, 0, p.data.length, o);
             int side = Math.min(c.getResources().getDisplayMetrics().widthPixels, c.getResources().getDisplayMetrics().heightPixels);
             o = Store.reduced(Math.max(o.outWidth, o.outHeight), Math.min(o.outWidth, o.outHeight), side, side * 2 / 3);
-            r.bitmap = Store.upright(BitmapFactory.decodeByteArray(p.data, 0, p.data.length, o), p.rotation);
+            b = Store.upright(BitmapFactory.decodeByteArray(p.data, 0, p.data.length, o), p.rotation);
         } catch (OutOfMemoryError e) {
             Journal.d("photo: " + e);
         }
+        final Paper.Image image = b == null ? null : new Paper.Image(b);
+        final boolean known = place != null;
         main.post(new Runnable() {
             @Override
             public void run() {
                 Screen s = screen;
                 if (s != null) {
-                    s.photo(r);
+                    shown[0] = new Viewfinder.Review(image, p.name, p.shutter, p.aperture, p.iso, p.name.endsWith("_SMALL.JPG"), known,
+                            copied[0] > 0, copied[0] < 0);
+                    s.photo(shown[0]);
                 }
             }
         });

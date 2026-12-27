@@ -17,8 +17,7 @@ final class PeakingView extends View {
 
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Matrix matrix = new Matrix();
-    private final Matrix enlarged = new Matrix();
-    private final RectF stream = new RectF(), photo = new RectF();
+    private final RectF stream = new RectF(), photo = new RectF(), seen = new RectF();
     private Bitmap mask;
     private int degrees;
     private boolean some;
@@ -28,11 +27,11 @@ final class PeakingView extends View {
         paint.setColor(COLOR);
     }
 
-    /** As FinderView.Host. */
-    void place(RectF stream, RectF photo, Matrix enlarged, int degrees) {
+    /** Where the stream and the photo in it go once enlarged, and what is seen of them. */
+    void place(RectF stream, RectF photo, RectF seen, int degrees) {
         this.stream.set(stream);
         this.photo.set(photo);
-        this.enlarged.set(enlarged);
+        this.seen.set(seen);
         if (degrees != this.degrees) {
             some = false; // the live image starts again too
         }
@@ -72,8 +71,7 @@ final class PeakingView extends View {
         matrix.postScale(kx, ky);
         matrix.postTranslate(stream.centerX(), stream.centerY());
         c.save();
-        c.clipRect(photo);
-        c.concat(enlarged);
+        c.clipRect(seen);
         c.clipRect(photo.left + EDGE * kx, photo.top + EDGE * ky, photo.right - EDGE * kx, photo.bottom - EDGE * ky);
         c.drawBitmap(mask, matrix, paint);
         c.restore();

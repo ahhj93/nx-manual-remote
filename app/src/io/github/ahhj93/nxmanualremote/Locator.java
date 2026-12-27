@@ -12,6 +12,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import io.github.ahhj93.nxmanualremote.cam.Places;
 import io.github.ahhj93.nxmanualremote.cam.Position;
+import io.github.ahhj93.nxmanualremote.screen.Viewfinder;
 import java.io.File;
 
 /**
@@ -19,8 +20,6 @@ import java.io.File;
  * finds goes to the photos and nowhere else: never to the journal.
  */
 final class Locator implements LocationListener {
-    enum Fix { OFF, SEARCHING, KNOWN }
-
     private static final int EVERY_MS = 3000;
     /** To find itself by the networks the phone looks for them. It probably hears nothing of the camera meanwhile. */
     private static final int NETWORKS_MS = 120000;
@@ -96,8 +95,8 @@ final class Locator implements LocationListener {
         watcher = r;
     }
 
-    Fix fix() {
-        return !running ? Fix.OFF : fresh(last) ? Fix.KNOWN : Fix.SEARCHING;
+    Viewfinder.Fix fix() {
+        return !running ? Viewfinder.Fix.OFF : fresh(last) ? Viewfinder.Fix.KNOWN : Viewfinder.Fix.SEARCHING;
     }
 
     /** Any thread. null when it is not known. */

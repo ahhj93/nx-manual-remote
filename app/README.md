@@ -96,14 +96,15 @@ To release a version, set it in `AndroidManifest.xml` on `main`, with a higher `
 | `Wifi.java` | Finds and joins the network of the camera |
 | `LivePlayer.java` | Decodes and draws the live view |
 | `Peaking.java`, `PeakingView.java`, `cam/Peaks.kt` | Decode it a second time to look for the contours in focus, and draw them. The live view does not wait for them |
-| `Finder.java`, `FinderView.java`, `Glyph.java`, `Choice.java` | The viewfinder |
+| `screen/Viewfinder.kt`, `screen/Glyph.kt`, `screen/Choice.kt`, `screen/Pen.kt` | The viewfinder, for both apps: where everything is, what the fingers do, the drawings and the names of the settings |
+| `Finder.java`, `FinderView.java`, `Paper.java` | The viewfinder on Android: the live view under it, and how it is drawn |
 | `Transfer.java`, `Copier.java` | The copy of photos |
 | `Home.java`, `Viewer.java`, `Store.java` | First screen and received photos |
 | `DayGrid.java`, `Cell.java`, `Thumbs.java` | The grids of photos |
 | `Goodbye.java` | Says goodbye to the camera when the app is swiped away |
 | `Journal.java` | What the app and the camera said, kept on the phone until its owner shares it |
 
-`cam/` is in [shared/](../shared), in Kotlin, and the screens are here, in Java. It knows nothing of Android: a version for the iPhone can use the same code one day, and it can be tested on a computer. All that it asks from the system is in `System.kt`, with `System.jvm.kt` for Android.
+`cam/` and `screen/` are in [shared/](../shared), in Kotlin, and the rest is here, in Java. They know nothing of Android: [the app for the iPhone](../ios) uses the same code, and it can be tested on a computer. All that it asks from the system is in `System.kt`, with `System.jvm.kt` for Android.
 
 ## Journal
 

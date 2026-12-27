@@ -38,6 +38,8 @@ internal class Screen(private val link: Link, private val camera: Camera, privat
         live.peaking = peaking()
         Locator.watcher = { redraw() }
         finder.refresh()
+        // the last photo of the phone, before there is a new one
+        Store.items.firstOrNull { !it.movie }?.let { i -> Store.large(i, 300) { b -> if (b != null && last == null) finder.last(Bitmap(b)) } }
     }
 
     fun draw(c: Canvas) {
@@ -86,7 +88,7 @@ internal class Screen(private val link: Link, private val camera: Camera, privat
 
     override fun later(ms: Int, block: () -> Unit) = Link.after(ms, block)
 
-    override fun place(stream: Area, photo: Area, degrees: Int) {
+    override fun place(stream: Area, photo: Area, zoom: Float, degrees: Int) {
         this.stream.set(stream)
         this.degrees = degrees
         this.photo = Area(photo.left, photo.top, photo.right, photo.bottom)

@@ -96,6 +96,12 @@ interface Pen {
     fun scale(k: Float)
 
     fun rotate(degrees: Float, x: Float, y: Float)
+
+    /**
+     * A small drawing of side x side pixels at this place, always the same for this name: it may
+     * be made once and copied. paint: draws it from (0, 0).
+     */
+    fun stamp(name: String, side: Int, x: Int, y: Int, paint: (Pen) -> Unit)
 }
 
 /** The colours of the app. */

@@ -29,10 +29,10 @@ class Viewfinder(private val cam: Camera, private val host: Host) {
         fun later(ms: Int, block: () -> Unit)
 
         /**
-         * Where the whole image of the stream goes once enlarged, bars included, and the place of
-         * the photo: only what is there is seen. degrees: clockwise, then its sides are swapped.
+         * Where the whole image of the stream goes once enlarged by zoom, bars included, and the
+         * place of the photo: only what is there is seen. degrees: clockwise, then its sides are swapped.
          */
-        fun place(stream: Area, photo: Area, degrees: Int)
+        fun place(stream: Area, photo: Area, zoom: Float, degrees: Int)
 
         fun streamSize(): IntArray
 
@@ -261,7 +261,7 @@ class Viewfinder(private val cam: Camera, private val host: Host) {
         val all = Area()
         all.set(stream)
         enlarged(all)
-        host.place(all, pic, degrees)
+        host.place(all, pic, zoom, degrees)
         invalidate()
     }
 
@@ -695,6 +695,29 @@ class Viewfinder(private val cam: Camera, private val host: Host) {
     }
 
     /** Until it is touched. */
+    /** Beside the release button: the last photo of the phone, before there is a new one. */
+    fun last(p: Picture) {
+        last = p
+        invalidate()
+    }
+
+    /** The back key: closes what is open. False when nothing was. */
+    fun back(): Boolean {
+        if (review != null) {
+            closeReview()
+        } else if (strip != null) {
+            strip = null
+            invalidate()
+        } else if (dialId != null) {
+            closeDial()
+        } else if (zoom > 1f) {
+            wholeImage()
+        } else {
+            return false
+        }
+        return true
+    }
+
     fun show(r: Review) {
         open(r, 0)
         reviewHeld = true

@@ -21,7 +21,7 @@ NX Manual Remote is an Android app that controls Samsung cameras over Wi-Fi, wit
 | --- | --- |
 | `app/` | the app; [its page](app/README.md#how-it-is-made) says what each file does |
 | `shared/src/commonMain/` | `cam/`, the dialogue with the camera, in Kotlin, without Android nor Java |
-| `shared/src/commonMain/.../screen/` | the viewfinder, drawn with `Pen`: used by the iPhone, and the same as `FinderView.java`, which it is meant to replace. Until then, change both |
+| `shared/src/commonMain/.../screen/` | the viewfinder of both apps, drawn with `Pen`: `Paper.java` on Android, `Paper.kt` on the iPhone. `Card.kt`, what the page of the photos on the card says, with `cam/Copier.kt`: only for the iPhone so far, `Transfer.java` and `Copier.java` do the same on Android. Change both |
 | `shared/src/jvmMain/` | what it needs from the system, for Android |
 | `shared/src/appleMain/` | the same for the iPhone, and for the Mac that runs the tests |
 | `shared/src/commonTest/` | a short session in Kotlin, run on a Mac by `ios/test.sh` |
@@ -45,7 +45,7 @@ app/build.sh          # app/build/nx-manual-remote.apk
 app/test/test.sh      # a whole session; also takes the options of app/test/fake_camera.py
 ```
 
-Run both after a change. The tests cover `cam/` only: nothing tests the screens, so say so instead of reporting a change there as verified.
+Run both after a change. The tests cover `cam/` and `Card.kt` only: nothing tests the other screens, so say so instead of reporting a change there as verified. For the iPhone, look at the screenshots of the workflow.
 
 ## Things to know
 
@@ -53,7 +53,7 @@ Run both after a change. The tests cover `cam/` only: nothing tests the screens,
 - Never open or close the live view while the camera takes a photo (`Listener.liveView()`).
 - Greet the camera once, and always say goodbye. An attempt to connect that nobody wants any more must stop at once.
 - `Choice` must accept any value: the lists come from the camera and change with the model. An unknown value keeps the camera's own words.
-- Do not scale the canvas of a view before drawing a path: until Android 9 the graphics card draws it at its original size, then enlarges it, and it looks jagged. `Glyph` draws into a bitmap of the final size instead.
+- Do not scale the canvas of a view before drawing a path: until Android 9 the graphics card draws it at its original size, then enlarges it, and it looks jagged. `Glyph` asks for a `Pen.stamp()` instead, which `Paper.java` draws into a bitmap of the final size.
 - Without the key of the released app, `build.sh` signs with a throwaway key, and Android refuses to install the result over the released app.
 - The workflow publishes a release when it is run by hand with the box ticked. The key is in the secrets of the repository. Never print it, and never give it to a pull request.
 
@@ -66,6 +66,7 @@ Run both after a change. The tests cover `cam/` only: nothing tests the screens,
 - The screens call `cam/` from Java: keep `@JvmStatic`, `@JvmField` and `@Throws(IOException::class)` on what they use.
 - Sizes are in dp. Do not hard-code pixels.
 - Text shown to the user goes through `tr(french, english)`.
+- `Pen` and `Viewfinder.Host` are implemented in Java too: no default methods in them, old Android versions do not know them.
 - Never write a password or a position to the journal.
 
 ## Commits

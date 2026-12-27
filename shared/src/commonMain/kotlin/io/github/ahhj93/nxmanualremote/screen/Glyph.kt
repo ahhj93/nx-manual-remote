@@ -1,5 +1,6 @@
 package io.github.ahhj93.nxmanualremote.screen
 
+import kotlin.jvm.JvmStatic
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -228,17 +229,17 @@ class Glyph private constructor(private val pen: Pen, private val color: Int) {
         private const val MARGIN = 3
 
         /** tag: a letter or a number beside the drawing, may be empty. */
+        @JvmStatic
         fun draw(pen: Pen, icon: Int, tag: String, cx: Float, cy: Float, size: Float, color: Int) {
             val side = (size * (24 + 2 * MARGIN) / 24f).roundToInt()
             if (side <= 0) {
                 return
             }
-            pen.save()
-            pen.move((cx - side / 2f).roundToInt().toFloat(), (cy - side / 2f).roundToInt().toFloat())
-            pen.scale(side / (24f + 2 * MARGIN))
-            pen.move(MARGIN.toFloat(), MARGIN.toFloat())
-            Glyph(pen, color).paint(icon, tag)
-            pen.restore()
+            pen.stamp("$icon/$tag/$side/$color", side, (cx - side / 2f).roundToInt(), (cy - side / 2f).roundToInt()) {
+                it.scale(side / (24f + 2 * MARGIN))
+                it.move(MARGIN.toFloat(), MARGIN.toFloat())
+                Glyph(it, color).paint(icon, tag)
+            }
         }
     }
 }

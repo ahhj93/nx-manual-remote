@@ -8,6 +8,7 @@ import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.view.View;
+import io.github.ahhj93.nxmanualremote.screen.Glyph;
 
 /** A photo in a grid: its small image, and what there is to know about it. */
 final class Cell extends View {
@@ -15,6 +16,7 @@ final class Cell extends View {
     Object key;
     private Bitmap image;
     private boolean movie, picked, here;
+    private final Paper paper = new Paper();
     private final Paint photo = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -70,7 +72,7 @@ final class Cell extends View {
             to.set(0, 0, w, h);
             c.drawBitmap(image, from, to, photo);
         } else {
-            Glyph.draw(c, Glyph.PHOTO, "", w / 2f, h / 2f, 26 * d, Ui.LINE);
+            Glyph.draw(paper.on(c), Glyph.PHOTO, "", w / 2f, h / 2f, 26 * d, Ui.LINE);
         }
         if (movie) {
             float r = 13 * d;

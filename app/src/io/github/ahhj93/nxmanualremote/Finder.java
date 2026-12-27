@@ -3,7 +3,6 @@ package io.github.ahhj93.nxmanualremote;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
-import android.graphics.Matrix;
 import android.graphics.RectF;
 import android.media.ThumbnailUtils;
 import android.os.Build;
@@ -11,7 +10,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
+import android.view.SoundEffectConstants;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
@@ -20,10 +21,16 @@ import android.widget.FrameLayout;
 import io.github.ahhj93.nxmanualremote.cam.Aim;
 import io.github.ahhj93.nxmanualremote.cam.Camera;
 import io.github.ahhj93.nxmanualremote.cam.Setting;
+import io.github.ahhj93.nxmanualremote.screen.Area;
+import io.github.ahhj93.nxmanualremote.screen.Viewfinder;
+import io.github.ahhj93.nxmanualremote.screen.Words;
 import java.util.List;
+import kotlin.Unit;
+import kotlin.jvm.functions.Function0;
+import kotlin.jvm.functions.Function1;
 
-/** The viewfinder: the live image, the contours in focus over it, then FinderView. */
-public final class Finder extends Activity implements Link.Screen, Link.Watcher, FinderView.Host, LivePlayer.Listener, Peaking.Listener,
+/** The viewfinder: the live image, the contours in focus over it, then the shared screen in FinderView. */
+public final class Finder extends Activity implements Link.Screen, Link.Watcher, Viewfinder.Host, LivePlayer.Listener, Peaking.Listener,
         SurfaceHolder.Callback {
     private static final int TICK_MS = 10000;
     private static final int LEAVE_MS = 2500;
@@ -36,6 +43,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
     private PeakingView peaks;
     private SurfaceView surface;
     private FinderView view;
+    private Viewfinder finder;
     private final int[] size = {640, 480};
     /** Left, top, right and bottom of the photo in the live view, from 0 to 1. */
     private final float[] part = {0, 0, 1, 1};
@@ -65,7 +73,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
         surface = new SurfaceView(this);
         surface.getHolder().addCallback(this);
         peaks = new PeakingView(this);
-        view = new FinderView(this, this);
+        view = new FinderView(this);
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Ui.BLACK);
         surface.setVisibility(View.GONE); // until its size is known
@@ -73,14 +81,17 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
         root.addView(peaks, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         root.addView(view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
-        view.camera(camera);
+        Words.INSTANCE.setFrench(Ui.french());
+        finder = new Viewfinder(camera, this);
+        view.show(finder);
+        finder.refresh();
         peaking.level(peaking());
         player.start();
         link.watch(this, true);
         lastPhoto();
         String notice = link.notice();
         if (notice.length() > 0) {
-            view.say(notice);
+            finder.say(notice);
         }
     }
 
@@ -96,7 +107,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
                     view.invalidate();
                 }
             });
-            view.refresh();
+            finder.refresh();
         }
     }
 
@@ -114,6 +125,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
     protected void onDestroy() {
         super.onDestroy();
         if (camera != null) {
+            finder.close();
             player.close();
             peaking.level(0);
             link.watch(this, false);
@@ -135,13 +147,13 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
 
     @Override
     public void onBackPressed() {
-        if (view != null && view.back()) {
+        if (finder != null && finder.back()) {
             return;
         }
         long now = System.currentTimeMillis();
-        if (view != null && now - backAt > LEAVE_MS) {
+        if (finder != null && now - backAt > LEAVE_MS) {
             backAt = now;
-            view.say(Ui.tr("Encore une fois pour quitter le viseur", "Once more to leave the viewfinder"));
+            finder.say(Ui.tr("Encore une fois pour quitter le viseur", "Once more to leave the viewfinder"));
             return;
         }
         player.close();
@@ -150,7 +162,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
     }
 
     private boolean isRelease(int key) {
-        return view != null && (key == KeyEvent.KEYCODE_CAMERA
+        return finder != null && (key == KeyEvent.KEYCODE_CAMERA
                 || (key == KeyEvent.KEYCODE_VOLUME_UP || key == KeyEvent.KEYCODE_VOLUME_DOWN) && Ui.on(this, Ui.VOLUME));
     }
 
@@ -158,7 +170,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
     public boolean onKeyDown(int key, KeyEvent e) {
         if (isRelease(key)) {
             if (e.getRepeatCount() == 0) {
-                view.press();
+                finder.press();
             }
             return true;
         }
@@ -168,7 +180,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
     @Override
     public boolean onKeyUp(int key, KeyEvent e) {
         if (isRelease(key)) {
-            view.letGo(!e.isCanceled());
+            finder.letGo(!e.isCanceled());
             return true;
         }
         return super.onKeyUp(key, e);
@@ -192,22 +204,27 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
     }
 
     @Override
-    public void place(RectF stream, RectF photo, Matrix enlarged, int degrees) {
-        peaks.place(stream, photo, enlarged, degrees);
-        part[0] = (photo.left - stream.left) / stream.width();
-        part[1] = (photo.top - stream.top) / stream.height();
-        part[2] = (photo.right - stream.left) / stream.width();
-        part[3] = (photo.bottom - stream.top) / stream.height();
-        RectF r = new RectF();
-        enlarged.mapRect(r, stream);
+    public void place(Area stream, Area photo, float zoom, int degrees) {
+        RectF r = rect(stream);
+        // the bars are the same on both sides: the photo is in the middle of the stream, however much it is enlarged
+        RectF whole = new RectF(-photo.getWidth() / 2, -photo.getHeight() / 2, photo.getWidth() / 2, photo.getHeight() / 2);
+        float across = r.width() / zoom;
+        float down = r.height() / zoom;
+        part[0] = 0.5f + whole.left / across;
+        part[1] = 0.5f + whole.top / down;
+        part[2] = 0.5f + whole.right / across;
+        part[3] = 0.5f + whole.bottom / down;
+        whole.set(whole.left * zoom, whole.top * zoom, whole.right * zoom, whole.bottom * zoom);
+        whole.offset(r.centerX(), r.centerY());
+        peaks.place(r, whole, rect(photo), degrees);
         FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) surface.getLayoutParams();
         int left = Math.round(r.left);
         int top = Math.round(r.top);
         int w = Math.round(r.right) - left;
         int h = Math.round(r.bottom) - top;
         // only what is on the screen grows, not the images behind it
-        final int fixedWidth = Math.round(stream.width());
-        final int fixedHeight = Math.round(stream.height());
+        final int fixedWidth = Math.round(across);
+        final int fixedHeight = Math.round(down);
         player.turn(degrees);
         if (p.width == w && p.height == h && p.leftMargin == left && p.topMargin == top) {
             return;
@@ -228,6 +245,16 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
         });
     }
 
+    private static RectF rect(Area a) {
+        return new RectF(a.getLeft(), a.getTop(), a.getRight(), a.getBottom());
+    }
+
+    /** All phones with Android 5 have a second decoder. When this one fails, noPeaks() is called. */
+    @Override
+    public boolean peaks() {
+        return true;
+    }
+
     @Override
     public int peaking() {
         return Ui.options(this).getInt(Ui.PEAKING, 0);
@@ -243,7 +270,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
     }
 
     @Override
-    public void look(float x, float y, final FinderView.Seen then) {
+    public void look(float x, float y, final Function1<? super Boolean, Unit> then) {
         final long t = SystemClock.elapsedRealtime();
         FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) surface.getLayoutParams();
         final float across = (x - p.leftMargin) / p.width;
@@ -252,20 +279,74 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
             @Override
             public void glimpse(int[] pixels, int width, int height) {
                 if (pixels == null) {
-                    then.seen(false);
+                    then.invoke(false);
                     return;
                 }
                 int[] seen = Aim.look(pixels, width, height, part, across, down);
                 Journal.d("aim: contrast " + seen[0] + ", brightness " + seen[1] + ", in " + (SystemClock.elapsedRealtime() - t) + " ms");
-                then.seen(seen[0] < Aim.POOR);
+                then.invoke(seen[0] < Aim.POOR);
             }
         });
     }
 
     @Override
-    public Locator.Fix fix() {
+    public Viewfinder.Fix fix() {
         return link.locator().fix();
     }
+
+    // ------------------------------------------------------------ for the shared screen
+
+    @Override
+    public void redraw() {
+        view.invalidate();
+    }
+
+    @Override
+    public void later(int ms, final Function0<Unit> block) {
+        main.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                block.invoke();
+            }
+        }, ms);
+    }
+
+    /** There is the back key. */
+    @Override
+    public boolean hasEnd() {
+        return false;
+    }
+
+    @Override
+    public void end() {
+    }
+
+    @Override
+    public boolean on(String option) {
+        return Ui.on(this, option);
+    }
+
+    @Override
+    public void turn(String option, boolean on) {
+        Ui.turn(this, option, on);
+    }
+
+    @Override
+    public boolean keeps() {
+        return Link.keeps(camera);
+    }
+
+    @Override
+    public void click() {
+        view.playSoundEffect(SoundEffectConstants.CLICK);
+    }
+
+    @Override
+    public void tick(boolean strong) {
+        view.performHapticFeedback(strong ? HapticFeedbackConstants.LONG_PRESS : HapticFeedbackConstants.VIRTUAL_KEY);
+    }
+
+    // ---------------------------------------------------------------------- the stream
 
     /** From the peaking. */
     @Override
@@ -288,7 +369,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
             @Override
             public void run() {
                 peaking(0);
-                view.say(Ui.tr("Le peaking ne marche pas sur ce téléphone", "Focus peaking does not work on this phone"));
+                finder.say(Ui.tr("Le peaking ne marche pas sur ce téléphone", "Focus peaking does not work on this phone"));
             }
         });
     }
@@ -317,7 +398,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
                 if (size[0] != player.width() || size[1] != player.height()) {
                     size[0] = player.width();
                     size[1] = player.height();
-                    view.resized();
+                    finder.resized();
                 }
                 if (!on) {
                     peaks.clear();
@@ -328,7 +409,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
                     link.live();
                     streamSetting();
                 }
-                view.refresh();
+                finder.refresh();
             }
         });
     }
@@ -340,7 +421,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
             @Override
             public void run() {
                 if (!isFinishing() && link.camera() == camera && link.step() == Link.Step.READY && !link.restart()) {
-                    view.say(Link.noImage());
+                    finder.say(Link.noImage());
                 }
             }
         });
@@ -366,7 +447,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
 
     @Override
     public void changed() {
-        view.refresh();
+        finder.refresh();
     }
 
     /** Any thread. */
@@ -382,16 +463,24 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
     }
 
     @Override
-    public void photo(Link.Review review) {
-        view.photo(review);
+    public void photo(Viewfinder.Review review) {
+        finder.photo(review);
+        if (review.getPicture() != null) {
+            finder.last(new Paper.Image(small(((Paper.Image) review.getPicture()).bitmap)));
+        }
     }
 
     @Override
     public void failed(Camera.Problem problem) {
-        view.failed(problem);
+        finder.failed(problem);
     }
 
     // --------------------------------------------------------------------------- photos
+
+    /** Beside the release button. */
+    private static Bitmap small(Bitmap b) {
+        return ThumbnailUtils.extractThumbnail(b, 200, 200);
+    }
 
     private void lastPhoto() {
         new Thread("last photo") {
@@ -402,12 +491,12 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
                     return;
                 }
                 Bitmap b = Store.load(Finder.this, items.get(0), 200, 200, true);
-                final Bitmap small = b == null ? null : ThumbnailUtils.extractThumbnail(b, 200, 200);
+                final Bitmap small = b == null ? null : small(b);
                 main.post(new Runnable() {
                     @Override
                     public void run() {
                         if (small != null) {
-                            view.thumbnail(small);
+                            finder.last(new Paper.Image(small));
                         }
                     }
                 });
@@ -434,7 +523,7 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
             some |= !i.movie;
         }
         if (!some) {
-            view.say(Ui.tr("Aucune photo gardée sur le téléphone (tuile Stockage)", "No photo kept on the phone (Storage tile)"));
+            finder.say(Ui.tr("Aucune photo gardée sur le téléphone (tuile Stockage)", "No photo kept on the phone (Storage tile)"));
         } else {
             startActivity(new Intent(this, Viewer.class));
         }
