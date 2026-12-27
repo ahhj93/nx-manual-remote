@@ -115,8 +115,10 @@ actual abstract class InputStream actual constructor() {
 }
 
 actual abstract class OutputStream actual constructor() {
+    @Throws(IOException::class)
     actual abstract fun write(b: Int)
 
+    @Throws(IOException::class)
     actual open fun write(b: ByteArray, off: Int, len: Int) {
         for (i in off until off + len) {
             write(b[i].toInt())
