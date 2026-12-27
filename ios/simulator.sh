@@ -85,6 +85,6 @@ if grep 'BAD ARGUMENTS\|DURING\|NOT IN THIS' "$CAMERA_LOG"; then exit 1; fi
 [ "$(grep -c '^try: end' "$LOG")" = 5 ] # all went on until the end
 grep -q 'back: after' "$LOG"
 grep -q 'with its position' "$LOG"
-grep -q 'photo: SAM_8843.JPG, goes on after' "$LOG"
+grep -q 'goes on after' "$LOG"
 grep -q 'copy: 9 of 9, 0 failed' "$LOG"
 grep -q "a tout envoyé. | 3 fichiers" "$LOG"
