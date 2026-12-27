@@ -9,6 +9,7 @@ import io.github.ahhj93.nxmanualremote.Phone.onMain
 import io.github.ahhj93.nxmanualremote.cam.Album
 import io.github.ahhj93.nxmanualremote.cam.Camera
 import io.github.ahhj93.nxmanualremote.cam.Contact
+import io.github.ahhj93.nxmanualremote.cam.Gps
 import io.github.ahhj93.nxmanualremote.cam.IOException
 import io.github.ahhj93.nxmanualremote.cam.Log
 import io.github.ahhj93.nxmanualremote.cam.Photo
@@ -84,6 +85,7 @@ internal class Link : Camera.Listener {
         times = 0
         val now = ++round
         step = Step.SEARCH
+        locate()
         inThread("connect", true) { open(now) }
     }
 
@@ -240,7 +242,11 @@ internal class Link : Camera.Listener {
             photos(f)
         }
         step = Step.READY
+        locate()
     }
+
+    /** The position is of use for the photos to come. */
+    private fun locate() = Locator.run(step != Step.NONE && transfer == null)
 
     /** Its viewfinder, on the screen. The live view still has to be started. */
     private fun show(c: Camera) {
@@ -403,6 +409,7 @@ internal class Link : Camera.Listener {
         end(true)
         before = emptyMap()
         step = Step.NONE
+        locate()
         reason = why
         UIApplication.sharedApplication.idleTimerDisabled = false
     }
@@ -539,15 +546,22 @@ internal class Link : Camera.Listener {
         live?.allow(allowed)
     }
 
-    override fun taken(file: String) {
-    }
+    override fun taken(file: String) = Locator.taken(file)
 
     override fun photo(photo: Photo) {
         val c = camera ?: return
         val b = autoreleasepool { image(photo.data)?.bitmap(REVIEW_SIDE, false) }
-        val r = Viewfinder.Review(b?.let { Bitmap(it) }, photo.name, photo.shutter, photo.aperture, photo.iso, photo.name.uppercase().contains("SMALL"))
+        if (Locator.wanted()) {
+            Locator.places.dated(photo.name, photo.date)
+        }
+        val place = Locator.of(photo.name, photo.date)
+        val tagged = place?.let { Gps.tag(photo.data, photo.data.size, it) }
+        val r = Viewfinder.Review(b?.let { Bitmap(it) }, photo.name, photo.shutter, photo.aperture, photo.iso, photo.name.uppercase().contains("SMALL"), place != null)
         if (keeps(c)) {
-            Store.save(photo.name, photo.data) { kept ->
+            if (tagged != null) {
+                Log.d("photo: ${photo.name} with its position")
+            }
+            Store.save(photo.name, tagged ?: photo.data) { kept ->
                 r.saved = kept
                 r.notSaved = !kept
                 screen?.redraw()

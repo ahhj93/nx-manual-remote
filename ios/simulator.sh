@@ -15,6 +15,11 @@ xcrun simctl boot "$PHONE" || true
 xcrun simctl bootstatus "$PHONE" -b > /dev/null
 xcrun simctl install "$PHONE" build/simulator/NXManualRemote.app
 xcrun simctl privacy "$PHONE" grant photos $ID
+# to iOS 14 and later, that is an old answer, and the person is asked again
+TCC="$HOME/Library/Developer/CoreSimulator/Devices/$PHONE/data/Library/TCC/TCC.db"
+sqlite3 "$TCC" "update access set auth_value = 2, auth_version = 2 where service = 'kTCCServicePhotos' and client = '$ID'; select service, client, auth_value, auth_version from access" || true
+xcrun simctl privacy "$PHONE" grant location $ID
+xcrun simctl location "$PHONE" set 48.8584,2.2945
 CAMERA=
 trap '[ -z "$CAMERA" ] || kill $CAMERA' EXIT
 LOG=$OUT/app.log
@@ -22,6 +27,9 @@ CAMERA_LOG=$OUT/camera.log
 : > "$LOG"
 : > "$CAMERA_LOG"
 taken=0
+DONE=$PWD/build/done
+rm -rf "$DONE"
+mkdir -p "$DONE"
 
 # steps, then the options of the fake camera
 session() {
@@ -31,13 +39,14 @@ session() {
     CAMERA=$!
     sleep 2
     ends=$(grep -c '^try: end' "$LOG" || true)
-    SIMCTL_CHILD_NXMR_PHONE=127.0.0.1 SIMCTL_CHILD_NXMR_CAMERA=127.0.0.2 SIMCTL_CHILD_NXMR_TRY="$steps;end" \
+    SIMCTL_CHILD_NXMR_PHONE=127.0.0.1 SIMCTL_CHILD_NXMR_CAMERA=127.0.0.2 SIMCTL_CHILD_NXMR_TRY="$steps;end" SIMCTL_CHILD_NXMR_DONE="$DONE" \
         xcrun simctl launch --console-pty "$PHONE" $ID -AppleLanguages '(fr)' >> "$LOG" 2>&1 &
-    for i in $(seq 1 600); do
+    for i in $(seq 1 900); do
         if [ "$(grep -c '^try: shot' "$LOG" || true)" -gt $taken ]; then
             taken=$((taken + 1))
             name=$(grep '^try: shot' "$LOG" | sed -n ${taken}p | cut -d' ' -f3 | tr -cd 'a-z')
-            xcrun simctl io "$PHONE" screenshot "$OUT/$taken-$name.png" > /dev/null 2>&1 || true
+            xcrun simctl io "$PHONE" screenshot "$OUT/$(printf %02d $taken)-$name.png" > /dev/null 2>&1 || true
+            touch "$DONE/$name" # the app goes on
         fi
         if [ "$(grep -c '^try: end' "$LOG" || true)" -gt "$ends" ]; then break; fi
         sleep 0.5
@@ -49,9 +58,9 @@ session() {
     rm "$OUT/one.log"
 }
 
-session "connect;wait 6000;shot upright;tap ISO;wait 500;shot dial;tap ISO;tap WB;wait 500;shot choices;tap WB;focus 30 60;wait 3000\
+session "options;option place on;option grid on;wait 1000;shot options;option grid off;shut;connect;wait 6000;shot upright;tap ISO;wait 500;shot dial;tap ISO;tap WB;wait 500;shot choices;tap WB;focus 30 60;wait 3000\
 ;tap shutter;wait 2500;shot photo;turn landscape;wait 4000;peaking 2;wait 1500;shot side;peaking 0;tap magnifier;wait 500;shot larger;tap magnifier;tap magnifier\
-;tap DRIVE;wait 500;shot drive;tap DRIVE;turn portrait;wait 2000;tap end;wait 1500"
+;tap DRIVE;wait 500;shot drive;tap DRIVE;turn portrait;wait 2000;tap end;wait 1500" --default FileSaveValue=Smartphone+Camera
 # the camera leaves during a focus, and comes back with its first settings
 session "connect;wait 6000;focus 20 60;wait 4000;shot away;wait 14000;shot back;wait 8000;tap end;wait 1500" --dark --back 9
 # the photos on the card: some are copied, then the viewfinder, and back
@@ -71,4 +80,5 @@ grep LATE "$CAMERA_LOG" | tail -3
 if grep 'BAD ARGUMENTS\|DURING\|NOT IN THIS' "$CAMERA_LOG"; then exit 1; fi
 [ "$(grep -c '^try: end' "$LOG")" = 3 ] # all went on until the end
 grep -q 'back: after' "$LOG"
+grep -q 'with its position' "$LOG"
 grep -q 'copy: 9 of 9, 0 failed' "$LOG"

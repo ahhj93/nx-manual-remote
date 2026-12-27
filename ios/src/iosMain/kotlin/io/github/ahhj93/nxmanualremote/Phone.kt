@@ -23,6 +23,7 @@ import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSDateFormatterLongStyle
 import platform.Foundation.NSDateFormatterNoStyle
 import platform.Foundation.NSDocumentDirectory
+import platform.Foundation.NSFileManager
 import platform.Foundation.NSLocale
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSSearchPathDirectory
@@ -146,6 +147,9 @@ internal object Phone {
     private val macs = Regex("\\b(?!02:)(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\\b", RegexOption.IGNORE_CASE)
     private var path = ""
     private var size = 0
+
+    fun journals(): List<NSURL> = listOf("", "-before").map { "${documents()}/nx-manual-remote-journal$it.txt" }
+        .filter { NSFileManager.defaultManager.fileExistsAtPath(it) }.map { NSURL.fileURLWithPath(it) }
 
     /** In the folder of the app, which the Files app shows. */
     fun openJournal() {

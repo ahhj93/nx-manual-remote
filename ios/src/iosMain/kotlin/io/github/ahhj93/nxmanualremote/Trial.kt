@@ -1,6 +1,7 @@
 package io.github.ahhj93.nxmanualremote
 
 import io.github.ahhj93.nxmanualremote.screen.Viewfinder
+import platform.Foundation.NSFileManager
 import platform.UIKit.UIApplication
 import platform.UIKit.UIInterfaceOrientationMaskLandscapeRight
 import platform.UIKit.UIInterfaceOrientationMaskPortrait
@@ -10,7 +11,7 @@ import platform.UIKit.UIWindowSceneGeometryPreferencesIOS
 /**
  * What ios/simulator.sh wants done, as nobody touches the screen there:
  * NXMR_TRY="connect;wait 5000;tap ISO;shot iso;focus 30 60;tap shutter". Nothing without it.
- * After "shot" it waits, as a screenshot is slow there.
+ * After "shot" it waits until the screenshot is there: see NXMR_DONE.
  */
 internal object Trial {
     fun start(link: Link) {
@@ -47,7 +48,6 @@ internal object Trial {
                 f.touch(Viewfinder.Touch.UP, at)
             }
             "peaking" -> link.screen?.peaking(words[1].toInt())
-            "shot" -> wait = 12000
             // on the page of the card: the first photos, those that are not here yet, then what its button does
             "pick" -> link.transfer?.card?.let { c -> c.items.take(words[1].toInt()).forEach { c.touch(it) } }
             "new" -> link.transfer?.card?.pick(false)
@@ -56,12 +56,29 @@ internal object Trial {
                 " | on the phone: ${Store.items.map { it.name + if (it.file) " in Files" else "" }}")
             "finder" -> link.transfer?.finder()
             "look" -> Store.items.filter { !it.movie }.getOrNull(words[1].toInt())?.let { Viewer.open(it) }
-            "shut" -> Viewer.close()
+            "options" -> Options.open = true
+            "option" -> Options.turn(words[1], words[2] == "on")
+            "shut" -> {
+                Viewer.close()
+                Options.open = false
+            }
             "turn" -> (UIApplication.sharedApplication.connectedScenes.firstOrNull() as? UIWindowScene)?.requestGeometryUpdateWithPreferences(
                 UIWindowSceneGeometryPreferencesIOS(if (words[1] == "landscape") UIInterfaceOrientationMaskLandscapeRight else UIInterfaceOrientationMaskPortrait), null)
             "quit" -> link.quit("")
         }
         println("try: ${steps[0]}${if (finder == null) " (no viewfinder)" else ""}")
-        Link.after(maxOf(wait, 50)) { next(link, steps.drop(1)) }
+        if (words[0] == "shot") {
+            shot(words[1], 0) { next(link, steps.drop(1)) }
+        } else {
+            Link.after(maxOf(wait, 50)) { next(link, steps.drop(1)) }
+        }
+    }
+
+    private fun shot(name: String, turn: Int, then: () -> Unit) {
+        if (turn > 400 || NSFileManager.defaultManager.fileExistsAtPath("${Phone.given("NXMR_DONE")}/$name")) {
+            then()
+        } else {
+            Link.after(200) { shot(name, turn + 1, then) }
+        }
     }
 }

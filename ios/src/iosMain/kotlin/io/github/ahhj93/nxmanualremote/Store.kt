@@ -138,7 +138,8 @@ internal object Store {
     private val folder: String by lazy { made(Phone.documents() + "/Photos") }
     private val index: String by lazy { made(Phone.folder(NSApplicationSupportDirectory)) + "/photos" }
 
-    private fun made(path: String): String {
+    /** A folder, which may not be there yet. */
+    fun made(path: String): String {
         files.createDirectoryAtPath(path, true, null, null)
         return path
     }

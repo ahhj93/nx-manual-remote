@@ -36,6 +36,7 @@ internal class Screen(private val link: Link, private val camera: Camera, privat
 
     init {
         live.peaking = peaking()
+        Locator.watcher = { redraw() }
         finder.refresh()
     }
 
@@ -135,7 +136,7 @@ internal class Screen(private val link: Link, private val camera: Camera, privat
         live.look((x - stream.left) / stream.width, (y - stream.top) / stream.height, floatArrayOf((photo!!.left - stream.left) / stream.width,
             (photo!!.top - stream.top) / stream.height, (photo!!.right - stream.left) / stream.width, (photo!!.bottom - stream.top) / stream.height), then)
 
-    override fun fix(): Viewfinder.Fix = Viewfinder.Fix.OFF
+    override fun fix(): Viewfinder.Fix = Locator.fix()
 
     override fun on(option: String): Boolean = Phone.on(option, option != Viewfinder.GRID)
 

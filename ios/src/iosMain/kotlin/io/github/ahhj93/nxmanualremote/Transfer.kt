@@ -57,7 +57,7 @@ internal class Hands : Copier.Host {
 
     override fun create(name: String, type: String): Copier.File = Store.create(name, type)
 
-    override fun place(name: String, date: String): Position? = null
+    override fun place(name: String, date: String): Position? = Locator.of(name, date)
 
     override fun busy(on: Boolean) {
         // the screen stays on as long as there is a camera

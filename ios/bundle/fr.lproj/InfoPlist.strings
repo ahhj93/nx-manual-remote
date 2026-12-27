@@ -1,3 +1,4 @@
 "NSLocalNetworkUsageDescription" = "Pour parler à l'appareil photo par son Wi-Fi.";
 "NSPhotoLibraryUsageDescription" = "Pour garder les photos de l'appareil photo dans un album, et les montrer ici.";
 "NSPhotoLibraryAddUsageDescription" = "Pour garder les photos de l'appareil photo.";
+"NSLocationWhenInUseUsageDescription" = "Pour écrire dans chaque photo l'endroit où elle a été prise, quand tu actives cette option.";

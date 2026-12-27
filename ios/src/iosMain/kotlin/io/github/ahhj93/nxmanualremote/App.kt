@@ -70,6 +70,9 @@ internal fun App(link: Link) {
         Home(link)
     }
     Viewer.first?.let { ViewerPage(it) }
+    if (Options.open) {
+        OptionsPage()
+    }
 }
 
 // --------------------------------------------------------------------------- viewfinder
@@ -167,6 +170,7 @@ private fun Home(link: Link) {
     Column(Modifier.fillMaxSize().background(PAGE).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Label("NX Manual Remote", 21, bold = true, lines = 1, modifier = Modifier.weight(1f))
+            Action("Options") { Options.open = true }
         }
         Grid(Store.items, { i -> Phone.day(i.time) }, { Panel(link) }, { Foot() }, Modifier.fillMaxSize()) { i, side ->
             Cell(photos, i, i.name, i.movie, false, false, side) { Viewer.open(i) }
@@ -230,7 +234,7 @@ private fun Foot() {
             Label(tr("Tes photos arrivent ici et dans l'app Photos : celles que tu copies, et celles que tu prends si la tuile Stockage est sur « Téléphone et appareil photo ».",
                     "Your photos arrive here and in the Photos app: those you copy, and those you take when the Storage tile is on “Phone and camera”."), 15, GREY)
         }
-        Label("NX Manual Remote $VERSION\n" + tr("Projet libre, sans lien avec Samsung.\nLe journal est dans l'app Fichiers : Sur mon iPhone > NX Remote.",
-                "Free project, not affiliated with Samsung.\nThe journal is in the Files app: On My iPhone > NX Remote."), 12, DIM, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Label("NX Manual Remote $VERSION\n" + tr("Projet libre, sans lien avec Samsung.",
+                "Free project, not affiliated with Samsung."), 12, DIM, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
