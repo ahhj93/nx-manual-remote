@@ -1,15 +1,18 @@
+@file:OptIn(BetaInteropApi::class)
+
 package io.github.ahhj93.nxmanualremote
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import io.github.ahhj93.nxmanualremote.Phone.onMain
+import io.github.ahhj93.nxmanualremote.cam.Album
 import io.github.ahhj93.nxmanualremote.cam.Camera
 import io.github.ahhj93.nxmanualremote.cam.Contact
 import io.github.ahhj93.nxmanualremote.cam.IOException
 import io.github.ahhj93.nxmanualremote.cam.Log
 import io.github.ahhj93.nxmanualremote.cam.Photo
+import io.github.ahhj93.nxmanualremote.cam.Push
 import io.github.ahhj93.nxmanualremote.cam.Setting
 import io.github.ahhj93.nxmanualremote.cam.inThread
 import io.github.ahhj93.nxmanualremote.cam.nanoTime
@@ -17,7 +20,8 @@ import io.github.ahhj93.nxmanualremote.cam.sleep
 import io.github.ahhj93.nxmanualremote.screen.Viewfinder
 import io.github.ahhj93.nxmanualremote.screen.Words.tr
 import kotlin.concurrent.Volatile
-import org.jetbrains.skia.Image
+import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.autoreleasepool
 import platform.UIKit.UIApplication
 import platform.UIKit.UIBackgroundTaskInvalid
 import platform.darwin.DISPATCH_TIME_NOW
@@ -30,19 +34,26 @@ import platform.darwin.dispatch_time
  * belongs to the main thread, except what the camera calls.
  */
 internal class Link : Camera.Listener {
-    /** DOUBT: a search that takes long. AWAY: the camera left, and is expected to come back. */
-    enum class Step { NONE, SEARCH, DOUBT, CONTACT, PERMISSION, READY, AWAY }
+    /** DOUBT: a search that takes long. CHANGING: from the viewfinder to the photos, or back. AWAY: the camera left, and is expected to come back. */
+    enum class Step { NONE, SEARCH, DOUBT, CONTACT, PERMISSION, CHANGING, READY, AWAY }
 
     var step by mutableStateOf(Step.NONE)
         private set
     /** Why the last connection ended. */
     var reason by mutableStateOf("")
         private set
+    private var contact: Contact? = null
     private var camera: Camera? = null
     var live: Live? = null
         private set
     /** The viewfinder, when there is a camera. */
     var screen by mutableStateOf<Screen?>(null)
+        private set
+    /** The photos of the camera, when it is in that mode. */
+    var transfer by mutableStateOf<Transfer?>(null)
+        private set
+    /** Which way it is changing. */
+    var toCard by mutableStateOf(false)
         private set
     /** Whether images arrive. */
     var images = false
@@ -61,7 +72,10 @@ internal class Link : Camera.Listener {
     /** How many times it left soon after it came. */
     private var times = 0
 
-    private fun say(text: String) = screen?.finder?.say(text)
+    private fun say(text: String) {
+        screen?.finder?.say(text)
+        transfer?.say(text)
+    }
 
     // ------------------------------------------------------------------- connection
 
@@ -80,28 +94,28 @@ internal class Link : Camera.Listener {
     }
 
     private fun open(now: Int) {
-        var ready: Camera? = null
+        var found: Found? = null
         var why = ""
         var host = ""
         try {
             val phone = search(now)
             host = Phone.camera(phone)
             go(now, Step.CONTACT)
-            ready = greet(now, host, phone)
+            found = greet(now, host, phone)
         } catch (e: Stop) {
             why = e.text
         } catch (e: IOException) {
             Log.d("connect: $e")
             why = explain(e)
         }
-        val camera = ready
+        val result = found
         onMain {
             if (now != round) {
-                camera?.close(true)
-            } else if (camera == null) {
+                result?.close()
+            } else if (result == null) {
                 quit(why)
             } else {
-                start(camera, host)
+                begin(result, host)
             }
         }
     }
@@ -134,9 +148,9 @@ internal class Link : Camera.Listener {
             if (ms > SEARCH_MS) {
                 throw Stop(if (phone == null) tr("L'iPhone n'est sur aucun Wi-Fi. Rejoins celui de l'appareil photo dans Réglages > Wi-Fi.",
                         "The iPhone is on no Wi-Fi. Join the one of the camera in Settings > Wi-Fi.")
-                    else tr("Aucun appareil trouvé. Vérifie que « Remote Viewfinder » est ouvert sur l'appareil photo, que l'iPhone est sur son Wi-Fi, " +
+                    else tr("Aucun appareil trouvé. Vérifie que « Remote Viewfinder » ou « MobileLink » est ouvert sur l'appareil photo, que l'iPhone est sur son Wi-Fi, " +
                         "et que l'app a droit au réseau local dans Réglages > Apps > NX Remote.",
-                        "No camera found. Check that “Remote Viewfinder” is open on the camera, that the iPhone is on its Wi-Fi, " +
+                        "No camera found. Check that “Remote Viewfinder” or “MobileLink” is open on the camera, that the iPhone is on its Wi-Fi, " +
                         "and that the app may use the local network in Settings > Apps > NX Remote."))
             }
             if (ms > DOUBT_MS) {
@@ -147,7 +161,19 @@ internal class Link : Camera.Listener {
         throw Stop("")
     }
 
-    private fun greet(now: Int, host: String, phone: String): Camera {
+    private fun progress(now: Int) = object : Contact.Progress {
+        override fun waitingForPermission() = go(now, Step.PERMISSION)
+    }
+
+    /** What the camera is ready for: its viewfinder, or its photos. */
+    private class Found(val contact: Contact, val camera: Camera?, val push: Push?, val hands: Hands) {
+        /** Nobody wants it any more. */
+        fun close() {
+            if (camera != null) camera.close(true) else if (push != null) push.close(true) else Album(contact).close(true)
+        }
+    }
+
+    private fun greet(now: Int, host: String, phone: String): Found {
         var why = IOException("stopped")
         for (time in 0 until 2) {
             if (now != round) {
@@ -156,16 +182,23 @@ internal class Link : Camera.Listener {
             val contact = Contact(host, phone, Phone.id())
             opening = contact
             try {
-                contact.open(object : Contact.Progress {
-                    override fun waitingForPermission() = go(now, Step.PERMISSION)
-                })
+                contact.open(progress(now))
                 Log.d("connected: ${contact.name()}, ${contact.mode()}")
-                if (contact.mode() != Contact.Mode.VIEWFINDER) {
-                    contact.close(true)
-                    throw Stop(tr("Sur l'iPhone, l'app ne copie pas encore les photos. Choisis « Remote Viewfinder » sur l'appareil photo.",
-                            "On the iPhone, the app does not copy photos yet. Choose “Remote Viewfinder” on the camera."))
+                val hands = Hands()
+                if (contact.mode() == Contact.Mode.VIEWFINDER) {
+                    return Found(contact, Camera.connect(contact), null, hands)
                 }
-                return Camera.connect(contact)
+                if (contact.mode() == Contact.Mode.PUSH) {
+                    val push = Push(contact)
+                    try {
+                        push.start(hands.copier)
+                    } catch (e: IOException) {
+                        push.close(false)
+                        throw e
+                    }
+                    return Found(contact, null, push, hands)
+                }
+                return Found(contact, null, null, hands)
             } catch (e: IOException) {
                 Log.d("connect: $e")
                 why = e
@@ -180,29 +213,158 @@ internal class Link : Camera.Listener {
     }
 
     private fun explain(e: IOException): String = when ((e as? Contact.Refused)?.reason) {
-        Contact.Refused.OTHER_MODE, Contact.Refused.NO_MODE -> tr("L'appareil photo n'est pas dans le bon mode. Ouvre « Remote Viewfinder » et réessaie.",
-                "The camera is not in the right mode. Open “Remote Viewfinder” and try again.")
+        Contact.Refused.OTHER_MODE, Contact.Refused.NO_MODE -> tr("L'appareil photo n'est pas dans le bon mode. Ouvre « Remote Viewfinder » ou « MobileLink » et réessaie.",
+                "The camera is not in the right mode. Open “Remote Viewfinder” or “MobileLink” and try again.")
         Contact.Refused.NOT_ALLOWED -> tr("L'appareil photo n'a pas autorisé cet iPhone. Réessaie et accepte sur son écran.",
                 "The camera did not allow this iPhone. Try again and accept on its screen.")
         Contact.Refused.OTHER_PHONE -> tr("Un autre téléphone est déjà relié à l'appareil photo.", "Another phone is already connected to the camera.")
         else -> tr("L'appareil photo n'a pas répondu. Relance son mode Wi-Fi et réessaie.", "The camera did not answer. Start its Wi-Fi mode again and retry.")
     }
 
-    private fun start(c: Camera, host: String) {
-        camera = c
+    private fun begin(f: Found, host: String) {
         this.host = host
+        contact = f.contact
         readyAt = nanoTime()
-        c.wantPhotos(true)
-        c.wantSmall(true)
+        reason = ""
+        UIApplication.sharedApplication.idleTimerDisabled = true
+        val c = f.camera
+        if (c != null) {
+            camera = c
+            c.wantPhotos(true)
+            c.wantSmall(true)
+            show(c)
+            c.start(this)
+            live?.start()
+            listen(c)
+        } else {
+            photos(f)
+        }
+        step = Step.READY
+    }
+
+    /** Its viewfinder, on the screen. The live view still has to be started. */
+    private fun show(c: Camera) {
         val l = Live(c, { on -> onMain { shows(c, on) } }, { mask, w, h -> onMain { if (camera === c) screen?.contours(mask, w, h) } }, { onMain { if (camera === c) say(tr("Pas d'image : relance le Wi-Fi de l'appareil", "No image: start the Wi-Fi of the camera again")) } })
         live = l
         screen = Screen(this, c, l)
-        step = Step.READY
-        reason = ""
-        UIApplication.sharedApplication.idleTimerDisabled = true
-        c.start(this)
-        l.start()
-        listen(c)
+    }
+
+    /** The photos on its card, or those it sends. */
+    private fun photos(f: Found) {
+        val album = if (f.push == null) Album(f.contact) else null
+        val t = Transfer(this, f.hands, album, f.push, f.contact.name())
+        transfer = t
+        album?.start(object : Album.Listener {
+            override fun found(more: List<Album.Item>, all: Boolean) = onMain { t.card.found(more, all) }
+
+            override fun failed(detail: String) {
+                Log.d("album: $detail")
+                found(emptyList(), true) // what was read can still be copied
+            }
+
+            override fun gone(detail: String) = onMain {
+                if (transfer === t && step == Step.READY) {
+                    Log.d("gone: $detail")
+                    quit(if (t.running()) tr("L'appareil photo a coupé la liaison pendant la copie. Relance « MobileLink » pour copier le reste.",
+                            "The camera closed the link during the copy. Start “MobileLink” again to copy the rest.")
+                        else tr("L'appareil photo a coupé la liaison.", "The camera closed the link."))
+                }
+            }
+        })
+    }
+
+    // -------------------------------------------------------------- the other mode
+
+    /** Whether the camera can go from its viewfinder to the photos on its card, and back, without being touched. */
+    fun switches(): Boolean = contact?.switches() == true
+
+    /** From the one to the other. */
+    fun change() {
+        val there = contact ?: return
+        if (step != Step.READY || !there.switches()) {
+            return
+        }
+        val viewfinder = camera
+        val album = transfer?.album
+        toCard = viewfinder != null
+        step = Step.CHANGING
+        hide()
+        transfer?.stop()
+        val now = round
+        inThread("change", true) {
+            var changed = false
+            var ready: Camera? = null
+            var why: IOException? = null
+            try {
+                if (viewfinder != null) {
+                    sleep(CLOSED_MS)
+                    viewfinder.change()
+                } else {
+                    album?.change()
+                }
+                changed = true
+                there.again(progress(now))
+                Log.d("changed: ${there.mode()}")
+                if (viewfinder == null) {
+                    ready = Camera.connect(there)
+                }
+            } catch (e: IOException) {
+                Log.d("change: $e")
+                why = e
+                if (changed) {
+                    there.close(false)
+                }
+            }
+            val opened = ready
+            val done = changed
+            val failure = why
+            onMain {
+                if (now != round) {
+                    if (failure == null) {
+                        Found(there, opened, null, Hands()).close()
+                    }
+                } else if (failure == null) {
+                    round++ // the session before has nothing more to say
+                    camera = null
+                    leaveTransfer()
+                    begin(Found(there, opened, null, Hands()), host)
+                } else {
+                    stayed(failure, done, there, viewfinder)
+                }
+            }
+        }
+    }
+
+    private fun stayed(why: IOException, changed: Boolean, there: Contact, viewfinder: Camera?) {
+        if (changed || why !is Contact.Refused) {
+            camera = null // its contact is closed already
+            leaveTransfer()
+            connect()
+        } else if (there.left() || viewfinder?.gone() == true) {
+            connect()
+        } else {
+            if (viewfinder != null) {
+                show(viewfinder)
+                live?.start()
+            }
+            step = Step.READY
+            say(if (viewfinder == null) tr("L'appareil photo n'a pas ouvert le viseur. Vérifie son objectif.", "The camera did not open the viewfinder. Check its lens.")
+                else tr("L'appareil photo n'a pas ouvert les photos de sa carte.", "The camera did not open the photos on its card."))
+        }
+    }
+
+    private fun leaveTransfer() {
+        transfer?.leaveTo()
+        transfer = null
+    }
+
+    /** The live view closes, and the camera stays. */
+    private fun hide() {
+        live?.close()
+        screen?.finder?.close()
+        live = null
+        screen = null
+        images = false
     }
 
     private fun shows(c: Camera, on: Boolean) {
@@ -248,13 +410,12 @@ internal class Link : Camera.Listener {
     private fun end(goodbye: Boolean) {
         round++
         opening?.let { inThread("give up", true) { it.giveUp() } }
-        live?.close()
+        hide()
         camera?.close(goodbye)
-        screen?.finder?.close()
-        live = null
+        transfer?.close(goodbye)
         camera = null
-        screen = null
-        images = false
+        contact = null
+        transfer = null
         settled = false
     }
 
@@ -294,13 +455,13 @@ internal class Link : Camera.Listener {
             if (phone != null && there) {
                 try {
                     Contact.probe(host)
-                    val c = greet(now, host, phone)
+                    val f = greet(now, host, phone)
                     Log.d("back: after ${(nanoTime() - start) / 1000000000} s")
                     onMain {
                         if (now != round) {
-                            c.close(true)
+                            f.close()
                         } else {
-                            start(c, host)
+                            begin(f, host)
                             say(tr("Liaison reprise", "Connected again"))
                         }
                     }
@@ -344,6 +505,7 @@ internal class Link : Camera.Listener {
     fun shown() {
         hidden = false
         rest()
+        Store.refresh() // the person may have deleted some
     }
 
     private fun leave() {
@@ -352,7 +514,9 @@ internal class Link : Camera.Listener {
         }
         hidden = false
         Log.d("in the background: ends")
-        quit(tr("La liaison s'est arrêtée parce que l'app n'était plus à l'écran.", "The link ended because the app was no longer on the screen."))
+        quit(if (transfer?.running() == true) tr("La copie s'est arrêtée parce que l'app n'était plus à l'écran. Reconnecte-toi pour copier le reste.",
+                "The copy stopped because the app was no longer on the screen. Connect again to copy the rest.")
+            else tr("La liaison s'est arrêtée parce que l'app n'était plus à l'écran.", "The link ended because the app was no longer on the screen."))
         after(1500) { rest() }
     }
 
@@ -379,13 +543,19 @@ internal class Link : Camera.Listener {
     }
 
     override fun photo(photo: Photo) {
-        val image = try {
-            Image.makeFromEncoded(photo.data).toComposeImageBitmap()
-        } catch (e: Exception) {
-            Log.d("photo: $e")
-            return
+        val c = camera ?: return
+        val b = autoreleasepool { image(photo.data)?.bitmap(REVIEW_SIDE, false) }
+        val r = Viewfinder.Review(b?.let { Bitmap(it) }, photo.name, photo.shutter, photo.aperture, photo.iso, photo.name.uppercase().contains("SMALL"))
+        if (keeps(c)) {
+            Store.save(photo.name, photo.data) { kept ->
+                r.saved = kept
+                r.notSaved = !kept
+                screen?.redraw()
+            }
         }
-        onMain { screen?.photo(Viewfinder.Review(Bitmap(image), photo.name, photo.shutter, photo.aperture, photo.iso, photo.name.uppercase().contains("SMALL"))) }
+        if (b != null) {
+            onMain { screen?.photo(r) }
+        }
     }
 
     override fun failed(problem: Camera.Problem, detail: String) {
@@ -397,7 +567,7 @@ internal class Link : Camera.Listener {
         Log.d("gone: $detail")
         val now = round
         onMain {
-            if (now == round) {
+            if (now == round && step != Step.CHANGING) {
                 lost(detail)
             }
         }
@@ -417,8 +587,15 @@ internal class Link : Camera.Listener {
         /** It leaves again and again: how many times it is followed, when it stays for less than that. */
         private const val TIMES = 3
         private const val SHORT_MS = 20000
+        /** Between the end of the live view and the change of mode. */
+        private const val CLOSED_MS = 200L
+        /** Enough for a photo as wide as the screen, and to look closer. */
+        private const val REVIEW_SIDE = 2400
         /** The system gives about thirty seconds. */
         private const val AWAY_MS = 20000
+
+        /** Whether photos are kept on the phone: the camera has a setting for it. */
+        fun keeps(c: Camera): Boolean = c.state().values(Setting.STORAGE).isEmpty() || c.value(Setting.STORAGE).uppercase().contains("PHONE")
 
         fun after(ms: Int, block: () -> Unit) = dispatch_after(dispatch_time(DISPATCH_TIME_NOW, ms * 1000000L), dispatch_get_main_queue(), block)
     }

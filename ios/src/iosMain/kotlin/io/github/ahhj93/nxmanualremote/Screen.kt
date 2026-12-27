@@ -8,8 +8,8 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import io.github.ahhj93.nxmanualremote.cam.Camera
 import io.github.ahhj93.nxmanualremote.screen.Area
-import io.github.ahhj93.nxmanualremote.screen.Picture
 import io.github.ahhj93.nxmanualremote.screen.Viewfinder
+import io.github.ahhj93.nxmanualremote.screen.Words.tr
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
@@ -99,13 +99,21 @@ internal class Screen(private val link: Link, private val camera: Camera, privat
     override fun stats(): String = live.stats
 
     override fun openPhotos() {
-        last?.let { finder.show(it) }
+        val kept = Store.items.firstOrNull { !it.movie }
+        val r = last
+        if (kept != null) {
+            Viewer.open(kept)
+        } else if (r != null) {
+            finder.show(r)
+        } else {
+            finder.say(tr("Aucune photo gardée sur le téléphone (tuile Stockage)", "No photo kept on the phone (Storage tile)"))
+        }
     }
 
-    override fun hasCard(): Boolean = false
+    override fun hasCard(): Boolean = link.switches()
 
-    override fun openCard() {
-    }
+    /** The photos on the card: the camera has to leave its viewfinder. */
+    override fun openCard() = link.change()
 
     override fun hasEnd(): Boolean = true
 
@@ -133,7 +141,7 @@ internal class Screen(private val link: Link, private val camera: Camera, privat
 
     override fun turn(option: String, on: Boolean) = Phone.turn(option, on)
 
-    override fun keeps(): Boolean = false
+    override fun keeps(): Boolean = Link.keeps(camera)
 
     override fun click() {
     }

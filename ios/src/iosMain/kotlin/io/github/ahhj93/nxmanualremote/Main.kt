@@ -42,6 +42,7 @@ class AppDelegate @OverrideInit constructor() : UIResponder(), UIApplicationDele
         w.rootViewController = ComposeUIViewController { App(link) }
         w.makeKeyAndVisible()
         shown = w
+        Store.refresh()
         Trial.start(link)
         return true
     }

@@ -48,11 +48,20 @@ internal object Trial {
             }
             "peaking" -> link.screen?.peaking(words[1].toInt())
             "shot" -> wait = 12000
+            // on the page of the card: the first photos, those that are not here yet, then what its button does
+            "pick" -> link.transfer?.card?.let { c -> c.items.take(words[1].toInt()).forEach { c.touch(it) } }
+            "new" -> link.transfer?.card?.pick(false)
+            "press" -> link.transfer?.card?.press()
+            "words" -> println("try: " + (link.transfer?.card?.let { "${it.body()} | ${it.status()} | ${it.button()}" } ?: "no card") +
+                " | on the phone: ${Store.items.map { it.name + if (it.file) " in Files" else "" }}")
+            "finder" -> link.transfer?.finder()
+            "look" -> Store.items.filter { !it.movie }.getOrNull(words[1].toInt())?.let { Viewer.open(it) }
+            "shut" -> Viewer.close()
             "turn" -> (UIApplication.sharedApplication.connectedScenes.firstOrNull() as? UIWindowScene)?.requestGeometryUpdateWithPreferences(
                 UIWindowSceneGeometryPreferencesIOS(if (words[1] == "landscape") UIInterfaceOrientationMaskLandscapeRight else UIInterfaceOrientationMaskPortrait), null)
             "quit" -> link.quit("")
         }
-        println("try: ${steps[0]}${if (finder == null) " (no camera)" else ""}")
+        println("try: ${steps[0]}${if (finder == null) " (no viewfinder)" else ""}")
         Link.after(maxOf(wait, 50)) { next(link, steps.drop(1)) }
     }
 }

@@ -20,15 +20,23 @@ import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
+import platform.Foundation.NSDateFormatterLongStyle
+import platform.Foundation.NSDateFormatterNoStyle
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSLocale
 import platform.Foundation.NSProcessInfo
+import platform.Foundation.NSSearchPathDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSURL
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.dataWithContentsOfFile
+import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.preferredLanguages
+import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationOpenSettingsURLString
 import platform.UIKit.UIDevice
+import platform.UIKit.UIViewController
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import platform.darwin.freeifaddrs
@@ -97,6 +105,37 @@ internal object Phone {
         return data.bytes?.readBytes(data.length.toInt())
     }
 
+    /** Of the app, which the Files app shows. */
+    fun documents(): String = folder(NSDocumentDirectory)
+
+    fun folder(which: NSSearchPathDirectory): String = NSSearchPathForDirectoriesInDomains(which, NSUserDomainMask, true).first() as String
+
+    private val days = NSDateFormatter().apply {
+        dateStyle = NSDateFormatterLongStyle
+        timeStyle = NSDateFormatterNoStyle
+    }
+    private val iso = NSDateFormatter().apply {
+        locale = NSLocale("en_US_POSIX")
+        dateFormat = "yyyy-MM-dd"
+    }
+    private val names = HashMap<String, String>()
+
+    /** "24 décembre 2026", from milliseconds. Main thread, as the next one. */
+    fun day(ms: Long): String = days.stringFromDate(NSDate.dateWithTimeIntervalSince1970(ms / 1000.0))
+
+    /** From "2026-12-24" and what follows. "" when it is not a date. */
+    fun day(date: String): String = names.getOrPut(date.take(10)) { iso.dateFromString(date.take(10))?.let { days.stringFromDate(it) } ?: "" }
+
+    /** Over what is on the screen. */
+    fun present(what: UIViewController) {
+        UIApplication.sharedApplication.keyWindow?.rootViewController?.presentViewController(what, true, null)
+    }
+
+    /** Those of this app, in Settings. */
+    fun settings() {
+        NSURL.URLWithString(UIApplicationOpenSettingsURLString)?.let { UIApplication.sharedApplication.openURL(it, emptyMap<Any?, Any>(), null) }
+    }
+
     fun onMain(block: () -> Unit) = dispatch_async(dispatch_get_main_queue(), block)
 
     // ----------------------------------------------------------------------- journal
@@ -110,7 +149,7 @@ internal object Phone {
 
     /** In the folder of the app, which the Files app shows. */
     fun openJournal() {
-        val folder = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true).firstOrNull() as? String ?: return
+        val folder = documents()
         path = "$folder/nx-manual-remote-journal.txt"
         rename(path, "$folder/nx-manual-remote-journal-before.txt")
         Log.to(object : Log.Sink {

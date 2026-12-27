@@ -14,6 +14,7 @@ xcrun simctl list devices available | grep "$PHONE"
 xcrun simctl boot "$PHONE" || true
 xcrun simctl bootstatus "$PHONE" -b > /dev/null
 xcrun simctl install "$PHONE" build/simulator/NXManualRemote.app
+xcrun simctl privacy "$PHONE" grant photos $ID
 CAMERA=
 trap '[ -z "$CAMERA" ] || kill $CAMERA' EXIT
 LOG=$OUT/app.log
@@ -53,11 +54,14 @@ session "connect;wait 6000;shot upright;tap ISO;wait 500;shot dial;tap ISO;tap W
 ;tap DRIVE;wait 500;shot drive;tap DRIVE;turn portrait;wait 2000;tap end;wait 1500"
 # the camera leaves during a focus, and comes back with its first settings
 session "connect;wait 6000;focus 20 60;wait 4000;shot away;wait 14000;shot back;wait 8000;tap end;wait 1500" --dark --back 9
+# the photos on the card: some are copied, then the viewfinder, and back
+session "connect;wait 4000;pick 9;wait 1500;words;shot card;press;wait 700;shot copying;wait 6000;words;look 0;wait 3000;shot viewer;shut;finder;wait 7000;shot finder\
+;tap card;wait 5000;new;wait 1000;words;shot again;quit;wait 1500;shot home" --mode MobileLink --files 30
 
 echo "----- app"
 cut -c1-300 "$LOG"
 # all the screens in one small image, also in the log for who can only read that
-ffmpeg -v error -y -pattern_type glob -i "$OUT/*.png" -vf scale=420:-2,tile=5x2:padding=8:color=gray -frames:v 1 -q:v 4 "$OUT/all.jpg"
+ffmpeg -v error -y -pattern_type glob -i "$OUT/*.png" -vf scale=420:-2,tile=5x4:padding=8:color=gray -frames:v 1 -q:v 4 "$OUT/all.jpg"
 if [ -n "${CI:-}" ]; then
     echo "----- all.jpg"
     base64 -b 2000 -i "$OUT/all.jpg"
@@ -65,5 +69,6 @@ if [ -n "${CI:-}" ]; then
 fi
 grep LATE "$CAMERA_LOG" | tail -3
 if grep 'BAD ARGUMENTS\|DURING\|NOT IN THIS' "$CAMERA_LOG"; then exit 1; fi
-[ "$(grep -c '^try: end' "$LOG")" = 2 ] # both went on until the end
+[ "$(grep -c '^try: end' "$LOG")" = 3 ] # all went on until the end
 grep -q 'back: after' "$LOG"
+grep -q 'copy: 9 of 9, 0 failed' "$LOG"

@@ -1,5 +1,7 @@
 package io.github.ahhj93.nxmanualremote.cam
 
+import io.github.ahhj93.nxmanualremote.screen.Card
+import kotlin.math.roundToLong
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -239,8 +241,105 @@ class SessionTest : Camera.Listener {
         check("small image", album.thumbnail(items[0]) != null)
         val out = Bytes()
         check("copy", album.copy(items[0], out, null) == items[0].size && out.size.toLong() == items[0].size)
+        copies(album, items)
         album.close(true)
         sleep(700)
+    }
+
+    /** The page of the card: what it says, and what it copies. */
+    private fun copies(album: Album, items: List<Album.Item>) {
+        val kept = LinkedHashMap<String, Long>()
+        var broken = ""
+        var place: Position? = null
+        val copier = Copier(object : Copier.Host {
+            override fun create(name: String, type: String): Copier.File {
+                val out = Bytes()
+                return object : Copier.File {
+                    override fun out(): OutputStream = out
+
+                    override fun done() {
+                        if (name == broken) {
+                            throw IOException("no room")
+                        }
+                        kept[name] = out.size.toLong()
+                    }
+
+                    override fun cancel() = see("cancelled $name")
+                }
+            }
+
+            override fun place(name: String, date: String): Position? = place
+
+            override fun busy(on: Boolean) = see(if (on) "busy" else "free")
+
+            override fun copying() {
+            }
+        })
+        var looks = 0
+        val card = Card(album, copier, object : Card.Host {
+            override fun redraw() {
+            }
+
+            override fun look() {
+                looks++
+            }
+
+            override fun leave() {
+            }
+
+            override fun where(): String = "there"
+        })
+        fun ends() {
+            check("the copy ended", until(20000) { !copier.running() })
+            card.copying()
+        }
+        check("before the list: ${card.body()}", card.body() == "Reading the card… " && !card.choosing())
+        card.found(items.subList(0, 100), false)
+        card.found(items.subList(100, items.size), true)
+        check("the newest first", card.items.size == 230 && card.items[0].name == "SAM_0230.JPG" && card.body() == "230 files")
+        check("nothing chosen", card.status() == "Tap the photos to copy." && card.button() == "" && card.progress() < 0)
+        card.touch(card.items[0])
+        card.touch(card.items[1])
+        card.touch(card.items[2])
+        card.touch(card.items[1])
+        val bytes = card.items[0].size + card.items[2].size
+        check("two chosen: ${card.button()}", card.button() == "Copy 2 files  (${maxOf(1, (bytes / 1e6).roundToLong())} MB)" && card.picked(card.items[2]))
+        check("one has a small copy, the other not", card.items[0].small != null && items.any { it.small == null })
+        told()
+        card.press()
+        card.press() // stops
+        ends()
+        check("stopped at once, ${copier.done()} done", copier.done() < 2 && copier.failed() == 0)
+        card.touch(card.items[0])
+        card.touch(card.items[2])
+        kept.clear()
+        card.press()
+        card.touch(card.items[5])
+        check("nothing is chosen during a copy", !card.picked(card.items[5]) && card.button() == "Stop" && !card.choosing())
+        ends()
+        check("the oldest first: $kept", kept.keys.toList() == listOf("SAM_0228.JPG", "SAM_0230.JPG") && kept.values.first() == card.items[2].size)
+        check("then: ${card.status()}", card.status() == "2 files there" && looks == 2 && card.button() == "")
+        card.marks(HashSet(kept.flatMap { Copier.marks(it.key, it.value) }))
+        check("already copied: ${card.body()}", card.here(card.items[2]) && !card.here(card.items[1]) && card.body() == "230 files, 228 not copied yet")
+        card.pick(false)
+        check("the new ones: ${card.button()}", card.button().startsWith("Copy 228 files") && card.all() == "All")
+        card.pick(true)
+        check("all", card.button().startsWith("Copy 230 files") && card.all() == "None")
+        card.pick(true)
+        broken = card.items[0].name
+        card.touch(card.items[0])
+        told()
+        card.press()
+        ends()
+        check("one that fails three times: ${card.status()}", card.status() == "1 file failed, try again" && card.picked(card.items[0]) &&
+            told() == "[busy, cancelled $broken, cancelled $broken, cancelled $broken, free]")
+        broken = ""
+        place = Position(48.0, 2.0, Double.NaN, 10.0, 0)
+        card.press()
+        ends()
+        check("with a position", kept["SAM_0230.JPG"] == card.items[0].size + Gps.ADDED && card.status() == "1 file there")
+        card.marks(HashSet(Copier.marks("SAM_0230-2.JPG", card.items[0].size + Gps.ADDED)))
+        check("known under another name, with a position", card.here(card.items[0]))
     }
 
     override fun changed() {

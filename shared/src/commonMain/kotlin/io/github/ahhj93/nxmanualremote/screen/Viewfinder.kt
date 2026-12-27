@@ -83,7 +83,9 @@ class Viewfinder(private val cam: Camera, private val host: Host) {
 
     /** A photo just taken. picture: null when it did not arrive. */
     class Review(val picture: Picture?, val name: String, val shutter: String, val aperture: String, val iso: String,
-        val small: Boolean = false, val place: Boolean = false, val saved: Boolean = false, val notSaved: Boolean = false)
+        val small: Boolean = false, val place: Boolean = false,
+        /** On the phone. That is known a moment later. */
+        var saved: Boolean = false, var notSaved: Boolean = false)
 
     enum class Touch { DOWN, MOVE, MORE, LESS, UP, CANCEL }
 

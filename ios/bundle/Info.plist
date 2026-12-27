@@ -31,6 +31,10 @@
     <!-- the journal, in the Files app -->
     <key>UIFileSharingEnabled</key><true/>
     <key>LSSupportsOpeningDocumentsInPlace</key><true/>
+    <key>NSPhotoLibraryUsageDescription</key><string>To keep the photos of the camera in an album, and to show them here.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key><string>To keep the photos of the camera.</string>
+    <!-- those it was given itself are enough: no need to choose more each day -->
+    <key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key><true/>
     <key>NSLocalNetworkUsageDescription</key><string>To talk to the camera over its Wi-Fi.</string>
 </dict>
 </plist>
