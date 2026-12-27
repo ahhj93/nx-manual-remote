@@ -15,6 +15,7 @@ import platform.UIKit.UIWindowSceneGeometryPreferencesIOS
 internal object Trial {
     fun start(link: Link) {
         val steps = Phone.given("NXMR_TRY") ?: return
+        println("try: letters ${Paper.check()}")
         next(link, steps.split(";").map { it.trim() }.filter { it.isNotEmpty() })
     }
 

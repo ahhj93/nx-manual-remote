@@ -21,6 +21,7 @@ import kotlin.math.roundToInt
 import org.jetbrains.skia.Data
 import org.jetbrains.skia.Font
 import org.jetbrains.skia.FontMgr
+import org.jetbrains.skia.TextLine
 import org.jetbrains.skia.Typeface
 
 /** An image that this pen can draw. */
@@ -82,7 +83,7 @@ internal class Paper(private val c: Canvas) : Pen {
         c.nativeCanvas.drawString(s, if (fromLeft) x else x - measure(s, size, bold) / 2, baseline, font(size, bold), ink)
     }
 
-    override fun measure(s: String, size: Float, bold: Boolean): Float = font(size, bold).measureTextWidth(s)
+    override fun measure(s: String, size: Float, bold: Boolean): Float = wide(s, font(size, bold))
 
     override fun drop(size: Float, bold: Boolean): Float = font(size, bold).metrics.let { -(it.ascent + it.descent) / 2 }
 
@@ -109,15 +110,24 @@ internal class Paper(private val c: Canvas) : Pen {
         c.translate(-x, -y)
     }
 
-    private companion object {
-        val bold = face("RobotoCondensed-Bold")
-        val regular = face("RobotoCondensed-Regular")
-        val fonts = HashMap<Int, Font>()
+    companion object {
+        /** Letter by letter: measureTextWidth() only counted the first half of a text on an iPhone. */
+        private fun wide(s: String, f: Font): Float = f.getWidths(f.getStringGlyphs(s)).sum()
 
-        fun face(name: String): Typeface? = Phone.file(name, "ttf")?.let { FontMgr.default.makeFromData(Data.makeFromBytes(it)) }
+        /** For the journal of the tests. */
+        fun check(): String {
+            val f = font(60f, true)
+            return listOf("M", "1/125", "Glisse sur l'image").joinToString { "$it ${wide(it, f)} / ${TextLine.make(it, f).width} / ${f.measureTextWidth(it)}" }
+        }
+
+        private val bold = face("RobotoCondensed-Bold")
+        private val regular = face("RobotoCondensed-Regular")
+        private val fonts = HashMap<Int, Font>()
+
+        private fun face(name: String): Typeface? = Phone.file(name, "ttf")?.let { FontMgr.default.makeFromData(Data.makeFromBytes(it)) }
 
         /** Sizes are rounded to a quarter of a pixel: there are few of them, and each is made once. */
-        fun font(size: Float, bold: Boolean): Font {
+        private fun font(size: Float, bold: Boolean): Font {
             val key = (size * 4).roundToInt() * 2 + if (bold) 1 else 0
             return fonts.getOrPut(key) {
                 Font(if (bold) this.bold else regular, size).apply {

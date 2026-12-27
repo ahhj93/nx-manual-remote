@@ -52,7 +52,7 @@ session "connect;wait 6000;shot upright;tap ISO;wait 500;shot dial;tap ISO;tap W
 ;tap shutter;wait 2500;shot photo;turn landscape;wait 4000;peaking 2;wait 1500;shot side;peaking 0;tap magnifier;wait 500;shot larger;tap magnifier;tap magnifier\
 ;tap DRIVE;wait 500;shot drive;tap DRIVE;turn portrait;wait 2000;tap end;wait 1500"
 # the camera leaves during a focus, and comes back with its first settings
-session "connect;wait 6000;focus 20 60;wait 4000;shot away;wait 14000;shot back;tap end;wait 1500" --dark --back 9
+session "connect;wait 6000;focus 20 60;wait 4000;shot away;wait 14000;shot back;wait 8000;tap end;wait 1500" --dark --back 9
 
 echo "----- app"
 cut -c1-300 "$LOG"
