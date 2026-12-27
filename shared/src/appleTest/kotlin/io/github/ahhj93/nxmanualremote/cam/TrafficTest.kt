@@ -2,6 +2,7 @@ package io.github.ahhj93.nxmanualremote.cam
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class TrafficTest {
     /** The numbers of the system are read at fixed places of its answer: this tells when they move. */
@@ -24,5 +25,20 @@ class TrafficTest {
         assertEquals(0L, t.late)
         c.close()
         s.close()
+    }
+
+    /** Any computer answers, and so does the fake camera, which is this one. */
+    @Test
+    fun echo() {
+        val e = Echo("127.0.0.1")
+        e.start()
+        sleep(1500)
+        println("      ${e.answers} answers in 1.5 s")
+        assertTrue(e.answers in 40..80)
+        e.close()
+        sleep(100)
+        val n = e.answers
+        sleep(200)
+        assertEquals(n, e.answers)
     }
 }

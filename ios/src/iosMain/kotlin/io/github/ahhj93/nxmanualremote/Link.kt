@@ -250,7 +250,7 @@ internal class Link : Camera.Listener {
 
     /** Its viewfinder, on the screen. The live view still has to be started. */
     private fun show(c: Camera) {
-        val l = Live(c, { on -> onMain { shows(c, on) } }, { mask, w, h -> onMain { if (camera === c) screen?.contours(mask, w, h) } }, { onMain { if (camera === c) say(tr("Pas d'image : relance le Wi-Fi de l'appareil", "No image: start the Wi-Fi of the camera again")) } })
+        val l = Live(c, { on -> onMain { shows(c, on) } }, { mask, w, h -> onMain { if (camera === c) screen?.contours(mask, w, h) } }, { onMain { if (camera === c) say(tr("Pas d'image : relance le Wi-Fi de l'appareil", "No image: start the Wi-Fi of the camera again")) } }, { onMain { if (camera === c) weak() } })
         live = l
         screen = Screen(this, c, l)
     }
@@ -371,6 +371,16 @@ internal class Link : Camera.Listener {
         live = null
         screen = null
         images = false
+    }
+
+    private var advised = false
+
+    /** Said once, as the person may not want to. The options tell more. */
+    private fun weak() {
+        if (!advised) {
+            advised = true
+            screen?.finder?.say(tr("Image saccadée ? Coupe AirDrop et le Bluetooth", "Choppy image? Turn off AirDrop and Bluetooth"), 8000)
+        }
     }
 
     private fun shows(c: Camera, on: Boolean) {
@@ -553,6 +563,12 @@ internal class Link : Camera.Listener {
     }
 
     override fun taken(file: String) = Locator.taken(file)
+
+    override fun coming(photo: Photo) {
+        val b = autoreleasepool { image(photo.data)?.turned(photo.rotation)?.bitmap(REVIEW_SIDE, false) } ?: return
+        val r = Viewfinder.Review(Bitmap(b), photo.name, photo.shutter, photo.aperture, photo.iso)
+        onMain { screen?.finder?.coming(r) }
+    }
 
     override fun photo(photo: Photo) {
         val c = camera ?: return

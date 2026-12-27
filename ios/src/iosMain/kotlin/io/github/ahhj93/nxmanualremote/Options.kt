@@ -94,6 +94,13 @@ internal fun OptionsPage() {
                 Label(Options.problem, 15, ORANGE)
                 Button(tr("Ouvrir Réglages", "Open Settings"), false) { Phone.settings() }
             }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(TILE).padding(16.dp), Arrangement.spacedBy(4.dp)) {
+                Label(tr("Si l'image est saccadée", "When the image is choppy"), 17)
+                Label(tr("L'iPhone partage son Wi-Fi avec AirDrop et AirPlay, et peut perdre des morceaux d'image. Dans Réglages, choisis Général > AirDrop > " +
+                        "« Réception désactivée » et coupe le Bluetooth. Le Centre de contrôle ne le coupe pas vraiment. Reste aussi près de l'appareil photo.",
+                    "The iPhone shares its Wi-Fi with AirDrop and AirPlay, and can lose pieces of the image. In Settings, choose General > AirDrop > " +
+                        "“Receiving Off” and turn off Bluetooth. Control Center does not really turn it off. Also stay near the camera."), 13, GREY)
+            }
             Button(tr("Partager le journal", "Share the journal"), false) { Options.journal() }
         }
     }

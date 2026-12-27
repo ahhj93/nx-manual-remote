@@ -6,6 +6,7 @@ import io.github.ahhj93.nxmanualremote.Phone.onMain
 import io.github.ahhj93.nxmanualremote.cam.Aim
 import io.github.ahhj93.nxmanualremote.cam.AviReader
 import io.github.ahhj93.nxmanualremote.cam.Camera
+import io.github.ahhj93.nxmanualremote.cam.Echo
 import io.github.ahhj93.nxmanualremote.cam.H264
 import io.github.ahhj93.nxmanualremote.cam.Http
 import io.github.ahhj93.nxmanualremote.cam.IOException
@@ -199,7 +200,9 @@ private class Eye {
  * Receives the live view and shows each image as soon as it is there. The rules are those of
  * LivePlayer.java: see docs/PROTOCOL.md for what the camera wants.
  */
-internal class Live(private val camera: Camera, private val told: (Boolean) -> Unit, private val contours: (ByteArray, Int, Int) -> Unit, private val stuck: () -> Unit) {
+internal class Live(private val camera: Camera, private val told: (Boolean) -> Unit, private val contours: (ByteArray, Int, Int) -> Unit, private val stuck: () -> Unit,
+        /** The Wi-Fi keeps losing pieces of the stream. */
+        private val weak: () -> Unit) {
     val view = LiveView()
 
     @Volatile
@@ -231,11 +234,21 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
     private var on = false
     private var format: CMFormatDescriptionRef? = null
 
-    fun start() = inThread("live", true) { loop() }
+    private var echo: Echo? = null
+
+    fun start() {
+        try {
+            echo = Echo(camera.stream()[0]).also { it.start() }
+        } catch (e: IOException) {
+            Log.d("echo: ${e.message}")
+        }
+        inThread("live", true) { loop() }
+    }
 
     fun close() {
         running = false
         socket?.close()
+        echo?.close()
     }
 
     fun reopen() {
@@ -351,6 +364,8 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
 
         private var late = 0L
         private var lateBefore = 0L
+        /** When a piece of the stream was last lost by the Wi-Fi. */
+        private val losses = ArrayList<Long>()
 
         fun image(s: Socket) {
             val now = nanoTime()
@@ -361,9 +376,11 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
                 return
             }
             waits.add(ms)
+            var lost = false
             if (ms > NOTED_MS) {
                 // whether the images were on their way: then only a piece of them was lost
                 val t = s.traffic()?.late ?: 0
+                lost = t > late
                 Log.d("live: nothing for $ms ms, ${(t - late) / 1024} KB waited for a lost piece")
                 late = t
             }
@@ -378,6 +395,15 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
                 waits.clear()
             }
             if (ms < GAP_MS) {
+                return
+            }
+            if (lost) {
+                // the camera sends that piece again after a second: to open its stream again would not help
+                losses.add(now)
+                losses.removeAll { now - it > WITHIN_MS * 1000000L }
+                if (losses.size == MANY_LOSSES) {
+                    weak()
+                }
                 return
             }
             if (gaps == 0 || now - firstGap > WITHIN_MS * 1000000L) {
@@ -599,6 +625,7 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
         private const val START_MS = 5000
         private const val WINDOW = 300
         private const val GAP_MS = 700
+        private const val MANY_LOSSES = 4
         private const val NOTED_MS = 200
         private const val SOON_MS = 1500
         private const val WITHIN_MS = 15000

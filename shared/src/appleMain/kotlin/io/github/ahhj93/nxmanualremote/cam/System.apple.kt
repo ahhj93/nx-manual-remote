@@ -30,6 +30,7 @@ import platform.posix.EINPROGRESS
 import platform.posix.EINTR
 import platform.posix.F_GETFL
 import platform.posix.F_SETFL
+import platform.posix.IPPROTO_ICMP
 import platform.posix.IPPROTO_IP
 import platform.posix.IPPROTO_TCP
 import platform.posix.IP_ADD_MEMBERSHIP
@@ -150,6 +151,8 @@ private const val TCP_CONNECTION_INFO = 0x106
 /** From socket.h: the kind of traffic, here "responsive multimedia", for which the Wi-Fi of the phone should not take breaks. */
 private const val SO_NET_SERVICE_TYPE = 0x1116
 private const val NET_SERVICE_TYPE_RV = 5
+/** A voice: what waits the least. */
+private const val NET_SERVICE_TYPE_VO = 4
 
 /** received: bytes in all. late: those among them that had to wait for a lost piece. */
 internal class Traffic(val received: Long, val late: Long)
@@ -706,4 +709,140 @@ internal actual fun writeFile(path: String, text: String): Boolean {
     val b = text.encodeToByteArray()
     val all = b.isEmpty() || b.usePinned { fwrite(it.addressOf(0), 1u, b.size.convert(), f) }.toInt() == b.size
     return fclose(f) == 0 && all && rename("$path.part", path) == 0
+}
+
+/**
+ * Asks the camera for a sign of life many times a second. An iPhone lets its radio rest between
+ * two images, or leaves the network for a moment to look for other devices, and what the camera
+ * sends meanwhile can be lost. It rests less when something is always on its way. The answers
+ * also tell when the radio was away: this is what the journal gets of it.
+ */
+internal class Echo(private val host: String) {
+    private val handle = Handle(socket(AF_INET, SOCK_DGRAM, IPPROTO_ICMP), "socket").apply { option(SOL_SOCKET, SO_NET_SERVICE_TYPE, NET_SERVICE_TYPE_VO) }
+    private val id = (nanoTime() / 1000).toInt() and 0xFFFF
+    /** By number, over the last ones: when it was asked, and after how many ms it was answered, or -1. */
+    private val asked = LongArray(SIZE)
+    private val waits = IntArray(SIZE)
+
+    @Volatile
+    var answers = 0
+        private set
+
+    fun start() = inThread("echo", true) {
+        try {
+            run()
+        } catch (e: IOException) {
+            if (!handle.closed()) {
+                Log.d("echo: ${e.message}")
+            }
+        }
+    }
+
+    fun close() = handle.close()
+
+    private fun run() {
+        val b = ByteArray(256)
+        var n = 0
+        var refused = 0
+        var next = nanoTime()
+        while (!handle.closed()) {
+            asked[n % SIZE] = nanoTime()
+            waits[n % SIZE] = -1
+            try {
+                handle.send(question(n), host, 0)
+            } catch (e: IOException) {
+                if (handle.closed() || ++refused > SIZE) {
+                    throw e
+                }
+            }
+            n++
+            next = maxOf(next + EVERY_MS * 1000000L, nanoTime())
+            var left = EVERY_MS
+            while (left > 0) {
+                val d = handle.datagram(b, left) ?: break
+                answered(d.data)
+                left = ((next - nanoTime()) / 1000000).toInt()
+            }
+            if (n % REPORT == LATE && n > REPORT) {
+                report(n - LATE - REPORT)
+            }
+        }
+    }
+
+    private fun question(n: Int): ByteArray {
+        val b = ByteArray(16)
+        b[0] = 8 // an echo is asked for
+        b[4] = (id shr 8).toByte()
+        b[5] = id.toByte()
+        b[6] = (n shr 8).toByte()
+        b[7] = n.toByte()
+        var sum = 0
+        for (i in b.indices step 2) {
+            sum += (b[i].toInt() and 0xFF shl 8) or (b[i + 1].toInt() and 0xFF)
+        }
+        sum = (sum shr 16) + (sum and 0xFFFF)
+        sum = (sum + (sum shr 16)).inv()
+        b[2] = (sum shr 8).toByte()
+        b[3] = sum.toByte()
+        return b
+    }
+
+    private fun answered(d: ByteArray) {
+        fun u8(i: Int): Int = d[i].toInt() and 0xFF
+        // the system leaves the header of the packet before it
+        val at = if (d.isNotEmpty() && u8(0) shr 4 == 4) (u8(0) and 15) * 4 else 0
+        if (d.size < at + 8 || u8(at) != 0 || (u8(at + 4) shl 8 or u8(at + 5)) != id) {
+            return
+        }
+        val i = (u8(at + 6) shl 8 or u8(at + 7)) % SIZE // 65536 is a multiple of SIZE
+        if (waits[i] < 0) {
+            waits[i] = ((nanoTime() - asked[i]) / 1000000).toInt()
+            answers++
+        }
+    }
+
+    /** From this number on. A run of questions that were lost, or answered late, tells that the radio was away. */
+    private fun report(from: Int) {
+        val good = ArrayList<Int>()
+        val starts = ArrayList<Int>()
+        var away = 0
+        var longest = 0
+        var run = 0
+        for (n in from until from + REPORT) {
+            val ms = waits[n % SIZE]
+            if (ms >= 0) {
+                good.add(ms)
+            }
+            if (ms in 0 until AWAY_MS) {
+                run = 0
+            } else {
+                if (run++ == 0) {
+                    starts.add(n)
+                }
+                away++
+                longest = maxOf(longest, run)
+            }
+        }
+        if (good.isEmpty()) {
+            if (from == 0) {
+                Log.d("echo: no answer")
+            }
+            return
+        }
+        good.sort()
+        val between = starts.zipWithNext { a, b -> (b - a) * EVERY_MS }.sorted()
+        Log.d("echo: ${REPORT - good.size} of $REPORT lost, answered in ${good[good.size / 2]} ms, 95% ${good[good.size * 95 / 100]}, worst ${good.last()}; " +
+            "away ${starts.size} times, ${away * EVERY_MS} ms in all, longest ${longest * EVERY_MS}" + if (between.isEmpty()) "" else ", every ${between[between.size / 2]} ms")
+    }
+
+    private companion object {
+        /** An iPhone rests after some tens of ms without anything. */
+        const val EVERY_MS = 20
+        const val SIZE = 1024
+        const val REPORT = 500
+        /** The answers to the last ones may still come. */
+        const val LATE = 50
+        /** The camera answers in a few ms. */
+        const val AWAY_MS = 60
+    }
 }
