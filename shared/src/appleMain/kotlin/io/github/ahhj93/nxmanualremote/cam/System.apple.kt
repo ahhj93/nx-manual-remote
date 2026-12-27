@@ -305,12 +305,18 @@ internal class Handle(private val fd: Int, what: String) {
         if (n < 0) -errno else n
     }, "accept")
 
-    /** 0 at the end. */
-    fun receive(b: ByteArray, off: Int, len: Int, ms: Int): Int = again("receive", POLLIN, ms) {
-        b.usePinned {
-            val n = recv(fd, it.addressOf(off), len.convert(), 0)
-            if (n < 0) -errno else n.toInt()
+    /** 0 when the other end closed it. */
+    fun receive(b: ByteArray, off: Int, len: Int, ms: Int): Int {
+        val got = again("receive", POLLIN, ms) {
+            b.usePinned {
+                val n = recv(fd, it.addressOf(off), len.convert(), 0)
+                if (n < 0) -errno else n.toInt()
+            }
         }
+        if (got == 0 && closed) {
+            throw IOException("socket closed")
+        }
+        return got
     }
 
     fun send(b: ByteArray, off: Int, len: Int) {
