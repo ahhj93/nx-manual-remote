@@ -1,0 +1,44 @@
+# Compiles the shared code for the iPhone, and runs it on a Mac with the fake camera.
+# There is no app for the iPhone yet.
+name: Check the code for the iPhone
+
+on:
+  push:
+    branches:
+      - main
+      - feat/ios
+    paths: &paths
+      - "ios/**"
+      - "shared/**"
+      - "app/test/fake_camera.py"
+      - "app/test/images.sh"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the tools
+        run: |
+          command -v ffmpeg || brew install --quiet ffmpeg
+          command -v gradle || brew install --quiet gradle
+          gradle --version
+          xcodebuild -version
+      - name: Compile for the iPhone
+        run: gradle --console=plain -p ios compileKotlinIosArm64 compileKotlinIosSimulatorArm64
+      - name: Run a session with the fake camera
+        run: |
+          sudo ifconfig lo0 alias 127.0.0.2
+          ios/test.sh

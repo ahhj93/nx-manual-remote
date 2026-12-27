@@ -5,6 +5,9 @@
 *.jar
 /build/
 /app/build/
+/ios/build/
+.gradle/
+.kotlin/
 __pycache__/
 *.p12
 *.jks

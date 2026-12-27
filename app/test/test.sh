@@ -4,10 +4,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 B=build/test
-mkdir -p $B
-[ -f $B/live.h264 ] || ffmpeg -v error -f lavfi -i testsrc2=s=640x424:r=30 -t 10 -vf pad=640:480:0:28,format=yuv420p -c:v libx264 \
-    -profile:v main -tune zerolatency -g 30 -x264-params aud=1:repeat-headers=1 $B/live.h264
-[ -f $B/photo.jpg ] || ffmpeg -v error -f lavfi -i testsrc2=s=3000x2000 -frames:v 1 $B/photo.jpg
+test/images.sh $B
 ANDROID=${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}
 KOTLIN=$(../shared/build.sh -stdlib)
 # only once for several runs
