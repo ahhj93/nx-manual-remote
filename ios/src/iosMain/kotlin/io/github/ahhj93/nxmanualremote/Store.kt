@@ -89,6 +89,7 @@ import platform.Photos.PHPhotoLibrary
 import platform.UIKit.UIGraphicsPopContext
 import platform.UIKit.UIGraphicsPushContext
 import platform.UIKit.UIImage
+import platform.UIKit.UIImageOrientation
 import platform.posix.FILE
 import platform.posix.fclose
 import platform.posix.fopen
@@ -493,6 +494,17 @@ private class FileOut(path: String) : OutputStream() {
 }
 
 internal fun image(d: ByteArray): UIImage? = if (d.isEmpty()) null else UIImage.imageWithData(d.usePinned { NSData.dataWithBytes(it.addressOf(0), d.size.convert()) })
+
+/** For an image that does not say itself how it was held. degrees: clockwise. */
+internal fun UIImage.turned(degrees: Int): UIImage {
+    val o = when (degrees) {
+        90 -> UIImageOrientation.UIImageOrientationRight
+        180 -> UIImageOrientation.UIImageOrientationDown
+        270 -> UIImageOrientation.UIImageOrientationLeft
+        else -> return this
+    }
+    return CGImage?.let { UIImage.imageWithCGImage(it, 1.0, o) } ?: this
+}
 
 /** For Compose: upright, and not larger than that. square: only its middle. */
 internal fun UIImage.bitmap(most: Int, square: Boolean): ImageBitmap? {

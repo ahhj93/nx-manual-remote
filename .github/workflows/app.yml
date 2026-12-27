@@ -61,6 +61,7 @@ jobs:
         run: |
           app/test/test.sh
           app/test/test.sh --mode MobileLink
+          app/test/test.sh --photo-speed 60 --photo-cut 100 --range
       - name: Build the APK
         env:
           KEY: ${{ github.event_name != 'pull_request' && secrets.NXMR_KEYSTORE_BASE64 || '' }}

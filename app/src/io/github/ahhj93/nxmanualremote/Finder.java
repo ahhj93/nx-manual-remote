@@ -471,6 +471,11 @@ public final class Finder extends Activity implements Link.Screen, Link.Watcher,
     }
 
     @Override
+    public void coming(Viewfinder.Review review) {
+        finder.coming(review);
+    }
+
+    @Override
     public void failed(Camera.Problem problem) {
         finder.failed(problem);
     }

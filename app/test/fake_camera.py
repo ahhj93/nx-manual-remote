@@ -7,7 +7,7 @@ The live view is an H.264 file with one access unit delimiter per image, for exa
     ffmpeg -f lavfi -i testsrc2=s=640x424:r=30 -t 10 -vf pad=640:480:0:28 -c:v libx264 -profile:v main \\
         -tune zerolatency -g 30 -x264-params aud=1:repeat-headers=1 live.h264
 """
-import argparse, re, socket, struct, sys, threading, time
+import argparse, os, re, socket, struct, sys, threading, time
 
 p = argparse.ArgumentParser()
 p.add_argument('--host', default='192.168.107.1')
@@ -40,6 +40,9 @@ p.add_argument('--by-hand', choices=['told', 'answered'],
                help='the lens is switched to manual focus after the first focus: says so in an event, or only when it has to focus')
 p.add_argument('--flash', default='', choices=['', 'off', 'moves'],
                help='no flash on it, or one that is taken off after a flash mode was chosen, and put back after 2 s')
+p.add_argument('--photo-speed', type=float, default=0, help='KB/s of a photo that was just taken, as when the Wi-Fi is weak')
+p.add_argument('--photo-cut', type=int, default=0, help='KB after which its first connection ends')
+p.add_argument('--range', action='store_true', help='it can send only the end of a file')
 p.add_argument('--turn', default='', help='letters of RVF_ROTATION_STATUS sent every 3 s')
 A = p.parse_args()
 
@@ -450,6 +453,12 @@ def browse(values):
             % (didl.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;'), len(part), len(every)))
 
 
+# the small image that a photo carries, when there is one beside it: see images.sh
+THUMB = os.path.join(os.path.dirname(A.photo), 'thumb.jpg') if A.photo else ''
+THUMB = open(THUMB, 'rb').read() if os.path.exists(THUMB) else b''
+CUTS = [A.photo_cut]
+
+
 def exif():
     """1/40, F4.5, ISO 1600, on 26 December 2026 at 15:28:14."""
     def tag(number, kind, value, count=1):
@@ -459,7 +468,7 @@ def exif():
     tiff = (b'II*\0' + struct.pack('<IH', 8, 1) + tag(0x8769, 4, struct.pack('<I', more)) + bytes(4)
             + struct.pack('<H', 4) + tag(0x829A, 5, struct.pack('<I', numbers)) + tag(0x829D, 5, struct.pack('<I', numbers + 8))
             + tag(0x8827, 3, struct.pack('<HH', 1600, 0)) + tag(0x9003, 2, struct.pack('<I', numbers + 16), 20)
-            + bytes(4) + struct.pack('<IIII', 10, 400, 45, 10) + b'2026:12:26 15:28:14\0')
+            + bytes(4) + struct.pack('<IIII', 10, 400, 45, 10) + b'2026:12:26 15:28:14\0' + THUMB)
     return b'\xff\xe1' + struct.pack('>H', len(tiff) + 8) + b'Exif\0\0' + tiff
 
 
@@ -658,8 +667,23 @@ def media(c):
         return c.sendall(b'HTTP/1.1 404 Not Found\r\n\r\n')
     if (path.endswith('.JPG') or path.endswith('_SM')) and A.photo:
         data = photo()
-        log('PHOTO', first, len(data))
-        c.sendall(('HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n' % len(data)).encode() + data)
+        size = len(data)
+        part = re.search(r'Range: bytes=(\d+)-', q) if A.range else None
+        data = data[int(part.group(1)):] if part else data
+        log('PHOTO', first, len(data), 'from ' + part.group(1) if part else '')
+        c.sendall(('HTTP/1.1 %s\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n' % (
+            '206 Partial Content\r\nContent-Range: bytes %s-%d/%d' % (part.group(1), size - 1, size) if part else '200 OK', len(data))).encode())
+        if CUTS[0]:
+            data = data[:CUTS[0] * 1024]
+            CUTS[0] = 0
+        t = time.time()
+        for i in range(0, len(data), 8192):
+            try:
+                c.sendall(data[i:i + 8192])
+            except OSError:
+                return log('PHOTO left by the phone after %d KB' % (i // 1024))
+            if A.photo_speed:
+                time.sleep(max(0, t + i / 1024 / A.photo_speed - time.time()))
         return
     log('PHOTO', first, '-> 400')
     c.sendall(b'HTTP/1.1 400 Bad Request\r\n\r\n')

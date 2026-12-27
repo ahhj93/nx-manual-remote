@@ -40,6 +40,9 @@ public final class SessionTest implements Camera.Listener {
     private static volatile String exposure = "";
     private static volatile Photo sent;
     private static volatile String taken = "";
+    /** The small image of the photo that arrives, and how much of it was there. */
+    private static volatile Photo small;
+    private static volatile int smallAt = -1;
 
     private static String told() {
         String s = seen.toString();
@@ -287,6 +290,10 @@ public final class SessionTest implements Camera.Listener {
         check("bars of 3:2", state.bars()[0] == 0 && state.bars()[1] == 28);
         liveView();
         nudged();
+        if (options.contains("--photo-speed")) {
+            slowly(options.contains("--photo-cut"));
+            return;
+        }
 
         set(Setting.ISO, "1600");
         set(Setting.SHUTTER, "1/60");
@@ -306,6 +313,8 @@ public final class SessionTest implements Camera.Listener {
         idle();
         check("photo", told().equals("[live false, photo SAM_8843.JPG, live true]"));
         check("what the photo says: " + exposure, exposure.equals("1/40 F4.5 1600"));
+        check("its small image before it", small != null && small.shutter.equals("1/40") && small.name.equals("SAM_8843.JPG") && small.data.length < 20000
+                && small.data[1] == (byte) 0xD8 && camera.loading() == -1);
         check("the name of the photo: " + taken, taken.startsWith("SAM_") && sent.date.equals("2026:12:26 15:28:14"));
         position(sent.data);
         camera.press();
@@ -455,6 +464,43 @@ public final class SessionTest implements Camera.Listener {
             Thread.sleep(100);
         }
         check("turned", state.rotation() == 'L');
+        camera.close(true);
+        end();
+    }
+
+    /** A weak Wi-Fi: 60 KB/s. cut: the first connection ends before the photo does. */
+    private static void slowly(boolean cut) throws Exception {
+        long t = System.nanoTime();
+        camera.press();
+        camera.release(true);
+        while (small == null && System.nanoTime() - t < 8000000000L) {
+            Thread.sleep(10);
+        }
+        long first = (System.nanoTime() - t) / 1000000;
+        idle();
+        long all = (System.nanoTime() - t) / 1000000;
+        check("the small image after " + first + " ms, the photo after " + all, smallAt >= 0 && smallAt < 60 && all - first > 1500);
+        check("photo", told().equals("[live false, photo SAM_8843.JPG, live true]"));
+        if (cut) {
+            camera.close(true);
+            end();
+            return;
+        }
+        small = null;
+        camera.press();
+        camera.release(true);
+        while (small == null) {
+            Thread.sleep(10);
+        }
+        Thread.sleep(400);
+        int here = camera.loading();
+        camera.press();
+        check("the button does nothing by itself while a photo arrives: " + here + " %", here > 0 && here < 100 && camera.phase() == Camera.Phase.SHOOTING);
+        camera.skipPhoto();
+        camera.press();
+        camera.release(true);
+        idle();
+        check("another photo instead", told().equals("[live false, live true, live false, photo SAM_8845.JPG, live true]"));
         camera.close(true);
         end();
     }
@@ -682,6 +728,12 @@ public final class SessionTest implements Camera.Listener {
     @Override
     public void liveView(boolean allowed) {
         seen.add("live " + allowed);
+    }
+
+    @Override
+    public void coming(Photo photo) {
+        small = photo;
+        smallAt = camera.loading();
     }
 
     @Override

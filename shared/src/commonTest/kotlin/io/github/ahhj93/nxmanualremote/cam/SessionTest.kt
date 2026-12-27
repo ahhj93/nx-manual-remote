@@ -13,6 +13,7 @@ class SessionTest : Camera.Listener {
     private val lock = Monitor()
     private val seen = ArrayList<String>()
     private var sent: Photo? = null
+    private var small: Photo? = null
 
     private fun check(what: String, ok: Boolean) {
         println((if (ok) "ok    " else "FAIL  ") + what)
@@ -194,6 +195,7 @@ class SessionTest : Camera.Listener {
         idle(c)
         check("photo", told() == "[live false, photo SAM_8843.JPG, live true]")
         val photo = sent!!
+        check("its small image", small?.shutter == "1/40" && small!!.data.size < 20000)
         check("what it says: ${photo.shutter} ${photo.aperture} ${photo.iso}", photo.shutter == "1/40" && photo.aperture == "F4.5" && photo.iso == "1600")
         val there = Position(-33.8567844, 151.2152967, 12.3, 5.0, 1798299494000L)
         val read = Gps.of(Gps.tag(photo.data, photo.data.size, there)!!)!!
@@ -350,6 +352,10 @@ class SessionTest : Camera.Listener {
     override fun liveView(allowed: Boolean) = see("live $allowed")
 
     override fun taken(file: String) {
+    }
+
+    override fun coming(photo: Photo) {
+        small = photo
     }
 
     override fun photo(photo: Photo) {

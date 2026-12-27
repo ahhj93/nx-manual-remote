@@ -85,7 +85,10 @@ class Viewfinder(private val cam: Camera, private val host: Host) {
     class Review(val picture: Picture?, val name: String, val shutter: String, val aperture: String, val iso: String,
         val small: Boolean = false, val place: Boolean = false,
         /** On the phone. That is known a moment later. */
-        var saved: Boolean = false, var notSaved: Boolean = false)
+        var saved: Boolean = false, var notSaved: Boolean = false) {
+        /** This is only its small image: the photo is on its way. */
+        internal var coming = false
+    }
 
     enum class Touch { DOWN, MOVE, MORE, LESS, UP, CANCEL }
 
@@ -638,9 +641,12 @@ class Viewfinder(private val cam: Camera, private val host: Host) {
         invalidate()
     }
 
-    fun say(s: String) {
+    fun say(s: String) = say(s, MESSAGE_MS)
+
+    /** ms: for how long. */
+    fun say(s: String, ms: Int) {
         message = s
-        forget.set(MESSAGE_MS)
+        forget.set(ms)
         invalidate()
     }
 
@@ -687,12 +693,27 @@ class Viewfinder(private val cam: Camera, private val host: Host) {
         if (r.picture != null) {
             last = r.picture
         }
-        if (host.on(REVIEW)) {
+        val before = review
+        if (host.on(REVIEW) && !left) {
+            val held = reviewHeld && before?.coming == true
             open(r, REVIEW_MS)
+            reviewHeld = held
         } else {
             invalidate()
         }
     }
+
+    /** The small image of a photo that is on its way. */
+    fun coming(r: Review) {
+        r.coming = true
+        left = false
+        if (host.on(REVIEW)) {
+            open(r, 0)
+        }
+    }
+
+    /** The person closed it before it was there. */
+    private var left = false
 
     /** Until it is touched. */
     /** Beside the release button: the last photo of the phone, before there is a new one. */
@@ -732,11 +753,12 @@ class Viewfinder(private val cam: Camera, private val host: Host) {
         review = r
         reviewHeld = false
         reviewDown = false
-        endReview.set(ms)
+        if (r.coming) endReview.stop() else endReview.set(ms)
         invalidate()
     }
 
     private fun closeReview() {
+        left = left || review?.coming == true
         review = null
         reviewDown = false
         holdReview.stop()
@@ -798,6 +820,7 @@ class Viewfinder(private val cam: Camera, private val host: Host) {
         var s = exposureOf(review)
         s += if (review.small) "   " + tr("copie réduite", "small copy") else ""
         s += if (review.place) "   GPS" else ""
+        s += if (review.coming) "   " + tr("arrive… ", "coming… ") + "${max(0, cam.loading())} %" else ""
         s += if (review.notSaved) "   " + tr("pas enregistrée", "not saved") else if (review.saved) "   " + tr("enregistrée", "saved") else ""
         centred(c, s, r.centerX, bottom - line / 2f, fit(c, s, 17f * u, true, r.width * 0.9f), true, if (review.notSaved) ORANGE else WHITE)
         if (reviewHeld) {
@@ -1163,8 +1186,10 @@ class Viewfinder(private val cam: Camera, private val host: Host) {
             tmp.square(shutter.centerX, shutter.centerY, inner * 1.04f)
             c.box(tmp, RED, 3 * d)
         } else {
-            val on = p != Camera.Phase.SHOOTING
-            ring(c, shutter, if (!on) DIM else if (down || p != Camera.Phase.READY) ORANGE else WHITE)
+            // while a photo arrives another one can be taken, unless the first one has to be kept
+            val free = cam.loading() >= 0 && !host.keeps()
+            val on = p != Camera.Phase.SHOOTING || free
+            ring(c, shutter, if (!on) DIM else if (down || p != Camera.Phase.READY && !free) ORANGE else WHITE)
             c.disc(shutter.centerX, shutter.centerY, inner, if (!on) 0xFF3A3A3F.toInt() else if (down || p == Camera.Phase.BURST) ORANGE else 0xFFE9E9EC.toInt())
         }
         if (cam.can("StartRecord") && !recording) {
@@ -1185,6 +1210,13 @@ class Viewfinder(private val cam: Camera, private val host: Host) {
             Glyph.draw(c, Glyph.PHOTO, "", thumb.centerX, thumb.centerY, thumb.width * 0.55f, GREY)
         }
         c.frame(thumb, if (touched === thumb) ORANGE else Colors.LINE, 1.2f * u, if (picture != null) 0f else 3 * u)
+        val coming = cam.loading()
+        if (coming >= 0) {
+            tmp.set(thumb.left, thumb.bottom - 4 * u, thumb.right, thumb.bottom)
+            c.box(tmp, Colors.LINE, 0f)
+            tmp.right = thumb.left + thumb.width * coming / 100
+            c.box(tmp, ORANGE, 0f)
+        }
         if (land) {
             c.box(infoButton, if (touched === infoButton) Colors.PRESSED else Colors.TILE, 4 * u)
             c.frame(infoButton, Colors.LINE, u, 4 * u)
@@ -1790,6 +1822,14 @@ class Viewfinder(private val cam: Camera, private val host: Host) {
             cam.movie()
             return
         }
+        if (cam.loading() >= 0) {
+            if (host.keeps()) {
+                say(tr("La photo d'avant arrive encore : ", "The photo before is still coming: ") + "${cam.loading()} %")
+                return
+            }
+            cam.skipPhoto() // it stays on the card
+        }
+        left = false
         host.tick(false)
         wholeImage() // as it will be in the photo
         cam.wantPhotos(host.on(REVIEW) || host.keeps())

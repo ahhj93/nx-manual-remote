@@ -23,6 +23,9 @@ class Camera private constructor(private val contact: Contact) {
         /** The camera took a photo, "SAM_8842.JPG", that is not always sent. Or a burst: "". */
         fun taken(file: String)
 
+        /** That photo is on its way: this is the small image it carries. It takes a while when the Wi-Fi is weak. */
+        fun coming(photo: Photo)
+
         fun photo(photo: Photo)
 
         fun failed(problem: Problem, detail: String)
@@ -83,6 +86,13 @@ class Camera private constructor(private val contact: Contact) {
     private var wantPhoto = true
     @Volatile
     private var small = false
+    /** This camera makes none. */
+    private var noSmall = false
+    /** How much of the last photo is here, in percent, or -1. */
+    @Volatile
+    private var loading = -1
+    @Volatile
+    private var skip = false
     private var silent = 0
     @Volatile
     private var taps = 0
@@ -509,13 +519,15 @@ class Camera private constructor(private val contact: Contact) {
             cancelled = true // a second press stops the self-timer
             return
         }
-        if (phase != Phase.READY) {
+        if (phase != Phase.READY && !skip) {
             return
         }
+        skip = skip && loading >= 0
         held = true
         cancelled = false
         phase(Phase.FOCUSING)
         queue(Problem.SHOT) {
+            phase(Phase.FOCUSING) // the photo before may just have ended
             try {
                 shoot()
             } finally {
@@ -624,14 +636,50 @@ class Camera private constructor(private val contact: Contact) {
             } else if (!url.startsWith("http")) {
                 failed(Problem.NO_PHOTO, "no address")
             } else {
-                try {
-                    l.photo(Photo.download(url, small || state.onlySmallPhotos()))
-                } catch (e: IOException) {
-                    failed(Problem.NO_PHOTO, e.message.toString())
-                }
+                receive(l, url)
             }
         } finally {
             l?.liveView(true)
+        }
+    }
+
+    private fun receive(l: Listener, url: String) {
+        val less = small && !noSmall || state.onlySmallPhotos()
+        skip = false
+        loading = 0
+        changed()
+        try {
+            val p = Photo.download(url, less, object : Photo.Coming {
+                override fun coming(got: Int, of: Int): Boolean {
+                    val now = if (of > 0) (got * 100L / of).toInt() else 0
+                    if (now / 2 != loading / 2) {
+                        loading = now
+                        changed()
+                    }
+                    return !skip && !closed
+                }
+
+                override fun small(photo: Photo) = l.coming(photo)
+            })
+            noSmall = noSmall || less && !p.name.endsWith("_SMALL.JPG")
+            loading = -1
+            l.photo(p)
+        } catch (e: Photo.Skipped) {
+            Log.d("photo: ${e.message}")
+        } catch (e: IOException) {
+            failed(Problem.NO_PHOTO, e.message.toString())
+        } finally {
+            loading = -1
+        }
+    }
+
+    /** How much of the photo that was just taken is here, in percent. -1: none is on its way. */
+    fun loading(): Int = loading
+
+    /** The one that is on its way is not wanted any more: it stays on the card, and press() takes another one. */
+    fun skipPhoto() {
+        if (loading >= 0) {
+            skip = true
         }
     }
 

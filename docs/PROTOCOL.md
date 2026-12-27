@@ -140,7 +140,8 @@ Do not open or close the stream while the camera takes a photo: it blocks an NX1
 - `touchAFPoint`: the same without focusing, for the option `AF Point`.
 - `MULTIAF`: the camera chooses. Answers `AFEXTEND_OK` (seen), a list of zones, or `AFFAIL`.
 - `ReleaseSelfTimer` = `0` lets go of the focus (seen after each of them).
-- `Shot` takes the photo. It answers with its address in `AFSHOTRESULT`, for example `http://192.168.107.1:7679/DCIM/101PHOTO/SAM_8842.JPG`, and with the number of photos left. The address of a RAW file is always refused with 400 (seen).
+- `Shot` takes the photo. It answers with its address in `AFSHOTRESULT`, for example `http://192.168.107.1:7679/DCIM/101PHOTO/SAM_8842.JPG`, and with the number of photos left. The address of a RAW file is always refused with 400 (seen). So is `_SM` after the name, on an NX3000 (seen): it makes no small copy.
+- The camera only sends a lost piece of a connection again after 0.7 to 1.1 s, or 2 s when it is lost again, whatever the phone received after it (seen with an iPhone, for the live view and for photos). One lost piece freezes the live view that long. Over a Wi-Fi that loses some all the time, a photo of 8 MB takes more than 25 s instead of 8.
 - `ShotWithGPS` is declared too by an NX3000, with `GPSINFO` as its argument (seen), a free text without any rule in `/smp_3_` (seen). How to write a position there is not known: `UNKNOWN` is the only value ever seen, with `GetInfomation`.
 - Burst: `StartShot` once in focus, `StopShot` when the button is let go. The argument `DriveValue` stays empty.
 - Self-timer: the phone counts, then sends `Shot`.

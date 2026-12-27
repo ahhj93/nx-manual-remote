@@ -144,6 +144,10 @@ internal class Bytes(size: Int = 4096) : OutputStream() {
     }
 
     fun all(): ByteArray = d.copyOf(size)
+
+    fun clear() {
+        size = 0
+    }
 }
 
 /** Runs what it is given on one thread, in this order. */

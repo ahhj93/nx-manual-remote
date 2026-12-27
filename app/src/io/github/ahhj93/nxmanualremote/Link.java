@@ -51,6 +51,8 @@ final class Link implements Wifi.Listener, Camera.Listener {
 
         void photo(Viewfinder.Review review);
 
+        void coming(Viewfinder.Review review);
+
         void failed(Camera.Problem problem);
     }
 
@@ -948,6 +950,24 @@ final class Link implements Wifi.Listener, Camera.Listener {
         if (Locator.wanted(c)) {
             locator.places.taken(file, System.currentTimeMillis(), locator.position());
         }
+    }
+
+    @Override
+    public void coming(Photo p) {
+        Bitmap b = Store.upright(BitmapFactory.decodeByteArray(p.data, 0, p.data.length), p.rotation);
+        if (b == null) {
+            return;
+        }
+        final Viewfinder.Review r = new Viewfinder.Review(new Paper.Image(b), p.name, p.shutter, p.aperture, p.iso, false, false, false, false);
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                Screen s = screen;
+                if (s != null) {
+                    s.coming(r);
+                }
+            }
+        });
     }
 
     @Override
