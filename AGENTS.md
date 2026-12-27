@@ -21,10 +21,12 @@ NX Manual Remote is an Android app that controls Samsung cameras over Wi-Fi, wit
 | --- | --- |
 | `app/` | the app; [its page](app/README.md#how-it-is-made) says what each file does |
 | `shared/src/commonMain/` | `cam/`, the dialogue with the camera, in Kotlin, without Android nor Java |
+| `shared/src/commonMain/.../screen/` | the viewfinder, drawn with `Pen`: used by the iPhone, and the same as `FinderView.java`, which it is meant to replace. Until then, change both |
 | `shared/src/jvmMain/` | what it needs from the system, for Android |
 | `shared/src/appleMain/` | the same for the iPhone, and for the Mac that runs the tests |
 | `shared/src/commonTest/` | a short session in Kotlin, run on a Mac by `ios/test.sh` |
 | `ios/src/` | the app for the iPhone: Kotlin, with Compose Multiplatform. Built by GitHub on a Mac |
+| `ios/bundle/` | the description of the app, its icon and its font (Roboto Condensed, Apache 2.0) |
 | `ios/bundle.sh`, `ios/simulator.sh` | makes the `.ipa`; runs the app in the simulator with the fake camera and takes screenshots |
 | `shared/build.sh` | compiles both; the two scripts below call it |
 | `app/build.sh` | builds the APK |

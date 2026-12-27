@@ -1,13 +1,10 @@
 package io.github.ahhj93.nxmanualremote
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import io.github.ahhj93.nxmanualremote.Phone.onMain
-import io.github.ahhj93.nxmanualremote.Phone.tr
 import io.github.ahhj93.nxmanualremote.cam.Camera
 import io.github.ahhj93.nxmanualremote.cam.Contact
 import io.github.ahhj93.nxmanualremote.cam.IOException
@@ -17,6 +14,8 @@ import io.github.ahhj93.nxmanualremote.cam.Setting
 import io.github.ahhj93.nxmanualremote.cam.inThread
 import io.github.ahhj93.nxmanualremote.cam.nanoTime
 import io.github.ahhj93.nxmanualremote.cam.sleep
+import io.github.ahhj93.nxmanualremote.screen.Viewfinder
+import io.github.ahhj93.nxmanualremote.screen.Words.tr
 import kotlin.concurrent.Volatile
 import org.jetbrains.skia.Image
 import platform.UIKit.UIApplication
@@ -34,34 +33,25 @@ internal class Link : Camera.Listener {
     /** AWAY: the camera left, and is expected to come back. */
     enum class Step { NONE, SEARCH, CONTACT, PERMISSION, READY, AWAY }
 
-    /** A photo just taken, on its way to the screen. */
-    class Review(val photo: Photo, val image: ImageBitmap)
-
     var step by mutableStateOf(Step.NONE)
         private set
     /** Why the last connection ended. */
     var reason by mutableStateOf("")
         private set
-    /** Changes with everything the camera says. */
-    private var turn by mutableIntStateOf(0)
-    var camera by mutableStateOf<Camera?>(null)
+    private var camera: Camera? = null
+    var live: Live? = null
         private set
-    var live by mutableStateOf<Live?>(null)
+    /** The viewfinder, when there is a camera. */
+    var screen by mutableStateOf<Screen?>(null)
         private set
     /** Whether images arrive. */
-    var images by mutableStateOf(false)
-        private set
-    var message by mutableStateOf("")
-        private set
-    var review by mutableStateOf<Review?>(null)
-    var last by mutableStateOf<Review?>(null)
+    var images = false
         private set
 
     @Volatile
     private var round = 0
     @Volatile
     private var opening: Contact? = null
-    private var said = 0
     private var hidden = false
     /** The address of the camera of this session. */
     private var host = ""
@@ -71,18 +61,7 @@ internal class Link : Camera.Listener {
     /** How many times it left soon after it came. */
     private var times = 0
 
-    /** Each part of the screen that shows something of the camera calls this, to be drawn again when it changes. */
-    fun watch(): Int = turn
-
-    fun say(text: String) {
-        message = text
-        val mine = ++said
-        after(MESSAGE_MS) {
-            if (mine == said) {
-                message = ""
-            }
-        }
-    }
+    private fun say(text: String) = screen?.finder?.say(text)
 
     // ------------------------------------------------------------------- connection
 
@@ -197,8 +176,9 @@ internal class Link : Camera.Listener {
         this.host = host
         readyAt = nanoTime()
         c.wantPhotos(true)
-        val l = Live(c, { on -> onMain { shows(c, on) } }, { onMain { if (camera === c) say(tr("Pas d'image : relance le Wi-Fi de l'appareil", "No image: start the Wi-Fi of the camera again")) } })
+        val l = Live(c, { on -> onMain { shows(c, on) } }, { mask, w, h -> onMain { if (camera === c) screen?.contours(mask, w, h) } }, { onMain { if (camera === c) say(tr("Pas d'image : relance le Wi-Fi de l'appareil", "No image: start the Wi-Fi of the camera again")) } })
         live = l
+        screen = Screen(this, c, l)
         step = Step.READY
         reason = ""
         UIApplication.sharedApplication.idleTimerDisabled = true
@@ -221,6 +201,11 @@ internal class Link : Camera.Listener {
             }
         }
         images = on
+        if (!on) {
+            screen?.contours(null, 0, 0)
+        }
+        screen?.finder?.resized()
+        screen?.finder?.refresh()
     }
 
     private var settled = false
@@ -247,13 +232,12 @@ internal class Link : Camera.Listener {
         opening?.let { inThread("give up", true) { it.giveUp() } }
         live?.close()
         camera?.close(goodbye)
+        screen?.finder?.close()
         live = null
         camera = null
+        screen = null
         images = false
         settled = false
-        review = null
-        opened = null
-        message = ""
     }
 
     // ----------------------------------------------------------------------- return
@@ -364,7 +348,7 @@ internal class Link : Camera.Listener {
 
     // ----------------------------------------------------------- camera, any thread
 
-    override fun changed() = onMain { turn++ }
+    override fun changed() = onMain { screen?.finder?.refresh() }
 
     override fun reopen() {
         live?.reopen()
@@ -384,33 +368,12 @@ internal class Link : Camera.Listener {
             Log.d("photo: $e")
             return
         }
-        onMain {
-            if (camera != null) {
-                val r = Review(photo, image)
-                last = r
-                review = r
-                after(REVIEW_MS) {
-                    if (review === r) {
-                        review = null
-                    }
-                }
-            }
-        }
+        onMain { screen?.photo(Viewfinder.Review(Bitmap(image), photo.name, photo.shutter, photo.aperture, photo.iso, photo.name.uppercase().contains("SMALL"))) }
     }
 
     override fun failed(problem: Camera.Problem, detail: String) {
         Log.d("failed: $problem $detail")
-        onMain {
-            say(when (problem) {
-                Camera.Problem.FOCUS -> tr("Mise au point impossible", "Could not focus")
-                Camera.Problem.SHOT -> tr("L'appareil n'a pas pris la photo", "The camera did not take the photo")
-                Camera.Problem.MOVIE -> tr("L'appareil a refusé la vidéo", "The camera refused the movie")
-                Camera.Problem.RAW_NOT_SENT -> tr("Photo prise. L'appareil n'envoie pas les fichiers RAW.", "Photo taken. The camera does not send RAW files.")
-                Camera.Problem.NO_PHOTO -> tr("Photo prise, mais elle n'est pas arrivée ici", "Photo taken, but it did not arrive here")
-                Camera.Problem.NO_ANSWER -> tr("L'appareil ne répond pas", "The camera does not answer")
-                Camera.Problem.SETTING -> tr("L'appareil a refusé ce réglage", "The camera refused this setting")
-            })
-        }
+        onMain { screen?.finder?.failed(problem) }
     }
 
     override fun gone(detail: String) {
@@ -429,8 +392,6 @@ internal class Link : Camera.Listener {
     companion object {
         private const val SEARCH_MS = 25000
         private const val TICK_MS = 10000
-        private const val MESSAGE_MS = 3500
-        private const val REVIEW_MS = 4000
         /** The camera closes its network after its goodbye: it takes that long. */
         private const val CLOSES_MS = 4000L
         /** Its owner may have to start its mode again. */

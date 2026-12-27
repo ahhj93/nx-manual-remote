@@ -3,6 +3,7 @@
 package io.github.ahhj93.nxmanualremote
 
 import io.github.ahhj93.nxmanualremote.Phone.onMain
+import io.github.ahhj93.nxmanualremote.cam.Aim
 import io.github.ahhj93.nxmanualremote.cam.AviReader
 import io.github.ahhj93.nxmanualremote.cam.Camera
 import io.github.ahhj93.nxmanualremote.cam.H264
@@ -10,26 +11,29 @@ import io.github.ahhj93.nxmanualremote.cam.Http
 import io.github.ahhj93.nxmanualremote.cam.IOException
 import io.github.ahhj93.nxmanualremote.cam.InputStream
 import io.github.ahhj93.nxmanualremote.cam.Log
+import io.github.ahhj93.nxmanualremote.cam.Peaks
 import io.github.ahhj93.nxmanualremote.cam.Quiet
 import io.github.ahhj93.nxmanualremote.cam.Socket
 import io.github.ahhj93.nxmanualremote.cam.inThread
 import io.github.ahhj93.nxmanualremote.cam.nanoTime
 import io.github.ahhj93.nxmanualremote.cam.sleep
+import io.github.ahhj93.nxmanualremote.screen.Area
+import io.github.ahhj93.nxmanualremote.screen.Words.tr
 import kotlin.concurrent.Volatile
+import kotlin.math.PI
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.CPointerVar
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.IntVar
 import kotlinx.cinterop.UByteVar
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.convert
-import kotlinx.cinterop.get
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.set
-import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 import platform.AVFoundation.AVLayerVideoGravityResize
@@ -41,10 +45,17 @@ import platform.AVFoundation.flush
 import platform.AVFoundation.flushAndRemoveImage
 import platform.AVFoundation.status
 import platform.CoreFoundation.CFArrayGetValueAtIndex
+import platform.CoreFoundation.CFDictionaryCreateMutable
 import platform.CoreFoundation.CFDictionarySetValue
+import platform.CoreFoundation.CFNumberCreate
 import platform.CoreFoundation.CFRelease
 import platform.CoreFoundation.kCFAllocatorDefault
 import platform.CoreFoundation.kCFBooleanTrue
+import platform.CoreFoundation.kCFNumberSInt32Type
+import platform.CoreFoundation.kCFTypeDictionaryKeyCallBacks
+import platform.CoreFoundation.kCFTypeDictionaryValueCallBacks
+import platform.CoreGraphics.CGAffineTransformMakeRotation
+import platform.CoreGraphics.CGPointMake
 import platform.CoreGraphics.CGRectMake
 import platform.CoreMedia.CMBlockBufferCreateWithMemoryBlock
 import platform.CoreMedia.CMBlockBufferRefVar
@@ -53,24 +64,39 @@ import platform.CoreMedia.CMFormatDescriptionRef
 import platform.CoreMedia.CMFormatDescriptionRefVar
 import platform.CoreMedia.CMSampleBufferCreateReady
 import platform.CoreMedia.CMSampleBufferGetSampleAttachmentsArray
+import platform.CoreMedia.CMSampleBufferRef
 import platform.CoreMedia.CMSampleBufferRefVar
 import platform.CoreMedia.CMVideoFormatDescriptionCreateFromH264ParameterSets
 import platform.CoreMedia.kCMBlockBufferAssureMemoryNowFlag
 import platform.CoreMedia.kCMSampleAttachmentKey_DisplayImmediately
+import platform.CoreVideo.CVPixelBufferGetBaseAddressOfPlane
+import platform.CoreVideo.CVPixelBufferGetBytesPerRowOfPlane
+import platform.CoreVideo.CVPixelBufferGetHeight
+import platform.CoreVideo.CVPixelBufferGetWidth
+import platform.CoreVideo.CVPixelBufferLockBaseAddress
+import platform.CoreVideo.CVPixelBufferUnlockBaseAddress
+import platform.CoreVideo.kCVPixelBufferLock_ReadOnly
+import platform.CoreVideo.kCVPixelBufferPixelFormatTypeKey
+import platform.CoreVideo.kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
 import platform.Foundation.NSData
 import platform.Foundation.create
 import platform.QuartzCore.CATransaction
 import platform.UIKit.UIColor
 import platform.UIKit.UIImage
+import platform.UIKit.UIScreen
 import platform.UIKit.UIView
+import platform.VideoToolbox.VTDecompressionSessionCreate
+import platform.VideoToolbox.VTDecompressionSessionDecodeFrameWithOutputHandler
+import platform.VideoToolbox.VTDecompressionSessionInvalidate
+import platform.VideoToolbox.VTDecompressionSessionRef
+import platform.VideoToolbox.VTDecompressionSessionRefVar
+import platform.VideoToolbox.VTDecompressionSessionWaitForAsynchronousFrames
+import platform.posix.memcpy
 import platform.posix.size_tVar
 
-/** Where the live view is drawn. The photo fills it: the black bars of the stream fall outside. */
+/** Where the live view is drawn, as large as the photo: the black bars of the stream fall outside. */
 internal class LiveView : UIView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
     val images = AVSampleBufferDisplayLayer()
-    /** On each side, in parts of the stream. */
-    private var across = 0.0
-    private var down = 0.0
 
     init {
         backgroundColor = UIColor.blackColor
@@ -80,25 +106,90 @@ internal class LiveView : UIView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
         layer.addSublayer(images)
     }
 
-    /** With the main thread. */
-    fun bars(across: Double, down: Double) {
-        if (across != this.across || down != this.down) {
-            this.across = across
-            this.down = down
-            setNeedsLayout()
-        }
-    }
-
-    override fun layoutSubviews() {
-        super.layoutSubviews()
-        val w = bounds.useContents { size.width }
-        val h = bounds.useContents { size.height }
-        val sw = w / (1 - 2 * across)
-        val sh = h / (1 - 2 * down)
+    /** In pixels. With the main thread. */
+    fun place(stream: Area, photo: Area, degrees: Int) {
+        val k = UIScreen.mainScreen.scale
+        val turned = degrees % 180 != 0
+        val w = stream.width / k
+        val h = stream.height / k
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        images.setFrame(CGRectMake(-across * sw, -down * sh, sw, sh))
+        images.setAffineTransform(CGAffineTransformMakeRotation(degrees * PI / 180))
+        images.setBounds(CGRectMake(0.0, 0.0, if (turned) h else w, if (turned) w else h))
+        images.setPosition(CGPointMake((stream.centerX - photo.left) / k, (stream.centerY - photo.top) / k))
         CATransaction.commit()
+    }
+}
+
+/** Decodes the same images again, to look at them: what is on the screen cannot be read. On the thread of the live view. */
+private class Eye {
+    private var session: VTDecompressionSessionRef? = null
+    private var made: CMFormatDescriptionRef? = null
+    /** The brightness of the last image, stride bytes per line. */
+    var luma = ByteArray(0)
+        private set
+    var stride = 0
+        private set
+    var width = 0
+        private set
+    var height = 0
+        private set
+
+    fun see(sample: CMSampleBufferRef, format: CMFormatDescriptionRef): Boolean {
+        if (session == null || made != format) {
+            close()
+            session = open(format)
+            made = format
+        }
+        val s = session ?: return false
+        var seen = false
+        val error = VTDecompressionSessionDecodeFrameWithOutputHandler(s, sample, 0u, null) { status, _, image, _, _ ->
+            if (status == 0 && image != null) {
+                CVPixelBufferLockBaseAddress(image, kCVPixelBufferLock_ReadOnly)
+                val from = CVPixelBufferGetBaseAddressOfPlane(image, 0u)
+                if (from != null) {
+                    stride = CVPixelBufferGetBytesPerRowOfPlane(image, 0u).toInt()
+                    width = CVPixelBufferGetWidth(image).toInt()
+                    height = CVPixelBufferGetHeight(image).toInt()
+                    if (luma.size != stride * height) {
+                        luma = ByteArray(stride * height)
+                    }
+                    luma.usePinned { memcpy(it.addressOf(0), from, luma.size.convert()) }
+                    seen = true
+                }
+                CVPixelBufferUnlockBaseAddress(image, kCVPixelBufferLock_ReadOnly)
+            }
+        }
+        VTDecompressionSessionWaitForAsynchronousFrames(s)
+        if (error != 0) {
+            close() // the system takes it away from an app in the background
+        }
+        return seen
+    }
+
+    private fun open(format: CMFormatDescriptionRef): VTDecompressionSessionRef? = memScoped {
+        val kind = alloc<IntVar>()
+        kind.value = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange.toInt()
+        val number = CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt32Type, kind.ptr)
+        val wanted = CFDictionaryCreateMutable(kCFAllocatorDefault, 1, kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr)
+        CFDictionarySetValue(wanted, kCVPixelBufferPixelFormatTypeKey, number)
+        val out = alloc<VTDecompressionSessionRefVar>()
+        val error = VTDecompressionSessionCreate(kCFAllocatorDefault, format, null, wanted, null, out.ptr)
+        CFRelease(wanted)
+        CFRelease(number)
+        if (error != 0) {
+            Log.d("live: no second decoder, $error")
+        }
+        out.value
+    }
+
+    fun close() {
+        session?.let {
+            VTDecompressionSessionInvalidate(it)
+            CFRelease(it)
+        }
+        session = null
+        made = null
     }
 }
 
@@ -106,8 +197,22 @@ internal class LiveView : UIView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
  * Receives the live view and shows each image as soon as it is there. The rules are those of
  * LivePlayer.java: see docs/PROTOCOL.md for what the camera wants.
  */
-internal class Live(private val camera: Camera, private val told: (Boolean) -> Unit, private val stuck: () -> Unit) {
+internal class Live(private val camera: Camera, private val told: (Boolean) -> Unit, private val contours: (ByteArray, Int, Int) -> Unit, private val stuck: () -> Unit) {
     val view = LiveView()
+
+    @Volatile
+    var width = 640
+        private set
+    @Volatile
+    var height = 480
+        private set
+    /** Size and rate. */
+    @Volatile
+    var stats = ""
+        private set
+    /** How much is shown of what is in focus. 0: nothing. */
+    @Volatile
+    var peaking = 0
 
     @Volatile
     private var running = true
@@ -198,6 +303,7 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
             sleep(minOf(1000L, 120L * failures))
         }
         live(false)
+        eye.close()
         format?.let { CFRelease(it) }
         format = null
         onMain { view.images.flushAndRemoveImage() }
@@ -250,6 +356,7 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
                 Log.d("live: nothing for $ms ms")
             }
             if (waits.size == WINDOW) {
+                stats = "${width}x$height, ${(WINDOW * 1000L / maxOf(1, waits.sum()))}" + tr(" images/s", " fps")
                 waits.sort()
                 Log.d("live: received every ${waits[WINDOW / 2]} ms, 95% ${waits[WINDOW * 95 / 100]}, worst ${waits[WINDOW - 1]}")
                 waits.clear()
@@ -292,6 +399,10 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
                 if (n++ == 0) {
                     Log.d("live: ${at[2]}, ${avi.codec()} ${avi.width()}x${avi.height()}, first image after ${(nanoTime() - t) / 1000000} ms")
                     started = true
+                    if (avi.width() > 0 && avi.height() > 0) {
+                        width = avi.width()
+                        height = avi.height()
+                    }
                 }
                 flow.image()
                 if (len > 0 && show(avi.data(), len)) {
@@ -347,8 +458,65 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
             val all = CMSampleBufferGetSampleAttachmentsArray(ready, true)
             CFDictionarySetValue(CFArrayGetValueAtIndex(all, 0)?.reinterpret(), kCMSampleAttachmentKey_DisplayImmediately, kCFBooleanTrue)
             view.images.enqueueSampleBuffer(ready)
+            if (eye.see(ready, f)) {
+                seen()
+            }
             CFRelease(ready)
             true
+        }
+    }
+
+    // --------------------------------------------------------------- what is in them
+
+    private val eye = Eye()
+    private val peaks = Peaks()
+    private var lookedAt = 0L
+
+    private class Look(val x: Float, val y: Float, val photo: FloatArray, val then: (Boolean) -> Unit) {
+        var done = false
+    }
+
+    @Volatile
+    private var look: Look? = null
+
+    /** Whether there is too little to focus on around this place of the stream, from 0 to 1. photo: its sides there. Main thread. */
+    fun look(x: Float, y: Float, photo: FloatArray, then: (Boolean) -> Unit) {
+        val l = Look(x, y, photo, then)
+        look = l
+        Link.after(LOOK_MS) { answer(l, false) }
+    }
+
+    private fun answer(l: Look, poor: Boolean) {
+        if (!l.done) {
+            l.done = true
+            l.then(poor)
+        }
+    }
+
+    private fun seen() {
+        val w = eye.width
+        val h = eye.height
+        look?.let { l ->
+            look = null
+            val pixels = IntArray(w * h)
+            for (y in 0 until h) {
+                for (x in 0 until w) {
+                    // from the range of a movie to that of a screen
+                    val v = (((eye.luma[y * eye.stride + x].toInt() and 0xFF) - 16) * 255 / 219).coerceIn(0, 255)
+                    pixels[y * w + x] = v shl 16 or (v shl 8) or v
+                }
+            }
+            val got = Aim.look(pixels, w, h, l.photo, l.x, l.y)
+            Log.d("aim: contrast ${got[0]}, brightness ${got[1]}")
+            onMain { answer(l, got[0] < Aim.POOR) }
+        }
+        val level = peaking
+        val now = nanoTime()
+        if (level > 0 && now - lookedAt > PEAKING_MS * 1000000L) {
+            lookedAt = now
+            val mask = ByteArray(w * h)
+            peaks.find(eye.luma, 0, eye.stride, w, h, level, mask, w)
+            contours(mask, w, h)
         }
     }
 
@@ -391,6 +559,8 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
         private const val NOTED_MS = 200
         private const val SOON_MS = 1500
         private const val WITHIN_MS = 15000
+        private const val LOOK_MS = 400
+        private const val PEAKING_MS = 50
 
         /** The slices of an image, each behind its length instead of a start code: what Apple wants. */
         fun lengths(d: ByteArray, len: Int): ByteArray {

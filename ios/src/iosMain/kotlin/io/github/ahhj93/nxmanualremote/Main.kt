@@ -36,6 +36,7 @@ class AppDelegate @OverrideInit constructor() : UIResponder(), UIApplicationDele
     }
 
     override fun application(application: UIApplication, didFinishLaunchingWithOptions: Map<Any?, *>?): Boolean {
+        Phone.speak()
         Phone.openJournal()
         val w = UIWindow(frame = UIScreen.mainScreen.bounds)
         w.rootViewController = ComposeUIViewController { App(link) }

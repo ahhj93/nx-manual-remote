@@ -5,15 +5,19 @@ package io.github.ahhj93.nxmanualremote
 import io.github.ahhj93.nxmanualremote.cam.Log
 import io.github.ahhj93.nxmanualremote.cam.Monitor
 import io.github.ahhj93.nxmanualremote.cam.text
+import io.github.ahhj93.nxmanualremote.screen.Words
 import kotlin.random.Random
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.allocPointerTo
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.pointed
 import kotlinx.cinterop.ptr
+import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.value
+import platform.Foundation.NSBundle
+import platform.Foundation.NSData
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSDocumentDirectory
@@ -22,6 +26,7 @@ import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.NSUserDomainMask
+import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.preferredLanguages
 import platform.UIKit.UIDevice
 import platform.darwin.dispatch_async
@@ -38,9 +43,10 @@ import platform.posix.sockaddr_in
 
 /** What the app asks from the iPhone. */
 internal object Phone {
-    private val french: Boolean = (NSLocale.preferredLanguages.firstOrNull() as? String)?.startsWith("fr") == true
-
-    fun tr(french: String, english: String): String = if (this.french) french else english
+    /** Before the first text. */
+    fun speak() {
+        Words.french = (NSLocale.preferredLanguages.firstOrNull() as? String)?.startsWith("fr") == true
+    }
 
     /** Only for the tests in the simulator: see ios/simulator.sh. */
     fun given(name: String): String? = NSProcessInfo.processInfo.environment[name] as? String
@@ -74,6 +80,21 @@ internal object Phone {
         val id = "02" + (1..5).joinToString("") { ":" + Random.nextInt(256).toString(16).padStart(2, '0') }
         options.setObject(id, "id")
         return id
+    }
+
+    fun on(option: String, otherwise: Boolean): Boolean =
+        if (NSUserDefaults.standardUserDefaults.objectForKey(option) == null) otherwise else NSUserDefaults.standardUserDefaults.boolForKey(option)
+
+    fun turn(option: String, on: Boolean) = NSUserDefaults.standardUserDefaults.setBool(on, option)
+
+    fun number(option: String): Int = NSUserDefaults.standardUserDefaults.integerForKey(option).toInt()
+
+    fun number(option: String, value: Int) = NSUserDefaults.standardUserDefaults.setInteger(value.toLong(), option)
+
+    /** A file that comes with the app. */
+    fun file(name: String, type: String): ByteArray? {
+        val data = NSBundle.mainBundle.pathForResource(name, type)?.let { NSData.dataWithContentsOfFile(it) } ?: return null
+        return data.bytes?.readBytes(data.length.toInt())
     }
 
     fun onMain(block: () -> Unit) = dispatch_async(dispatch_get_main_queue(), block)
@@ -114,4 +135,4 @@ internal object Phone {
     }
 }
 
-internal const val VERSION = "0.3"
+internal const val VERSION = "0.4"

@@ -48,11 +48,11 @@ session() {
     rm "$OUT/one.log"
 }
 
-session "connect;wait 6000;open ISO;shot iso;set ISO 1600;open ISO;focus 30 60;wait 3000;shot focus\
-;turn landscape;wait 3000;shot landscape;open WB;shot choices;open WB;shoot;wait 6000;review;shot photo;review\
-;turn portrait;wait 3000;shot portrait;turn landscape;wait 2000;quit;wait 1500;shot home"
+session "connect;wait 6000;shot upright;tap ISO;wait 500;shot dial;tap ISO;tap WB;wait 500;shot choices;tap WB;focus 30 60;wait 3000\
+;tap shutter;wait 2500;shot photo;turn landscape;wait 4000;peaking 2;wait 1500;shot side;peaking 0;tap magnifier;wait 500;shot larger;tap magnifier;tap magnifier\
+;tap DRIVE;wait 500;shot drive;tap DRIVE;turn portrait;wait 2000;tap end;wait 1500"
 # the camera leaves during a focus, and comes back with its first settings
-session "connect;wait 6000;set ISO 1600;wait 1500;focus 20 60;wait 4000;shot away;wait 14000;shot back;quit;wait 1500" --dark --back 9
+session "connect;wait 6000;focus 20 60;wait 4000;shot away;wait 14000;shot back;tap end;wait 1500" --dark --back 9
 
 echo "----- app"
 cut -c1-300 "$LOG"
