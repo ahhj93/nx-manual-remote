@@ -2,6 +2,24 @@
 
 What changes for the people who use the app, newest version first. The text of a version is also shown on its page in the [releases](https://github.com/ahhj93/nx-manual-remote/releases).
 
+## 1.2.0
+
+### New
+
+- **An app for the iPhone**, with the same viewfinder and the same number as the one for Android: the live view, the settings, touch focus, focus peaking, the magnifier, photos, the copy from the card and the GPS position. It is not signed, so it is installed with a computer: [how](https://github.com/ahhj93/nx-manual-remote/blob/main/ios/README.md#installing).
+- While a photo is on its way to the phone, a small image of it is shown at once, with how much of the photo is there. Another one can be taken meanwhile, unless photos are kept on the phone.
+
+### Fixed
+
+- The app no longer gives up on a photo that takes more than 25 seconds to arrive. When the connection ends too soon, it asks for the rest.
+
+### Known problems
+
+- On an iPhone, the live view can freeze for about a second again and again, when the Wi-Fi loses pieces of it. Turning off AirDrop and Bluetooth may help. What this version does about it was not tried on an iPhone yet.
+- The copy from the card, the GPS position and the options of the iPhone were only tried in a simulator, with a fake camera.
+- On Android, the viewfinder now comes from the code shared with the iPhone. It looks and behaves the same in a simulator, and was not tried on a phone yet.
+- An NX3000 still closes the link during some focuses, and can then stay without images until *Remote Viewfinder* is started again on the camera.
+
 ## 1.1.1
 
 Nothing changes on the screen. The part of the app that talks to the camera was rewritten in Kotlin, so that a version for the iPhone can use it too. The app takes 0.28 MB instead of 0.22.

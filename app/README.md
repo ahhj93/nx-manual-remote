@@ -1,6 +1,6 @@
-# The app
+# The app for Android
 
-It talks to the camera itself and holds nothing from the apps of Samsung. It is written from [docs/PROTOCOL.md](../docs/PROTOCOL.md).
+The one for the iPhone has [its own page](../ios/README.md). This one talks to the camera itself and holds nothing from the apps of Samsung. It is written from [docs/PROTOCOL.md](../docs/PROTOCOL.md).
 
 ## What it does
 
@@ -16,7 +16,7 @@ One button connects, and the app opens the screen for the mode chosen on the cam
 - Touch focus, photo, burst, self-timer with a countdown on the phone, movies, power zoom. The volume keys also work as a release button.
 - Focus peaking: the contours in focus are drawn in red over the live view, more or less of them as chosen on the Peaking tile. It helps to focus by hand, and shows where the autofocus went.
 - Magnifier: the Magnify tile enlarges the live view two or four times, around the focus point. Two fingers do the same, one finger moves the image. With the lens in manual focus, a tap enlarges what it touches and another one goes back. The release button shows the whole image again.
-- Shows each photo after it is taken, with the speed, the aperture and the ISO that the photo itself gives. With the Storage tile on "Phone and camera" it is also saved in `Pictures/NX Manual Remote`.
+- Shows each photo after it is taken: a small image at once, while the photo arrives, then the photo itself, with the speed, the aperture and the ISO that the photo itself gives. With the Storage tile on "Phone and camera" it is also saved in `Pictures/NX Manual Remote`.
 - Copies photos and movies from the card: choose them on the phone, all at once or only the new ones, or on the camera, which then sends them. What is already on the phone is marked.
 - GPS position in the photos, when it is turned on in the options: [how it works](#gps-position).
 - Goes from the viewfinder to the photos on the card and back with a button, without touching the camera, when the camera knows how to change its mode.
@@ -49,6 +49,8 @@ New in version 1.1.0, on the same phone and camera:
 - Focus peaking runs. Its owner has not said yet how well it and the magnifier help. The live view has 640 x 480 pixels: a contour can look sharp there and be slightly out of focus in the photo. The camera has no command to enlarge it, so the magnifier shows the same pixels larger, without more detail.
 - The GPS position was not seen in a real photo yet. The photos it is written in were checked with ExifTool, on photos made for the test.
 
+New in version 1.2.0, and not tried on a phone yet: the viewfinder now comes from the code shared with the iPhone, and a photo is waited for as long as it arrives. In the simulator, the viewfinder looks the same as before.
+
 The rest was tried in a home-made simulator, against fake cameras that follow the notes: an NX3000, an NX1000 and a WB250F, and an NX300 for the copy. What an old camera really does is the least certain. Reports are welcome in the issues, with the journal of the app.
 
 ## GPS position
@@ -77,7 +79,7 @@ sudo apt install aapt dalvik-exchange zipalign apksigner proguard-cli default-jd
 
 GitHub does the same after each change of `app/`: open the last run of [Build the app](https://github.com/ahhj93/nx-manual-remote/actions/workflows/app.yml), the APK is at the bottom of its page (GitHub asks to sign in). The APK of a pull request, named `nx-manual-remote-test.apk`, is signed with a throwaway key: Android only installs it after the released app is removed.
 
-To release a version, set it in `AndroidManifest.xml` on `main`, with a higher `versionCode`, and write what changes in [CHANGELOG.md](../CHANGELOG.md) under a line with the same number, such as `## 1.1.0`. Then open [Build the app](https://github.com/ahhj93/nx-manual-remote/actions/workflows/app.yml), choose "Run workflow" and tick "Publish this version as a release". The page of the release gets the text of the changelog by itself. This needs the key of the app in the secrets of the repository, as [the workflow](../.github/workflows/app.yml) says.
+To release a version, set it in `AndroidManifest.xml` on `main`, with a higher `versionCode`, and write what changes in [CHANGELOG.md](../CHANGELOG.md) under a line with the same number, such as `## 1.1.0`. Then open [Build the app](https://github.com/ahhj93/nx-manual-remote/actions/workflows/app.yml), choose "Run workflow" and tick "Publish this version as a release". The page of the release gets the text of the changelog by itself, and the app for the iPhone, which GitHub builds meanwhile: it takes about half an hour. This needs the key of the app in the secrets of the repository, as [the workflow](../.github/workflows/app.yml) says.
 
 ## How it is made
 

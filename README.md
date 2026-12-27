@@ -1,6 +1,6 @@
 # NX Manual Remote
 
-A remote viewfinder with DSLR-style manual controls for Samsung cameras with Wi-Fi, on Android. It also copies photos from the card of the camera.
+A remote viewfinder with DSLR-style manual controls for Samsung cameras with Wi-Fi, on Android and on the iPhone. It also copies photos from the card of the camera.
 
 > [!NOTE]
 > Unofficial project, not affiliated with Samsung or any other camera maker. All trademarks belong to their respective owners.
@@ -19,7 +19,7 @@ A remote viewfinder with DSLR-style manual controls for Samsung cameras with Wi-
 | --- | --- | --- | --- |
 | ![The settings are under the live image](docs/images/portrait.png) | ![White balance choices at the bottom of the screen](docs/images/portrait-choices.png) | ![Five photos of the card are chosen, with a button to copy them](docs/images/copy.png) | ![A button to connect the camera, and the photos already received](docs/images/home.png) |
 
-_Version 1.1.0 in a simulator, with a fake camera. The landscapes and the flowers are drawn._
+_The Android app, version 1.1.0, in a simulator with a fake camera. The landscapes and the flowers are drawn. The viewfinder of the iPhone is the same._
 
 ## What it does
 
@@ -32,22 +32,25 @@ _Version 1.1.0 in a simulator, with a fake camera. The landscapes and the flower
 - Goes from the viewfinder to the photos on the card and back with a button, on the cameras that can do it.
 - French or English.
 
-[The page of the app](app/README.md) says more, and with which cameras. The [changelog](CHANGELOG.md) says what each version brings.
+The pages of the apps say more, and with which cameras: [Android](app/README.md), [iPhone](ios/README.md). The [changelog](CHANGELOG.md) says what each version brings.
 
 ## Installing
 
-You need a phone with Android 5 or later.
+On **Android**, version 5 or later:
 
 1. Download `nx-manual-remote.apk` from the [latest release](https://github.com/ahhj93/nx-manual-remote/releases/latest).
 2. Open it on the phone, and allow the installation from this source when Android asks.
 3. On the camera, start *Remote Viewfinder* or *MobileLink* in the Wi-Fi menu.
 4. In the app, tap "Connect".
 
+On an **iPhone**, with iOS 16 or later, `nx-manual-remote-unsigned.ipa` from the same page has to be signed with your Apple account by a program on a computer: [how to install it](ios/README.md#installing).
+
 ## Status
 
-| Phone | Android | Camera | Result |
+| Phone | System | Camera | Result |
 | --- | --- | --- | --- |
-| Energizer Power Max P600S | 7.1.1 | Samsung NX3000 | The viewfinder, the photos in RAW + JPEG and the copy from the card work |
+| Energizer Power Max P600S | Android 7.1.1 | Samsung NX3000 | The viewfinder, the photos in RAW + JPEG and the copy from the card work (version 1.1.1) |
+| iPhone | iOS 27.3.1 | Samsung NX3000 | The viewfinder works, but the image often freezes for a second. The photos and the copy still have to be tried: [details](ios/README.md#status) |
 
 No other camera was tried for real yet: [details](app/README.md#status). Reports are welcome in the issues, also when everything works.
 
@@ -64,7 +67,7 @@ To help find problems, the app notes what it and the camera say. It never holds 
 
 ## Building
 
-See [the page of the app](app/README.md#build-and-test). How the cameras talk is written in [docs/PROTOCOL.md](docs/PROTOCOL.md).
+See the pages of the apps: [Android](app/README.md#build-and-test), [iPhone](ios/README.md#building). How the cameras talk is written in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ## AI contribution stats
 

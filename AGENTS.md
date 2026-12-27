@@ -4,7 +4,7 @@ Instructions for AI coding agents working in this repository. Human contributors
 
 ## What this project is
 
-NX Manual Remote is an Android app that controls Samsung cameras over Wi-Fi, with a DSLR-style manual viewfinder, and copies the photos of their card. It talks to the camera itself. All of it is our own work.
+NX Manual Remote is an app for Android and the iPhone that controls Samsung cameras over Wi-Fi, with a DSLR-style manual viewfinder, and copies the photos of their card. It talks to the camera itself. All of it is our own work.
 
 ## Hard rules
 
@@ -19,20 +19,21 @@ NX Manual Remote is an Android app that controls Samsung cameras over Wi-Fi, wit
 
 | Path | Role |
 | --- | --- |
-| `app/` | the app; [its page](app/README.md#how-it-is-made) says what each file does |
+| `app/` | the app for Android; [its page](app/README.md#how-it-is-made) says what each file does |
 | `shared/src/commonMain/` | `cam/`, the dialogue with the camera, in Kotlin, without Android nor Java |
 | `shared/src/commonMain/.../screen/` | the viewfinder of both apps, drawn with `Pen`: `Paper.java` on Android, `Paper.kt` on the iPhone. `Card.kt`, what the page of the photos on the card says, with `cam/Copier.kt`: only for the iPhone so far, `Transfer.java` and `Copier.java` do the same on Android. Change both |
 | `shared/src/jvmMain/` | what it needs from the system, for Android |
 | `shared/src/appleMain/` | the same for the iPhone, and for the Mac that runs the tests |
 | `shared/src/commonTest/` | a short session in Kotlin, run on a Mac by `ios/test.sh` |
-| `ios/src/` | the app for the iPhone: Kotlin, with Compose Multiplatform. Built by GitHub on a Mac |
+| `ios/src/` | the app for the iPhone: Kotlin, with Compose Multiplatform. Built by GitHub on a Mac; [its page](ios/README.md#how-it-is-made) says what each file does |
 | `ios/bundle/` | the description of the app, its icon and its font (Roboto Condensed, Apache 2.0) |
 | `ios/bundle.sh`, `ios/simulator.sh` | makes the unsigned `.ipa`, with the version of `app/AndroidManifest.xml`; runs the app in the simulator with the fake camera and takes screenshots |
 | `shared/build.sh` | compiles both; the two scripts below call it |
 | `app/build.sh` | builds the APK |
 | `app/test/` | the fake camera, and a whole session against it |
 | `docs/PROTOCOL.md` | how the cameras talk |
-| `.github/workflows/app.yml` | tests the app, builds the APK, publishes the releases |
+| `.github/workflows/app.yml` | tests the app, builds the APK, publishes the releases with both apps |
+| `.github/workflows/ios.yml` | tests the shared code on a Mac, runs the app in the simulator, builds the `.ipa` |
 | `CHANGELOG.md` | what changes for users; the release gets the text of its version |
 | `tools/ai_stats.py` | updates the table of the README |
 | `tools/release_notes.py` | takes the text of a version out of the changelog |
