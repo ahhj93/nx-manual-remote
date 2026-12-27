@@ -620,6 +620,7 @@ def media(c):
         shots = SHOTS[0]
         c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         t = time.time()
+        late = []
         i = 0
         while not GONE.is_set() and not AWAY.is_set() and A.mode == 'RVF':
             if SHOOTING.is_set():
@@ -636,6 +637,11 @@ def media(c):
                 c.sendall(header)
                 i = 0
                 t = time.time()
+            late.append(max(0, time.time() - t) * 1000)
+            if len(late) == 150: # a busy computer sends them by bursts, which is no fault of the app
+                late.sort()
+                log('LATE by %d ms, 95%% %d, worst %d' % (late[75], late[142], late[149]))
+                late = []
             c.sendall(block(b'00dc', VIDEO[i % len(VIDEO)]))
             i += 1
             if A.bursts and SHOTS[0] < shots and i % 60 == 0:

@@ -4,7 +4,8 @@ import io.github.ahhj93.nxmanualremote.cam.Setting
 
 /**
  * What ios/simulator.sh wants done, as nobody touches the screen there:
- * NXMR_TRY="connect;wait 5000;open ISO;set ISO 1600;focus 30 60;shoot". Nothing without it.
+ * NXMR_TRY="connect;wait 5000;open ISO;shot iso;set ISO 1600;focus 30 60;shoot". Nothing without it.
+ * After "shot" it waits, as a screenshot is slow there.
  */
 internal object Trial {
     fun start(link: Link) {
@@ -29,6 +30,8 @@ internal object Trial {
                 it.press()
                 it.release(true)
             }
+            "review" -> link.review = if (link.review == null) link.last else null
+            "shot" -> wait = 12000
             "quit" -> link.quit("")
         }
         println("try: ${steps[0]}${if (camera == null) " (no camera)" else ""}")

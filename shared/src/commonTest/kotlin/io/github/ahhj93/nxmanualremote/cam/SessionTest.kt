@@ -209,9 +209,15 @@ class SessionTest : Camera.Listener {
         Http.readHead(s.getInputStream())
         val avi = AviReader(s.getInputStream())
         var images = 0
+        val waits = ArrayList<Long>()
+        var last = nanoTime()
         while (images < 45 && avi.next() > 0) {
             images++
+            waits.add((nanoTime() - last) / 1000000)
+            last = nanoTime()
         }
+        waits.sort()
+        println("      an image every ${waits[waits.size / 2]} ms, 95% ${waits[waits.size * 95 / 100]}, worst ${waits.last()}")
         check("live view: $images images", images == 45 && avi.codec() == "H264" && avi.width() == 640 && avi.skipped() == 0L)
         s.close()
     }

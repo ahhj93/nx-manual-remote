@@ -286,7 +286,7 @@ private fun RowScope.Param(link: Link, camera: Camera, s: Setting, turn: Int) {
     val auto = camera.value(Setting.MODE).equals("Auto", ignoreCase = true)
     Column(Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).background(if (open) PRESSED else TILE).border(1.dp, if (open) ORANGE else LINE, RoundedCornerShape(4.dp))
             .clickable(role = Role.Button) { choose(link, camera, s) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Words(label(s), 11, GREY, lines = 1)
+        Words(label(s), 12, GREY, lines = 1)
         Words(if (auto) "AUTO" else shown(s, camera.value(s)).text, 20, if (open) ORANGE else if (can) WHITE else GREY, true, lines = 1)
     }
 }
@@ -295,12 +295,12 @@ private fun RowScope.Param(link: Link, camera: Camera, s: Setting, turn: Int) {
 private fun RowScope.Tile(link: Link, camera: Camera, s: Setting, turn: Int) {
     val open = opened == s
     val can = camera.state().available(s)
-    Column(Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(5.dp)).background(if (open) PRESSED else TILE).clickable(role = Role.Button) { choose(link, camera, s) }
+    Column(Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(5.dp)).background(if (open) PRESSED else TILE).clickable(role = Role.Button) { choose(link, camera, s) }
             .padding(4.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
         Box(Modifier.weight(1f), Alignment.Center) {
-            Words(shown(s, camera.value(s)).text, 14, if (open) ORANGE else if (can) WHITE else DIM, true, TextAlign.Center, 2)
+            Words(shown(s, camera.value(s)).text, 15, if (open) ORANGE else if (can) WHITE else DIM, true, TextAlign.Center, 2)
         }
-        Words(label(s), 10, if (can) GREY else DIM, lines = 1)
+        Words(label(s), 11, if (can) GREY else DIM, lines = 1)
     }
 }
 
