@@ -1,6 +1,8 @@
-# Compiles the shared code for the iPhone, and runs it on a Mac with the fake camera.
-# There is no app for the iPhone yet.
-name: Check the code for the iPhone
+# Builds the app for the iPhone, after a session of the shared code and one of the app itself
+# with the fake camera. The app and its screenshots are at the bottom of the page of each run.
+#
+# The app is not signed: that is done with the Apple account of whoever installs it.
+name: Build the app for the iPhone
 
 on:
   push:
@@ -36,9 +38,27 @@ jobs:
           command -v gradle || brew install --quiet gradle
           gradle --version
           xcodebuild -version
-      - name: Compile for the iPhone
-        run: gradle --console=plain -p ios compileKotlinIosArm64 compileKotlinIosSimulatorArm64
       - name: Run a session with the fake camera
         run: |
           sudo ifconfig lo0 alias 127.0.0.2
           ios/test.sh
+      - name: Run the app in the simulator
+        run: |
+          gradle --console=plain -p ios linkDebugExecutableIosSimulatorArm64
+          ios/simulator.sh screens
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screens
+          path: screens
+          if-no-files-found: ignore
+      - name: Build the app
+        run: |
+          gradle --console=plain -p ios linkReleaseExecutableIosArm64
+          ios/bundle.sh iphone nx-manual-remote.ipa
+          unzip -l nx-manual-remote.ipa
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nx-manual-remote-iphone
+          path: nx-manual-remote.ipa
+          if-no-files-found: error

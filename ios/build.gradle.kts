@@ -1,15 +1,23 @@
-// The shared code for the iPhone. The Android app does not need this: see app/build.sh.
+// The app for the iPhone. The Android app does not need this: see app/build.sh.
 plugins {
     kotlin("multiplatform") version "2.4.21"
+    kotlin("plugin.compose") version "2.4.21"
 }
+
+val compose = "1.12.2"
 
 repositories {
     mavenCentral()
+    google()
 }
 
 kotlin {
-    iosArm64()
-    iosSimulatorArm64()
+    listOf(iosArm64(), iosSimulatorArm64()).forEach {
+        it.binaries.executable {
+            baseName = "NXManualRemote"
+            entryPoint = "io.github.ahhj93.nxmanualremote.main"
+        }
+    }
     macosArm64() // only for the tests: a Mac has the same sockets, threads and files
 
     compilerOptions {
@@ -19,9 +27,18 @@ kotlin {
     sourceSets {
         commonMain {
             kotlin.srcDir("../shared/src/commonMain/kotlin")
+            dependencies {
+                implementation("org.jetbrains.compose.runtime:runtime:$compose")
+            }
         }
         appleMain {
             kotlin.srcDir("../shared/src/appleMain/kotlin")
+        }
+        iosMain {
+            dependencies {
+                implementation("org.jetbrains.compose.foundation:foundation:$compose")
+                implementation("org.jetbrains.compose.ui:ui:$compose")
+            }
         }
         commonTest {
             kotlin.srcDir("../shared/src/commonTest/kotlin")

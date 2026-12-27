@@ -99,6 +99,9 @@ actual open class IOException actual constructor(message: String?) : Exception(m
     actual constructor() : this(null)
 }
 
+/** Nothing came in time. The connection is still there. */
+internal class Quiet(message: String) : IOException(message)
+
 actual abstract class InputStream actual constructor() {
     actual abstract fun read(): Int
 
@@ -146,7 +149,7 @@ private fun number(host: String): UInt {
     return (parts[0] or (parts[1] shl 8) or (parts[2] shl 16) or (parts[3] shl 24)).toUInt()
 }
 
-private fun text(address: UInt): String = (0..3).joinToString(".") { (address shr (8 * it) and 0xFFu).toString() }
+internal fun text(address: UInt): String = (0..3).joinToString(".") { (address shr (8 * it) and 0xFFu).toString() }
 
 private fun sockaddr_in.set(host: String, port: Int) {
     memset(ptr, 0, sizeOf<sockaddr_in>().convert())
@@ -239,7 +242,7 @@ internal class Handle(private val fd: Int, what: String) {
         while (n < 0) {
             if (n == -EAGAIN) {
                 if (!ready(events, ms)) {
-                    throw IOException("$what: nothing for $ms ms")
+                    throw Quiet("$what: nothing for $ms ms")
                 }
             } else if (n != -EINTR) {
                 throw failure(what, -n)

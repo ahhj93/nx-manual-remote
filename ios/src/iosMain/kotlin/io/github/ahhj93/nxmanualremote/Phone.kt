@@ -1,0 +1,117 @@
+@file:OptIn(ExperimentalForeignApi::class)
+
+package io.github.ahhj93.nxmanualremote
+
+import io.github.ahhj93.nxmanualremote.cam.Log
+import io.github.ahhj93.nxmanualremote.cam.Monitor
+import io.github.ahhj93.nxmanualremote.cam.text
+import kotlin.random.Random
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.allocPointerTo
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.pointed
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.reinterpret
+import kotlinx.cinterop.toKString
+import kotlinx.cinterop.value
+import platform.Foundation.NSDate
+import platform.Foundation.NSDateFormatter
+import platform.Foundation.NSDocumentDirectory
+import platform.Foundation.NSLocale
+import platform.Foundation.NSProcessInfo
+import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSUserDefaults
+import platform.Foundation.NSUserDomainMask
+import platform.Foundation.preferredLanguages
+import platform.UIKit.UIDevice
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
+import platform.darwin.freeifaddrs
+import platform.darwin.getifaddrs
+import platform.darwin.ifaddrs
+import platform.posix.AF_INET
+import platform.posix.fclose
+import platform.posix.fopen
+import platform.posix.fputs
+import platform.posix.rename
+import platform.posix.sockaddr_in
+
+/** What the app asks from the iPhone. */
+internal object Phone {
+    private val french: Boolean = (NSLocale.preferredLanguages.firstOrNull() as? String)?.startsWith("fr") == true
+
+    fun tr(french: String, english: String): String = if (this.french) french else english
+
+    /** Only for the tests in the simulator: see ios/simulator.sh. */
+    fun given(name: String): String? = NSProcessInfo.processInfo.environment[name] as? String
+
+    /** Its address on the Wi-Fi, null without one. */
+    fun address(): String? = given("NXMR_PHONE") ?: memScoped {
+        val first = allocPointerTo<ifaddrs>()
+        if (getifaddrs(first.ptr) != 0) {
+            return@memScoped null
+        }
+        var found: String? = null
+        var i = first.value
+        while (i != null && found == null) {
+            val a = i.pointed.ifa_addr
+            if (a != null && a.pointed.sa_family.toInt() == AF_INET && i.pointed.ifa_name?.toKString() == "en0") {
+                found = text(a.reinterpret<sockaddr_in>().pointed.sin_addr.s_addr)
+            }
+            i = i.pointed.ifa_next
+        }
+        freeifaddrs(first.value)
+        found
+    }
+
+    /** The camera makes the network, and takes its first address: 192.168.107.1 for an NX3000. */
+    fun camera(phone: String): String = given("NXMR_CAMERA") ?: (phone.substringBeforeLast('.') + ".1")
+
+    /** The name of this phone for the camera, always the same. The real one is not given to apps. */
+    fun id(): String {
+        val options = NSUserDefaults.standardUserDefaults
+        options.stringForKey("id")?.let { return it }
+        val id = "02" + (1..5).joinToString("") { ":" + Random.nextInt(256).toString(16).padStart(2, '0') }
+        options.setObject(id, "id")
+        return id
+    }
+
+    fun onMain(block: () -> Unit) = dispatch_async(dispatch_get_main_queue(), block)
+
+    // ----------------------------------------------------------------------- journal
+
+    private const val MAX = 2000000
+    private val lock = Monitor()
+    private val clock = NSDateFormatter().apply { dateFormat = "HH:mm:ss.SSS " }
+    private val macs = Regex("\\b(?!02:)(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\\b", RegexOption.IGNORE_CASE)
+    private var path = ""
+    private var size = 0
+
+    /** In the folder of the app, which the Files app shows. */
+    fun openJournal() {
+        val folder = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true).firstOrNull() as? String ?: return
+        path = "$folder/nx-manual-remote-journal.txt"
+        rename(path, "$folder/nx-manual-remote-journal-before.txt")
+        Log.to(object : Log.Sink {
+            override fun write(line: String) = Phone.write(line)
+        })
+        Log.d("NX Manual Remote for iPhone $VERSION, iOS ${UIDevice.currentDevice.systemVersion}, ${UIDevice.currentDevice.model}")
+    }
+
+    private fun write(line: String) = lock.hold {
+        // the address given to the camera instead of the one of the phone stays, the others do not
+        val s = clock.stringFromDate(NSDate()) + macs.replace(line, "(mac)") + "\n"
+        if (given("NXMR_TRY") != null) {
+            print(s)
+        }
+        val f = if (path.isEmpty() || size > MAX) null else fopen(path, "ab")
+        if (f != null) {
+            size += s.length
+            fputs(s, f)
+            fclose(f)
+        }
+        Unit
+    }
+}
+
+internal const val VERSION = "0.1"

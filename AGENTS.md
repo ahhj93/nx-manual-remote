@@ -24,7 +24,8 @@ NX Manual Remote is an Android app that controls Samsung cameras over Wi-Fi, wit
 | `shared/src/jvmMain/` | what it needs from the system, for Android |
 | `shared/src/appleMain/` | the same for the iPhone, and for the Mac that runs the tests |
 | `shared/src/commonTest/` | a short session in Kotlin, run on a Mac by `ios/test.sh` |
-| `ios/` | compiles the shared code for the iPhone. There is no app yet |
+| `ios/src/` | the app for the iPhone: Kotlin, with Compose Multiplatform. Built by GitHub on a Mac |
+| `ios/bundle.sh`, `ios/simulator.sh` | makes the `.ipa`; runs the app in the simulator with the fake camera and takes screenshots |
 | `shared/build.sh` | compiles both; the two scripts below call it |
 | `app/build.sh` | builds the APK |
 | `app/test/` | the fake camera, and a whole session against it |
