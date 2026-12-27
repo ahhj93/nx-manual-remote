@@ -119,6 +119,10 @@ private fun Home(link: Link) {
                         "Looking for the camera… If the iPhone asks for the local network, allow it.")
                 Link.Step.CONTACT -> tr("Appareil trouvé, connexion…", "Camera found, connecting…")
                 Link.Step.PERMISSION -> tr("Accepte la connexion sur l'écran de l'appareil photo.", "Accept the connection on the screen of the camera.")
+                Link.Step.AWAY -> tr("L'appareil photo a fermé la liaison. J'attends son retour…\n" +
+                        "S'il est revenu à son menu, relance « Remote Viewfinder ». Si l'iPhone a changé de Wi-Fi, rejoins celui de l'appareil photo.",
+                        "The camera closed the link. Waiting for it to come back…\n" +
+                        "If it is back at its menu, start “Remote Viewfinder” again. If the iPhone changed its Wi-Fi, join the one of the camera.")
                 else -> link.reason
             }
             if (status.isNotEmpty()) {

@@ -138,6 +138,12 @@ actual abstract class OutputStream actual constructor() {
 
 private fun failure(what: String, error: Int): IOException = IOException("$what: ${strerror(error)?.toKString() ?: error}")
 
+/**
+ * From tcp.h of Apple: "always ack every other packet". Without it, once a stream runs well the
+ * system only answers now and then, and a camera that waits for this sends its images by bursts.
+ */
+private const val TCP_SENDMOREACKS = 0x103
+
 /** The other order of the two bytes: that of the network. */
 private fun swapped(port: Int): UShort = ((port and 0xFF shl 8) or (port shr 8 and 0xFF)).toUShort()
 
@@ -256,8 +262,7 @@ internal class Handle(private val fd: Int, what: String) {
     fun option(level: Int, name: Int) = memScoped {
         val on = alloc<IntVar>()
         on.value = 1
-        setsockopt(fd, level, name, on.ptr, sizeOf<IntVar>().convert())
-        Unit
+        setsockopt(fd, level, name, on.ptr, sizeOf<IntVar>().convert()) == 0
     }
 
     fun bind(host: String, port: Int) = memScoped {
@@ -457,6 +462,9 @@ actual open class Socket private constructor(private val handle: Handle) {
             val h = Handle(socket(AF_INET, SOCK_STREAM, 0), "socket")
             try {
                 h.option(IPPROTO_TCP, TCP_NODELAY)
+                if (!h.option(IPPROTO_TCP, TCP_SENDMOREACKS)) {
+                    Log.d("socket: no early answers, " + (strerror(errno)?.toKString() ?: ""))
+                }
                 h.connect(host, port, connectMs)
             } catch (e: IOException) {
                 h.close()

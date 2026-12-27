@@ -246,6 +246,9 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
                 return
             }
             waits.add(ms)
+            if (ms > NOTED_MS) {
+                Log.d("live: nothing for $ms ms")
+            }
             if (waits.size == WINDOW) {
                 waits.sort()
                 Log.d("live: received every ${waits[WINDOW / 2]} ms, 95% ${waits[WINDOW * 95 / 100]}, worst ${waits[WINDOW - 1]}")
@@ -385,6 +388,7 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
         private const val START_MS = 5000
         private const val WINDOW = 300
         private const val GAP_MS = 700
+        private const val NOTED_MS = 200
         private const val SOON_MS = 1500
         private const val WITHIN_MS = 15000
 
