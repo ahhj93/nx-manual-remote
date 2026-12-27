@@ -35,8 +35,10 @@ import platform.AVFoundation.AVLayerVideoGravityResize
 import platform.AVFoundation.AVQueuedSampleBufferRenderingStatusFailed
 import platform.AVFoundation.AVSampleBufferDisplayLayer
 import platform.AVFoundation.enqueueSampleBuffer
+import platform.AVFoundation.error
 import platform.AVFoundation.flush
 import platform.AVFoundation.flushAndRemoveImage
+import platform.AVFoundation.status
 import platform.CoreFoundation.CFArrayGetValueAtIndex
 import platform.CoreFoundation.CFDictionarySetValue
 import platform.CoreFoundation.CFRelease
