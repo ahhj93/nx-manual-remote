@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -138,7 +139,7 @@ private val TILES = listOf(Setting.AREA, Setting.TOUCH, Setting.DRIVE, Setting.M
 
 @Composable
 private fun Finder(link: Link, camera: Camera) {
-    val turn = link.turn // read here, so that all this is drawn again when the camera says something
+    link.watch()
     var seconds by remember { mutableStateOf(0) }
     val phase = camera.phase()
     LaunchedEffect(phase) {
@@ -148,18 +149,18 @@ private fun Finder(link: Link, camera: Camera) {
         }
     }
     Column(Modifier.fillMaxSize().background(BLACK).windowInsetsPadding(WindowInsets.safeDrawing), horizontalAlignment = Alignment.CenterHorizontally) {
-        Top(link, camera, turn)
-        Picture(link, camera, turn, if (phase == Camera.Phase.RECORDING || phase == Camera.Phase.COUNTDOWN) seconds else -1)
+        Top(link, camera)
+        Picture(link, camera, if (phase == Camera.Phase.RECORDING || phase == Camera.Phase.COUNTDOWN) seconds else -1)
         Row(Modifier.fillMaxWidth().padding(4.dp), Arrangement.spacedBy(4.dp)) {
             for (s in PARAMS) {
-                Param(link, camera, s, turn)
+                Param(link, camera, s)
             }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.spacedBy(4.dp)) {
             for (row in TILES.filter { camera.has(it) }.chunked(5)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
                     for (s in row) {
-                        Tile(link, camera, s, turn)
+                        Tile(link, camera, s)
                     }
                     repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -172,7 +173,8 @@ private fun Finder(link: Link, camera: Camera) {
 }
 
 @Composable
-private fun Top(link: Link, camera: Camera, turn: Int) {
+private fun Top(link: Link, camera: Camera) {
+    link.watch()
     Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         val open = opened == Setting.MODE
         Box(Modifier.border(1.5.dp, if (open) ORANGE else WHITE, RoundedCornerShape(4.dp)).clickable(role = Role.Button) { choose(link, camera, Setting.MODE) }
@@ -196,7 +198,8 @@ private fun Top(link: Link, camera: Camera, turn: Int) {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Picture(link: Link, camera: Camera, turn: Int, seconds: Int) {
+private fun Picture(link: Link, camera: Camera, seconds: Int) {
+    link.watch()
     val live = link.live ?: return
     val bars = camera.state().bars()
     val across = bars[0] / 640.0
@@ -205,19 +208,23 @@ private fun Picture(link: Link, camera: Camera, turn: Int, seconds: Int) {
     Box(Modifier.fillMaxWidth().aspectRatio(ratio)) {
         UIKitView(factory = { live.view }, modifier = Modifier.fillMaxSize(), update = { it.bars(across, down) },
                 properties = UIKitInteropProperties(interactionMode = null, isNativeAccessibilityEnabled = false))
+        // read before the drawing, which is only done again when one of these is new
         val focus = camera.focus()
+        val focusX = camera.focusX()
+        val focusY = camera.focusY()
+        val byHand = camera.state().manualFocus()
         Canvas(Modifier.fillMaxSize().pointerInput(camera) {
             detectTapGestures { p -> touch(link, camera, p.x / size.width, p.y / size.height) }
         }.semantics { contentDescription = tr("Image en direct", "Live view") }) {
-            if (!camera.state().manualFocus()) {
+            if (!byHand) {
                 val color = when (focus) {
                     Camera.Focus.GOOD -> GREEN
                     Camera.Focus.BAD -> RED
                     Camera.Focus.BUSY -> WHITE
                     Camera.Focus.NONE -> WHITE.copy(alpha = 0.7f)
                 }
-                val x = camera.focusX() / 100f * size.width
-                val y = camera.focusY() / 100f * size.height
+                val x = focusX / 100f * size.width
+                val y = focusY / 100f * size.height
                 val half = size.width * 0.07f
                 val arm = half * 0.4f
                 for (h in listOf(-1, 1)) {
@@ -257,6 +264,7 @@ private fun Picture(link: Link, camera: Camera, turn: Int, seconds: Int) {
 /** The values of a setting, over the bottom of the image. */
 @Composable
 private fun Values(link: Link, camera: Camera, s: Setting, modifier: Modifier) {
+    link.watch()
     val values = camera.state().values(s)
     val now = camera.value(s)
     val list = rememberLazyListState()
@@ -265,7 +273,7 @@ private fun Values(link: Link, camera: Camera, s: Setting, modifier: Modifier) {
     }
     Column(modifier.fillMaxWidth().background(Color(0xE0121214)).padding(vertical = 8.dp), Arrangement.spacedBy(6.dp)) {
         Words(label(s) + " : " + shown(s, now).name, 14, GREY, align = TextAlign.Center, lines = 1, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
-        LazyRow(Modifier.fillMaxWidth(), list, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+        LazyRow(Modifier.fillMaxWidth(), list, PaddingValues(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
             items(values) { v ->
                 val on = v == now
                 Box(Modifier.height(48.dp).clip(RoundedCornerShape(6.dp)).background(if (on) PRESSED else TILE)
@@ -279,7 +287,8 @@ private fun Values(link: Link, camera: Camera, s: Setting, modifier: Modifier) {
 }
 
 @Composable
-private fun RowScope.Param(link: Link, camera: Camera, s: Setting, turn: Int) {
+private fun RowScope.Param(link: Link, camera: Camera, s: Setting) {
+    link.watch()
     val open = opened == s
     val can = camera.state().available(s)
     // in Auto the camera chooses these, and does not say what
@@ -292,7 +301,8 @@ private fun RowScope.Param(link: Link, camera: Camera, s: Setting, turn: Int) {
 }
 
 @Composable
-private fun RowScope.Tile(link: Link, camera: Camera, s: Setting, turn: Int) {
+private fun RowScope.Tile(link: Link, camera: Camera, s: Setting) {
+    link.watch()
     val open = opened == s
     val can = camera.state().available(s)
     Column(Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(5.dp)).background(if (open) PRESSED else TILE).clickable(role = Role.Button) { choose(link, camera, s) }

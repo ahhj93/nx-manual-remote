@@ -41,8 +41,7 @@ internal class Link : Camera.Listener {
     var reason by mutableStateOf("")
         private set
     /** Changes with everything the camera says. */
-    var turn by mutableIntStateOf(0)
-        private set
+    private var turn by mutableIntStateOf(0)
     var camera by mutableStateOf<Camera?>(null)
         private set
     var live by mutableStateOf<Live?>(null)
@@ -62,6 +61,9 @@ internal class Link : Camera.Listener {
     private var opening: Contact? = null
     private var said = 0
     private var away = false
+
+    /** Each part of the screen that shows something of the camera calls this, to be drawn again when it changes. */
+    fun watch(): Int = turn
 
     fun say(text: String) {
         message = text
