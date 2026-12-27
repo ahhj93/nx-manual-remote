@@ -62,7 +62,7 @@ session "options;option place on;option grid on;wait 1000;shot options;option gr
 ;tap shutter;wait 2500;shot photo;turn landscape;wait 4000;peaking 2;wait 1500;shot side;peaking 0;tap magnifier;wait 500;shot larger;tap magnifier;tap magnifier\
 ;tap DRIVE;wait 500;shot drive;tap DRIVE;turn portrait;wait 2000;tap end;wait 1500" --default FileSaveValue=Smartphone+Camera
 # a photo that takes long, and is cut: its small image is shown meanwhile
-session "connect;wait 5000;tap shutter;wait 3500;shot coming;wait 5000;shot there;wait 1000;tap end;wait 1500" --photo-speed 40 --photo-cut 150 --range
+session "connect;wait 5000;tap shutter;wait 2500;shot coming;wait 14000;shot there;wait 1000;tap end;wait 1500" --photo-speed 14 --photo-cut 150 --range
 # the camera leaves during a focus, and comes back with its first settings
 session "connect;wait 6000;focus 20 60;wait 4000;shot away;wait 14000;shot back;wait 8000;tap end;wait 1500" --dark --back 9
 # the photos on the card: some are copied, then the viewfinder, and back
