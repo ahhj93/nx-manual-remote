@@ -8,7 +8,6 @@ on:
   push:
     branches:
       - main
-      - feat/ios
     paths: &paths
       - "ios/**"
       - "shared/**"
@@ -19,12 +18,14 @@ on:
   pull_request:
     paths: *paths
   workflow_dispatch:
+  # for a release: see app.yml
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

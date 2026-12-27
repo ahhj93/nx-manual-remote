@@ -1,7 +1,8 @@
-# Builds the APK of the app.
+# Builds the APK of the app, and publishes the releases of both apps.
 #
 # The APK is at the bottom of the page of each run. To publish the version written in
-# app/AndroidManifest.xml: "Run workflow" on main, with the box ticked. This makes the tag too.
+# app/AndroidManifest.xml: "Run workflow" on main, with the box ticked. This makes the tag too, and
+# builds the app for the iPhone, which takes about half an hour.
 # The page of the release gets what CHANGELOG.md says about that version.
 #
 # Two secrets of the repository hold the key of the released app:
@@ -86,9 +87,15 @@ jobs:
           archive: false
           if-no-files-found: error
 
+  iphone:
+    if: inputs.release && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ios.yml
+
   release:
     if: inputs.release && github.ref == 'refs/heads/main'
-    needs: apk
+    needs:
+      - apk
+      - iphone
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -99,14 +106,20 @@ jobs:
           name: nx-manual-remote.apk
           # an APK is a zip file too
           skip-decompress: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: nx-manual-remote-unsigned
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.apk.outputs.version }}
           INSTALL: >-
-            Install `nx-manual-remote.apk` on a phone with Android 5 or later.
+            **Android** 5 or later: install `nx-manual-remote.apk`.
             [What it does, and with which cameras](https://github.com/${{ github.repository }}/blob/main/app/README.md).
+
+            **iPhone** with iOS 16 or later: `nx-manual-remote-unsigned.ipa` has to be signed with your Apple account.
+            [How to install it, and what was tried](https://github.com/${{ github.repository }}/blob/main/ios/README.md).
         run: |
           { printf '%s\n\n' "$INSTALL"; python3 tools/release_notes.py "$VERSION"; } > notes.md
-          gh release create "v$VERSION" nx-manual-remote.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "v$VERSION" nx-manual-remote.apk nx-manual-remote-unsigned.ipa --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "NX Manual Remote $VERSION" --notes-file notes.md
