@@ -144,6 +144,16 @@ private fun failure(what: String, error: Int): IOException = IOException("$what:
  */
 private const val TCP_SENDMOREACKS = 0x103
 
+/** From tcp.h too: what the system knows of a connection. */
+private const val TCP_CONNECTION_INFO = 0x106
+
+/** From socket.h: the kind of traffic, here "responsive multimedia", for which the Wi-Fi of the phone should not take breaks. */
+private const val SO_NET_SERVICE_TYPE = 0x1116
+private const val NET_SERVICE_TYPE_RV = 5
+
+/** received: bytes in all. late: those among them that had to wait for a lost piece. */
+internal class Traffic(val received: Long, val late: Long)
+
 /** The other order of the two bytes: that of the network. */
 private fun swapped(port: Int): UShort = ((port and 0xFF shl 8) or (port shr 8 and 0xFF)).toUShort()
 
@@ -259,9 +269,9 @@ internal class Handle(private val fd: Int, what: String) {
         n
     }
 
-    fun option(level: Int, name: Int) = memScoped {
+    fun option(level: Int, name: Int, value: Int = 1) = memScoped {
         val on = alloc<IntVar>()
-        on.value = 1
+        on.value = value
         setsockopt(fd, level, name, on.ptr, sizeOf<IntVar>().convert()) == 0
     }
 
@@ -271,6 +281,19 @@ internal class Handle(private val fd: Int, what: String) {
         if (bindTo(fd, a.ptr.reinterpret(), sizeOf<sockaddr_in>().convert()) != 0) {
             throw failure("bind to $host:$port", errno)
         }
+    }
+
+    fun traffic(): Traffic? = using {
+        val b = ByteArray(256)
+        val got = memScoped {
+            val size = alloc<socklen_tVar>()
+            size.value = b.size.convert()
+            if (b.usePinned { getsockopt(fd, IPPROTO_TCP, TCP_CONNECTION_INFO, it.addressOf(0), size.ptr) } == 0) size.value.toInt() else 0
+        }
+
+        fun long(at: Int): Long = (7 downTo 0).fold(0L) { sum, i -> sum shl 8 or (b[at + i].toLong() and 0xFF) }
+        // struct tcp_connection_info: 14 numbers of 4 bytes, then packets and bytes of 8
+        if (got < 104) null else Traffic(long(88), long(96))
     }
 
     fun port(): Int = memScoped {
@@ -414,6 +437,12 @@ actual open class Socket private constructor(private val handle: Handle) {
 
     actual open fun close() = handle.close()
 
+    internal fun traffic(): Traffic? = try {
+        handle.traffic()
+    } catch (e: IOException) {
+        null
+    }
+
     /** With a buffer: the head of an answer is read byte by byte. */
     private inner class Input : InputStream() {
         private val kept = ByteArray(16384)
@@ -462,6 +491,7 @@ actual open class Socket private constructor(private val handle: Handle) {
             val h = Handle(socket(AF_INET, SOCK_STREAM, 0), "socket")
             try {
                 h.option(IPPROTO_TCP, TCP_NODELAY)
+                h.option(SOL_SOCKET, SO_NET_SERVICE_TYPE, NET_SERVICE_TYPE_RV)
                 if (!h.option(IPPROTO_TCP, TCP_SENDMOREACKS)) {
                     Log.d("socket: no early answers, " + (strerror(errno)?.toKString() ?: ""))
                 }

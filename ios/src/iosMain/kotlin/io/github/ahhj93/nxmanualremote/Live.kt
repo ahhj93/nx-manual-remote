@@ -11,9 +11,11 @@ import io.github.ahhj93.nxmanualremote.cam.Http
 import io.github.ahhj93.nxmanualremote.cam.IOException
 import io.github.ahhj93.nxmanualremote.cam.InputStream
 import io.github.ahhj93.nxmanualremote.cam.Log
+import io.github.ahhj93.nxmanualremote.cam.Monitor
 import io.github.ahhj93.nxmanualremote.cam.Peaks
 import io.github.ahhj93.nxmanualremote.cam.Quiet
 import io.github.ahhj93.nxmanualremote.cam.Socket
+import io.github.ahhj93.nxmanualremote.cam.Worker
 import io.github.ahhj93.nxmanualremote.cam.inThread
 import io.github.ahhj93.nxmanualremote.cam.nanoTime
 import io.github.ahhj93.nxmanualremote.cam.sleep
@@ -257,8 +259,9 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
         }
     }
 
-    private fun live(yes: Boolean) {
-        if (yes != on) {
+    /** Images arrive, or no longer. Two threads say it. */
+    private fun live(yes: Boolean) = lock.hold {
+        if (yes != on && (running || !yes)) {
             on = yes
             told(yes)
         }
@@ -303,9 +306,12 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
             sleep(minOf(1000L, 120L * failures))
         }
         live(false)
-        eye.close()
-        format?.let { CFRelease(it) }
-        format = null
+        worker.execute {
+            eye.close()
+            format?.let { CFRelease(it) }
+            format = null
+        }
+        worker.shutdown()
         onMain { view.images.flushAndRemoveImage() }
     }
 
@@ -343,7 +349,10 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
         private var gaps = 0
         private var firstGap = 0L
 
-        fun image() {
+        private var late = 0L
+        private var lateBefore = 0L
+
+        fun image(s: Socket) {
             val now = nanoTime()
             val ms = ((now - last) / 1000000).toInt()
             val calm = last > 0 && allowed && (shotAt == 0L || now - shotAt > SOON_MS * 1000000L)
@@ -353,12 +362,19 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
             }
             waits.add(ms)
             if (ms > NOTED_MS) {
-                Log.d("live: nothing for $ms ms")
+                // whether the images were on their way: then only a piece of them was lost
+                val t = s.traffic()?.late ?: 0
+                Log.d("live: nothing for $ms ms, ${(t - late) / 1024} KB waited for a lost piece")
+                late = t
             }
             if (waits.size == WINDOW) {
                 stats = "${width}x$height, ${(WINDOW * 1000L / maxOf(1, waits.sum()))}" + tr(" images/s", " fps")
                 waits.sort()
-                Log.d("live: received every ${waits[WINDOW / 2]} ms, 95% ${waits[WINDOW * 95 / 100]}, worst ${waits[WINDOW - 1]}")
+                Log.d("live: received every ${waits[WINDOW / 2]} ms, 95% ${waits[WINDOW * 95 / 100]}, worst ${waits[WINDOW - 1]}, " +
+                    "${((s.traffic()?.late ?: 0) - lateBefore) / 1024} KB waited for a lost piece, shown in ${slowest / 1000000} ms at most")
+                lateBefore = s.traffic()?.late ?: 0
+                late = lateBefore
+                slowest = 0
                 waits.clear()
             }
             if (ms < GAP_MS) {
@@ -404,9 +420,9 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
                         height = avi.height()
                     }
                 }
-                flow.image()
-                if (len > 0 && show(avi.data(), len)) {
-                    live(true)
+                flow.image(s)
+                if (len > 0) {
+                    hand(avi.data().copyOf(len))
                 }
                 len = avi.next()
             }
@@ -418,6 +434,33 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
     }
 
     // ------------------------------------------------------------------------ images
+
+    /** Shows them, so that a slow one does not keep the next ones from being received. */
+    private val worker = Worker("images")
+    private val lock = Monitor()
+    private var waiting = 0
+    private var skipping = false
+    /** How long the slowest of the last ones took. */
+    @Volatile
+    private var slowest = 0L
+
+    private fun hand(d: ByteArray) {
+        // too many wait: goes on with the next one that needs no other
+        skipping = (skipping || lock.hold { waiting } > MANY) && H264.unit(d, d.size, H264.SPS) == null
+        if (skipping) {
+            return
+        }
+        lock.hold { waiting++ }
+        worker.execute {
+            val t = nanoTime()
+            val shown = show(d, d.size)
+            slowest = maxOf(slowest, nanoTime() - t)
+            lock.hold { waiting-- }
+            if (shown && running) {
+                live(true)
+            }
+        }
+    }
 
     private fun show(d: ByteArray, len: Int): Boolean {
         if (len > 2 && d[0] == 0xFF.toByte() && d[1] == 0xD8.toByte()) {
@@ -560,6 +603,7 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
         private const val SOON_MS = 1500
         private const val WITHIN_MS = 15000
         private const val LOOK_MS = 400
+        private const val MANY = 45
         private const val PEAKING_MS = 50
 
         /** The slices of an image, each behind its length instead of a start code: what Apple wants. */

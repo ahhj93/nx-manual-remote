@@ -69,6 +69,7 @@ Greet the camera once, and say goodbye. An NX3000 that was greeted twice in a fe
 - It cannot be asked to stay: greeted at once, with every connection left open, its server for the modes still answers `RVF` for a second, but its services never come back (tried three times). A client can leave the network, look for it until the mode is started again, greet the camera and choose the same settings, as it starts with its first ones (seen, twice).
 - After it left this way, its live view can stay broken: three times, in the next session, the connection was accepted and no image ever came, although everything else worked. The session after that was fine (seen). An app can start the viewfinder again with `changeToML` and `changeToRVF`. Tried once: the camera accepted both, but no image came in 1.5 s, then it said goodbye. Its owner may have turned it off.
 - Its manual gives other reasons to leave: a weak Wi-Fi, a call on the phone, or about 3 minutes without doing anything.
+- With an iPhone it did the same after 2 of 12 focuses, of 1.6 s both (seen). One evening, when the live view had gaps of about a second all the time and a photo came at half the usual speed, it also left three times away from a focus: 6 s after the start, after 11 s without an image, and while a photo was read (seen). Each time it was back at its menu, and its owner had to start Remote Viewfinder again (told by its owner).
 - Every other request is answered with 404 once the camera has left the mode (seen).
 
 ## State

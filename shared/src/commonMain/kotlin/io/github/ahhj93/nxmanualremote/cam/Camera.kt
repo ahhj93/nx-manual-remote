@@ -81,6 +81,8 @@ class Camera private constructor(private val contact: Contact) {
     private var cancelled = false
     @Volatile
     private var wantPhoto = true
+    @Volatile
+    private var small = false
     private var silent = 0
     @Volatile
     private var taps = 0
@@ -269,6 +271,11 @@ class Camera private constructor(private val contact: Contact) {
     /** Whether each photo is wanted on the phone, to be shown or kept. */
     fun wantPhotos(on: Boolean) {
         wantPhoto = on
+    }
+
+    /** When they are only shown: a small copy is enough, if the camera makes one. */
+    fun wantSmall(on: Boolean) {
+        small = on
     }
 
     // --------------------------------------------------------------------- commands
@@ -618,7 +625,7 @@ class Camera private constructor(private val contact: Contact) {
                 failed(Problem.NO_PHOTO, "no address")
             } else {
                 try {
-                    l.photo(Photo.download(url, state.onlySmallPhotos()))
+                    l.photo(Photo.download(url, small || state.onlySmallPhotos()))
                 } catch (e: IOException) {
                     failed(Problem.NO_PHOTO, e.message.toString())
                 }

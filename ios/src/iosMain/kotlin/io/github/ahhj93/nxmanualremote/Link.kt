@@ -30,8 +30,8 @@ import platform.darwin.dispatch_time
  * belongs to the main thread, except what the camera calls.
  */
 internal class Link : Camera.Listener {
-    /** AWAY: the camera left, and is expected to come back. */
-    enum class Step { NONE, SEARCH, CONTACT, PERMISSION, READY, AWAY }
+    /** DOUBT: a search that takes long. AWAY: the camera left, and is expected to come back. */
+    enum class Step { NONE, SEARCH, DOUBT, CONTACT, PERMISSION, READY, AWAY }
 
     var step by mutableStateOf(Step.NONE)
         private set
@@ -84,11 +84,8 @@ internal class Link : Camera.Listener {
         var why = ""
         var host = ""
         try {
-            val phone = Phone.address() ?: throw Stop(tr("L'iPhone n'est sur aucun Wi-Fi. Rejoins celui de l'appareil photo dans Réglages > Wi-Fi.",
-                    "The iPhone is on no Wi-Fi. Join the one of the camera in Settings > Wi-Fi."))
+            val phone = search(now)
             host = Phone.camera(phone)
-            Log.d("search: $host from $phone")
-            search(now, host)
             go(now, Step.CONTACT)
             ready = greet(now, host, phone)
         } catch (e: Stop) {
@@ -109,23 +106,43 @@ internal class Link : Camera.Listener {
         }
     }
 
-    /** Also as long as the person has not allowed the app to use the local network. */
-    private fun search(now: Int, host: String) {
-        val end = nanoTime() + SEARCH_MS * 1000000L
+    /**
+     * Until there is a camera, then the address of the phone on its network. Also as long as the
+     * person has not allowed the app to use the local network, or joins the right one.
+     */
+    private fun search(now: Int): String {
+        val start = nanoTime()
+        var before = ""
         while (now == round) {
-            try {
-                Contact.probe(host)
-                return
-            } catch (e: IOException) {
-                if (nanoTime() > end) {
-                    Log.d("search: $e")
-                    throw Stop(tr("Aucun appareil trouvé. Vérifie que « Remote Viewfinder » est ouvert sur l'appareil photo, que l'iPhone est sur son Wi-Fi, " +
-                            "et que l'app a droit au réseau local dans Réglages > Apps > NX Remote.",
-                            "No camera found. Check that “Remote Viewfinder” is open on the camera, that the iPhone is on its Wi-Fi, " +
-                            "and that the app may use the local network in Settings > Apps > NX Remote."))
+            val phone = Phone.address()
+            if (phone != null) {
+                val host = Phone.camera(phone)
+                if (phone != before) {
+                    Log.d("search: $host from $phone")
+                    before = phone
                 }
-                sleep(700)
+                try {
+                    Contact.probe(host)
+                    return phone
+                } catch (e: IOException) {
+                    if (nanoTime() - start > SEARCH_MS * 1000000L) {
+                        Log.d("search: $e")
+                    }
+                }
             }
+            val ms = (nanoTime() - start) / 1000000
+            if (ms > SEARCH_MS) {
+                throw Stop(if (phone == null) tr("L'iPhone n'est sur aucun Wi-Fi. Rejoins celui de l'appareil photo dans Réglages > Wi-Fi.",
+                        "The iPhone is on no Wi-Fi. Join the one of the camera in Settings > Wi-Fi.")
+                    else tr("Aucun appareil trouvé. Vérifie que « Remote Viewfinder » est ouvert sur l'appareil photo, que l'iPhone est sur son Wi-Fi, " +
+                        "et que l'app a droit au réseau local dans Réglages > Apps > NX Remote.",
+                        "No camera found. Check that “Remote Viewfinder” is open on the camera, that the iPhone is on its Wi-Fi, " +
+                        "and that the app may use the local network in Settings > Apps > NX Remote."))
+            }
+            if (ms > DOUBT_MS) {
+                go(now, Step.DOUBT)
+            }
+            sleep(700)
         }
         throw Stop("")
     }
@@ -176,6 +193,7 @@ internal class Link : Camera.Listener {
         this.host = host
         readyAt = nanoTime()
         c.wantPhotos(true)
+        c.wantSmall(true)
         val l = Live(c, { on -> onMain { shows(c, on) } }, { mask, w, h -> onMain { if (camera === c) screen?.contours(mask, w, h) } }, { onMain { if (camera === c) say(tr("Pas d'image : relance le Wi-Fi de l'appareil", "No image: start the Wi-Fi of the camera again")) } })
         live = l
         screen = Screen(this, c, l)
@@ -276,7 +294,6 @@ internal class Link : Camera.Listener {
             if (phone != null && there) {
                 try {
                     Contact.probe(host)
-                    go(now, Step.CONTACT)
                     val c = greet(now, host, phone)
                     Log.d("back: after ${(nanoTime() - start) / 1000000000} s")
                     onMain {
@@ -390,7 +407,8 @@ internal class Link : Camera.Listener {
     private class Stop(val text: String) : Exception(text)
 
     companion object {
-        private const val SEARCH_MS = 25000
+        private const val SEARCH_MS = 40000
+        private const val DOUBT_MS = 5000
         private const val TICK_MS = 10000
         /** The camera closes its network after its goodbye: it takes that long. */
         private const val CLOSES_MS = 4000L

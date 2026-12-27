@@ -135,4 +135,4 @@ internal object Phone {
     }
 }
 
-internal const val VERSION = "0.4"
+internal const val VERSION = "0.5"

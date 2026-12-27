@@ -10,8 +10,8 @@
     <key>CFBundleName</key><string>NX Manual Remote</string>
     <key>CFBundleDisplayName</key><string>NX Remote</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.4</string>
-    <key>CFBundleVersion</key><string>4</string>
+    <key>CFBundleShortVersionString</key><string>0.5</string>
+    <key>CFBundleVersion</key><string>5</string>
     <key>CFBundleIcons</key>
     <dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>Icon</string></array></dict></dict>
     <key>LSRequiresIPhoneOS</key><true/>

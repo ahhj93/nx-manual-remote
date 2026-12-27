@@ -40,6 +40,9 @@ kotlin {
                 implementation("org.jetbrains.compose.ui:ui:$compose")
             }
         }
+        appleTest {
+            kotlin.srcDir("../shared/src/appleTest/kotlin")
+        }
         commonTest {
             kotlin.srcDir("../shared/src/commonTest/kotlin")
             dependencies {

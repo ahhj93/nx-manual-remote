@@ -159,12 +159,14 @@ private fun Home(link: Link) {
             val status = when (link.step) {
                 Link.Step.SEARCH -> tr("Recherche de l'appareil… Si l'iPhone demande l'accès au réseau local, accepte.",
                         "Looking for the camera… If the iPhone asks for the local network, allow it.")
+                Link.Step.DOUBT -> tr("Rien trouvé pour l'instant. L'iPhone est-il bien sur le Wi-Fi de l'appareil photo ? Tu peux le changer maintenant, je continue de chercher.",
+                        "Nothing found yet. Is the iPhone on the Wi-Fi of the camera? You can change it now, the search goes on.")
                 Link.Step.CONTACT -> tr("Appareil trouvé, connexion…", "Camera found, connecting…")
                 Link.Step.PERMISSION -> tr("Accepte la connexion sur l'écran de l'appareil photo.", "Accept the connection on the screen of the camera.")
-                Link.Step.AWAY -> tr("L'appareil photo a fermé la liaison. J'attends son retour…\n" +
-                        "S'il est revenu à son menu, relance « Remote Viewfinder ». Si l'iPhone a changé de Wi-Fi, rejoins celui de l'appareil photo.",
-                        "The camera closed the link. Waiting for it to come back…\n" +
-                        "If it is back at its menu, start “Remote Viewfinder” again. If the iPhone changed its Wi-Fi, join the one of the camera.")
+                Link.Step.AWAY -> tr("L'appareil photo a fermé la liaison. Relance « Remote Viewfinder » dessus : je me reconnecte dès qu'il est prêt, avec tes réglages.\n" +
+                        "Si l'iPhone a changé de Wi-Fi, rejoins celui de l'appareil photo.",
+                        "The camera closed the link. Start “Remote Viewfinder” on it again: the app connects as soon as it is ready, with your settings.\n" +
+                        "If the iPhone changed its Wi-Fi, join the one of the camera.")
                 else -> link.reason
             }
             if (status.isNotEmpty()) {
