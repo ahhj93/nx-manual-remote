@@ -233,7 +233,7 @@ internal class Link : Camera.Listener {
         if (c != null) {
             camera = c
             c.wantPhotos(true)
-            c.wantSmall(true)
+            size(c)
             show(c)
             c.start(this)
             live?.start()
@@ -536,7 +536,13 @@ internal class Link : Camera.Listener {
 
     // ----------------------------------------------------------- camera, any thread
 
-    override fun changed() = onMain { screen?.finder?.refresh() }
+    override fun changed() {
+        camera?.let { size(it) }
+        onMain { screen?.finder?.refresh() }
+    }
+
+    /** A small copy is enough to look at a photo, but not to keep it. */
+    private fun size(c: Camera) = c.wantSmall(!keeps(c))
 
     override fun reopen() {
         live?.reopen()
