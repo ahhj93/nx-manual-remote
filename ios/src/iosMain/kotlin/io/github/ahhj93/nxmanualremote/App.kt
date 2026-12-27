@@ -11,16 +11,17 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -29,9 +30,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,7 +58,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
@@ -75,6 +81,8 @@ private val ORANGE = Color(0xFFF08A1D)
 private val RED = Color(0xFFE5322D)
 private val GREEN = Color(0xFF43C463)
 private val PRESSED = Color(0xFF3A2610)
+/** Over the image. */
+private val GLASS = Color(0xA8121214)
 
 /** Which list of values is open. Here so that the tests in the simulator can open one too. */
 internal var opened by mutableStateOf<Setting?>(null)
@@ -99,7 +107,8 @@ private fun Words(s: String, size: Int, color: Color = WHITE, bold: Boolean = fa
 
 @Composable
 private fun Home(link: Link) {
-    Column(Modifier.fillMaxSize().background(PAGE).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().background(PAGE).windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(16.dp),
+            Arrangement.spacedBy(16.dp)) {
         Words("NX Manual Remote", 24, bold = true)
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(TILE).padding(16.dp), Arrangement.spacedBy(12.dp)) {
             Words(tr("Relier l'appareil photo", "Connect the camera"), 19, bold = true)
@@ -129,7 +138,6 @@ private fun Home(link: Link) {
                 Words(status, 15, if (busy) WHITE else ORANGE)
             }
         }
-        Spacer(Modifier.weight(1f))
         Words(tr("Version d'essai $VERSION pour iPhone. Le journal est dans l'app Fichiers : Sur mon iPhone > NX Remote.",
                 "Trial version $VERSION for iPhone. The journal is in the Files app: On My iPhone > NX Remote."), 13, DIM)
     }
@@ -152,64 +160,155 @@ private fun Finder(link: Link, camera: Camera) {
             delay(200)
         }
     }
-    Column(Modifier.fillMaxSize().background(BLACK).windowInsetsPadding(WindowInsets.safeDrawing), horizontalAlignment = Alignment.CenterHorizontally) {
-        Top(link, camera)
-        Picture(link, camera, if (phase == Camera.Phase.RECORDING || phase == Camera.Phase.COUNTDOWN) seconds else -1)
+    val bars = camera.state().bars()
+    val ratio = ((640 - 2 * bars[0]) / (480f - 2 * bars[1])).coerceIn(0.7f, 2f)
+    BoxWithConstraints(Modifier.fillMaxSize().background(BLACK).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        val land = maxWidth > maxHeight
+        // the image is the same one when the phone is turned: only its place changes
+        val room = if (land) maxWidth - BUTTONS else maxWidth
+        val wide = if (land) min(room, maxHeight * ratio) else room
+        val high = wide / ratio
+        Picture(link, camera, if (phase == Camera.Phase.RECORDING || phase == Camera.Phase.COUNTDOWN) seconds else -1,
+                Modifier.offset((room - wide) / 2, if (land) (maxHeight - high) / 2 else TOP).size(wide, high))
+        if (land) {
+            Landscape(link, camera, phase)
+        } else {
+            Portrait(link, camera, phase, high, maxHeight - TOP - high)
+        }
+    }
+}
+
+/** Of the line above the image, in portrait. */
+private val TOP = 56.dp
+/** Of the column on the right, of the ones over the image and of the line at the bottom, in landscape. */
+private val BUTTONS = 104.dp
+private val SIDE = 62.dp
+private val BOTTOM = 48.dp
+
+@Composable
+private fun Portrait(link: Link, camera: Camera, phase: Camera.Phase, image: Dp, below: Dp) {
+    val rows = TILES.filter { camera.has(it) }.chunked(5)
+    // a small iPhone has less room under the image
+    val tile = ((below - 170.dp) / maxOf(1, rows.size) - 4.dp).coerceIn(40.dp, 72.dp)
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().height(TOP).padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Mode(link, camera)
+            Left(link, camera)
+            Spacer(Modifier.weight(1f))
+            Focusing(link, camera)
+            End(link)
+        }
+        Box(Modifier.fillMaxWidth().height(image)) {
+            opened?.let { Values(link, camera, it, Modifier.align(Alignment.BottomCenter)) }
+        }
         Row(Modifier.fillMaxWidth().padding(4.dp), Arrangement.spacedBy(4.dp)) {
             for (s in PARAMS) {
-                Param(link, camera, s)
+                Param(link, camera, s, TILE, Modifier.weight(1f).height(56.dp))
             }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.spacedBy(4.dp)) {
-            for (row in TILES.filter { camera.has(it) }.chunked(5)) {
+            for (row in rows) {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
                     for (s in row) {
-                        Tile(link, camera, s)
+                        Tile(link, camera, s, tile > 60.dp, TILE, Modifier.weight(1f).height(tile))
                     }
                     repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
         Spacer(Modifier.weight(1f))
-        Buttons(link, camera, phase)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Last(link, 60.dp)
+            Release(link, camera, 84.dp)
+            Record(camera, phase, 60.dp)
+        }
         Spacer(Modifier.height(12.dp))
     }
 }
 
+/** The settings lie over the image, as on Android. */
 @Composable
-private fun Top(link: Link, camera: Camera) {
+private fun Landscape(link: Link, camera: Camera, phase: Camera.Phase) {
+    val tiles = TILES.filter { camera.has(it) }
+    val half = tiles.size / 2
+    Row(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxHeight()) {
+            if (link.review == null) {
+                Side(link, camera, tiles.take(half), Modifier.align(Alignment.TopStart)) { Mode(link, camera) }
+                Side(link, camera, tiles.drop(half), Modifier.align(Alignment.TopEnd)) { Focusing(link, camera) }
+                Box(Modifier.padding(start = SIDE + 10.dp, top = 6.dp).background(GLASS, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
+                    Left(link, camera)
+                }
+                Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(BOTTOM).padding(vertical = 2.dp), Arrangement.spacedBy(4.dp)) {
+                    for (s in PARAMS) {
+                        Param(link, camera, s, GLASS, Modifier.weight(1f).fillMaxHeight())
+                    }
+                }
+                opened?.let { Values(link, camera, it, Modifier.align(Alignment.BottomCenter).padding(start = SIDE + 4.dp, end = SIDE + 4.dp, bottom = BOTTOM + 2.dp)) }
+            }
+        }
+        Column(Modifier.width(BUTTONS).fillMaxHeight().padding(vertical = 6.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
+            End(link)
+            Last(link, 52.dp)
+            Release(link, camera, 80.dp)
+            Record(camera, phase, 54.dp)
+        }
+    }
+}
+
+@Composable
+private fun Side(link: Link, camera: Camera, tiles: List<Setting>, modifier: Modifier, first: @Composable () -> Unit) {
+    Column(modifier.width(SIDE).fillMaxHeight().padding(bottom = BOTTOM), Arrangement.spacedBy(3.dp)) {
+        Box(Modifier.fillMaxWidth().height(42.dp), Alignment.Center) { first() }
+        for (s in tiles) {
+            Tile(link, camera, s, false, GLASS, Modifier.fillMaxWidth().weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Mode(link: Link, camera: Camera) {
     link.watch()
-    Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        val open = opened == Setting.MODE
-        Box(Modifier.border(1.5.dp, if (open) ORANGE else WHITE, RoundedCornerShape(4.dp)).clickable(role = Role.Button) { choose(link, camera, Setting.MODE) }
-                .padding(horizontal = 14.dp, vertical = 6.dp)) {
-            Words(shown(Setting.MODE, camera.value(Setting.MODE)).text, 19, if (open) ORANGE else WHITE, true)
-        }
-        val left = camera.state().shots()
-        if (left >= 0) {
-            Words("[$left]", 16)
-        }
-        Spacer(Modifier.weight(1f))
-        Words(if (camera.state().manualFocus()) "MF" else "AF", 16, bold = true)
-        Box(Modifier.size(40.dp).clip(CircleShape).background(TILE).clickable(role = Role.Button) {
-            opened = null
-            link.quit("")
-        }.semantics { contentDescription = tr("Terminer", "End") }, Alignment.Center) {
-            Words("✕", 17)
-        }
+    val open = opened == Setting.MODE
+    Box(Modifier.background(GLASS, RoundedCornerShape(4.dp)).border(1.5.dp, if (open) ORANGE else WHITE, RoundedCornerShape(4.dp))
+            .clickable(role = Role.Button) { choose(link, camera, Setting.MODE) }.padding(horizontal = 10.dp, vertical = 5.dp)) {
+        Words(shown(Setting.MODE, camera.value(Setting.MODE)).text, 18, if (open) ORANGE else WHITE, true, lines = 1)
+    }
+}
+
+/** How many photos the card still takes. */
+@Composable
+private fun Left(link: Link, camera: Camera) {
+    link.watch()
+    val left = camera.state().shots()
+    if (left >= 0) {
+        Words("[$left]", 16)
+    }
+}
+
+@Composable
+private fun Focusing(link: Link, camera: Camera) {
+    link.watch()
+    Words(if (camera.state().manualFocus()) "MF" else "AF", 16, bold = true, modifier = Modifier.background(GLASS, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
+}
+
+@Composable
+private fun End(link: Link) {
+    Box(Modifier.size(40.dp).clip(CircleShape).background(TILE).clickable(role = Role.Button) { link.quit("") }
+            .semantics { contentDescription = tr("Terminer", "End") }, Alignment.Center) {
+        Words("✕", 17)
     }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Picture(link: Link, camera: Camera, seconds: Int) {
+private fun Picture(link: Link, camera: Camera, seconds: Int, modifier: Modifier) {
     link.watch()
     val live = link.live ?: return
     val bars = camera.state().bars()
     val across = bars[0] / 640.0
     val down = bars[1] / 480.0
-    val ratio = ((640 - 2 * bars[0]) / (480f - 2 * bars[1])).coerceIn(0.7f, 2f)
-    Box(Modifier.fillMaxWidth().aspectRatio(ratio)) {
+    Box(modifier) {
         UIKitView(factory = { live.view }, modifier = Modifier.fillMaxSize(), update = { it.bars(across, down) },
                 properties = UIKitInteropProperties(interactionMode = null, isNativeAccessibilityEnabled = false))
         // read before the drawing, which is only done again when one of these is new
@@ -261,7 +360,6 @@ private fun Picture(link: Link, camera: Camera, seconds: Int) {
                         13, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xB0000000)).padding(6.dp), align = TextAlign.Center)
             }
         }
-        opened?.let { Values(link, camera, it, Modifier.align(Alignment.BottomCenter)) }
     }
 }
 
@@ -291,69 +389,83 @@ private fun Values(link: Link, camera: Camera, s: Setting, modifier: Modifier) {
 }
 
 @Composable
-private fun RowScope.Param(link: Link, camera: Camera, s: Setting) {
+private fun Param(link: Link, camera: Camera, s: Setting, back: Color, modifier: Modifier) {
     link.watch()
     val open = opened == s
     val can = camera.state().available(s)
     // in Auto the camera chooses these, and does not say what
     val auto = camera.value(Setting.MODE).equals("Auto", ignoreCase = true)
-    Column(Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).background(if (open) PRESSED else TILE).border(1.dp, if (open) ORANGE else LINE, RoundedCornerShape(4.dp))
-            .clickable(role = Role.Button) { choose(link, camera, s) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Words(label(s), 12, GREY, lines = 1)
-        Words(if (auto) "AUTO" else shown(s, camera.value(s)).text, 20, if (open) ORANGE else if (can) WHITE else GREY, true, lines = 1)
+    Column(modifier.clip(RoundedCornerShape(4.dp)).background(if (open) PRESSED else back).border(1.dp, if (open) ORANGE else LINE, RoundedCornerShape(4.dp))
+            .clickable(role = Role.Button) { choose(link, camera, s) }, Arrangement.Center, Alignment.CenterHorizontally) {
+        Words(label(s), 11, GREY, lines = 1)
+        Words(if (auto) "AUTO" else shown(s, camera.value(s)).text, 19, if (open) ORANGE else if (can) WHITE else GREY, true, lines = 1)
     }
 }
 
+/** named: with its name below, where there is room for it. */
 @Composable
-private fun RowScope.Tile(link: Link, camera: Camera, s: Setting) {
+private fun Tile(link: Link, camera: Camera, s: Setting, named: Boolean, back: Color, modifier: Modifier) {
     link.watch()
     val open = opened == s
     val can = camera.state().available(s)
-    Column(Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(5.dp)).background(if (open) PRESSED else TILE).clickable(role = Role.Button) { choose(link, camera, s) }
-            .padding(4.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
+    Column(modifier.clip(RoundedCornerShape(5.dp)).background(if (open) PRESSED else back).clickable(role = Role.Button) { choose(link, camera, s) }
+            .semantics { contentDescription = label(s) }.padding(if (named) 4.dp else 2.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
         Box(Modifier.weight(1f), Alignment.Center) {
-            Words(shown(s, camera.value(s)).text, 15, if (open) ORANGE else if (can) WHITE else DIM, true, TextAlign.Center, 2)
+            Words(shown(s, camera.value(s)).text, if (named) 15 else 13, if (open) ORANGE else if (can) WHITE else DIM, true, TextAlign.Center, 2)
         }
-        Words(label(s), 11, if (can) GREY else DIM, lines = 1)
+        if (named) {
+            Words(label(s), 11, if (can) GREY else DIM, lines = 1)
+        }
     }
 }
 
 @Composable
-private fun Buttons(link: Link, camera: Camera, phase: Camera.Phase) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Box(Modifier.size(60.dp).background(TILE).border(1.dp, LINE).clickable { link.review = link.last }) {
-            link.last?.let { Image(it.image, tr("Dernière photo", "Last photo"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        }
-        var down by remember { mutableStateOf(false) }
-        Box(Modifier.size(84.dp).border(3.dp, WHITE, CircleShape).padding(7.dp).background(if (down) ORANGE else WHITE, CircleShape)
-                .semantics {
-                    role = Role.Button
-                    contentDescription = tr("Déclencheur", "Release button")
-                }.pointerInput(camera) {
-                    awaitEachGesture {
-                        awaitFirstDown()
-                        down = true
-                        opened = null
-                        link.review = null
-                        val recording = camera.phase() == Camera.Phase.RECORDING
-                        if (recording) {
-                            camera.movie()
-                        } else {
-                            camera.press()
-                        }
-                        val up = waitForUpOrCancellation()
+private fun Last(link: Link, size: Dp) {
+    Box(Modifier.size(size).background(TILE).border(1.dp, LINE).clickable { link.review = link.last }) {
+        link.last?.let { Image(it.image, tr("Dernière photo", "Last photo"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    }
+}
+
+@Composable
+private fun Release(link: Link, camera: Camera, size: Dp) {
+    var down by remember { mutableStateOf(false) }
+    Box(Modifier.size(size).border(3.dp, WHITE, CircleShape).padding(7.dp).background(if (down) ORANGE else WHITE, CircleShape)
+            .semantics {
+                role = Role.Button
+                contentDescription = tr("Déclencheur", "Release button")
+            }.pointerInput(camera) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    down = true
+                    opened = null
+                    link.review = null
+                    val recording = camera.phase() == Camera.Phase.RECORDING
+                    if (recording) {
+                        camera.movie()
+                    } else {
+                        camera.press()
+                    }
+                    var up = false
+                    try {
+                        up = waitForUpOrCancellation() != null
+                    } finally { // also when the phone is turned meanwhile
                         down = false
                         if (!recording) {
-                            camera.release(up != null) // not when the finger moved away
+                            camera.release(up) // not when the finger moved away
                         }
                     }
-                })
-        Box(Modifier.size(60.dp).border(2.5.dp, WHITE, CircleShape).clip(CircleShape).clickable(role = Role.Button) {
-            opened = null
-            camera.movie()
-        }.semantics { contentDescription = tr("Vidéo", "Movie") }, Alignment.Center) {
-            Box(Modifier.size(if (phase == Camera.Phase.RECORDING) 24.dp else 38.dp).background(RED, if (phase == Camera.Phase.RECORDING) RoundedCornerShape(4.dp) else CircleShape))
-        }
+                }
+            })
+}
+
+@Composable
+private fun Record(camera: Camera, phase: Camera.Phase, size: Dp) {
+    val recording = phase == Camera.Phase.RECORDING
+    Box(Modifier.size(size).border(2.5.dp, WHITE, CircleShape).clip(CircleShape).clickable(role = Role.Button) {
+        opened = null
+        camera.movie()
+    }.semantics { contentDescription = tr("Vidéo", "Movie") }, Alignment.Center) {
+        Box(Modifier.size(size * if (recording) 0.4f else 0.63f).background(RED, if (recording) RoundedCornerShape(4.dp) else CircleShape))
     }
 }
 

@@ -48,15 +48,16 @@ session() {
     rm "$OUT/one.log"
 }
 
-session "wait 4000;shot home;connect;wait 6000;shot viewfinder;open ISO;shot iso;set ISO 1600;open ISO;focus 30 60;wait 3000;shot focus\
-;shoot;wait 6000;review;shot photo;review;quit;wait 1500"
+session "connect;wait 6000;open ISO;shot iso;set ISO 1600;open ISO;focus 30 60;wait 3000;shot focus\
+;turn landscape;wait 3000;shot landscape;open WB;shot choices;open WB;shoot;wait 6000;review;shot photo;review\
+;turn portrait;wait 3000;shot portrait;turn landscape;wait 2000;quit;wait 1500;shot home"
 # the camera leaves during a focus, and comes back with its first settings
 session "connect;wait 6000;set ISO 1600;wait 1500;focus 20 60;wait 4000;shot away;wait 14000;shot back;quit;wait 1500" --dark --back 9
 
 echo "----- app"
 cut -c1-300 "$LOG"
 # all the screens in one small image, also in the log for who can only read that
-ffmpeg -v error -y -pattern_type glob -i "$OUT/*.png" -vf scale=420:-2,tile=4x2:padding=8:color=gray -frames:v 1 -q:v 4 "$OUT/all.jpg"
+ffmpeg -v error -y -pattern_type glob -i "$OUT/*.png" -vf scale=420:-2,tile=5x2:padding=8:color=gray -frames:v 1 -q:v 4 "$OUT/all.jpg"
 if [ -n "${CI:-}" ]; then
     echo "----- all.jpg"
     base64 -b 2000 -i "$OUT/all.jpg"
