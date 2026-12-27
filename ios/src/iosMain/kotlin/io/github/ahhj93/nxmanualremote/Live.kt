@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalForeignApi::class)
+@file:OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 
 package io.github.ahhj93.nxmanualremote
 
@@ -16,6 +16,7 @@ import io.github.ahhj93.nxmanualremote.cam.inThread
 import io.github.ahhj93.nxmanualremote.cam.nanoTime
 import io.github.ahhj93.nxmanualremote.cam.sleep
 import kotlin.concurrent.Volatile
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.CPointerVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.UByteVar

@@ -25,5 +25,14 @@ for i in $(seq -w 1 26); do
     xcrun simctl io "$PHONE" screenshot "$OUT/screen-$i.png" > /dev/null 2>&1 || true
 done
 xcrun simctl terminate "$PHONE" $ID || true
+echo "----- app"
+cut -c1-300 "$OUT/app.log"
+# all the screens in one small image, also in the log for who can only read that
+ffmpeg -v error -y -pattern_type glob -i "$OUT/screen-*.png" -vf scale=330:-2,tile=7x4:padding=8:color=gray -frames:v 1 -q:v 4 "$OUT/all.jpg"
+if [ -n "${CI:-}" ]; then
+    echo "----- all.jpg"
+    base64 -b 2000 -i "$OUT/all.jpg"
+    echo "----- end"
+fi
 grep 'BAD ARGUMENTS\|DURING\|NOT IN THIS' "$OUT/camera.log" && exit 1
 grep -q '^try: quit' "$OUT/app.log" # it went on until the end
