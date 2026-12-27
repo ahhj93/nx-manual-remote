@@ -66,6 +66,8 @@ session "connect;wait 6000;focus 20 60;wait 4000;shot away;wait 14000;shot back;
 # the photos on the card: some are copied, then the viewfinder, and back
 session "connect;wait 4000;pick 9;wait 1500;words;shot card;press;wait 700;shot copying;wait 6000;words;look 0;wait 3000;shot viewer;shut;finder;wait 7000;shot finder\
 ;tap card;wait 5000;new;wait 1000;words;shot again;quit;wait 1500;shot home" --mode MobileLink --files 30
+# two photos and a movie that the camera sends by itself
+session "connect;wait 9000;words;shot sent;press;wait 1500;words" --mode SelectivePush
 
 echo "----- app"
 cut -c1-300 "$LOG"
@@ -78,7 +80,8 @@ if [ -n "${CI:-}" ]; then
 fi
 grep LATE "$CAMERA_LOG" | tail -3
 if grep 'BAD ARGUMENTS\|DURING\|NOT IN THIS' "$CAMERA_LOG"; then exit 1; fi
-[ "$(grep -c '^try: end' "$LOG")" = 3 ] # all went on until the end
+[ "$(grep -c '^try: end' "$LOG")" = 4 ] # all went on until the end
 grep -q 'back: after' "$LOG"
 grep -q 'with its position' "$LOG"
 grep -q 'copy: 9 of 9, 0 failed' "$LOG"
+grep -q "a tout envoyé. | 3 fichiers" "$LOG"
