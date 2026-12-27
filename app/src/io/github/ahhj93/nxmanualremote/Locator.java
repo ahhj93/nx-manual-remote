@@ -39,7 +39,7 @@ final class Locator implements LocationListener {
     Locator(Context c) {
         this.c = c;
         lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
-        places = new Places(new File(c.getFilesDir(), "places"));
+        places = new Places(new File(c.getFilesDir(), "places").getPath());
     }
 
     static boolean allowed(Context c) {

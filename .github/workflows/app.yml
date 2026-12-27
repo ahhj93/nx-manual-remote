@@ -17,12 +17,14 @@ on:
       - main
     paths:
       - "app/**"
+      - "shared/**"
       - "CHANGELOG.md"
       - "tools/release_notes.py"
       - ".github/workflows/app.yml"
   pull_request:
     paths:
       - "app/**"
+      - "shared/**"
       - "CHANGELOG.md"
       - "tools/release_notes.py"
       - ".github/workflows/app.yml"
@@ -53,7 +55,8 @@ jobs:
       - name: Install the tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends aapt apksigner dalvik-exchange ffmpeg libandroid-23-java librsvg2-bin zip zipalign
+          sudo apt-get install -y --no-install-recommends aapt apksigner dalvik-exchange ffmpeg libandroid-23-java librsvg2-bin proguard-cli zip zipalign
+          kotlinc -version
       - name: Run a session with the fake camera
         run: |
           app/test/test.sh

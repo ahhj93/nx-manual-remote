@@ -74,7 +74,7 @@ This project follows [Conventional Commits 1.0.0](https://www.conventionalcommit
 Scopes are optional. Common ones here:
 
 - `app`: the app in general
-- `cam`: the dialogue with the camera, `cam/`
+- `cam`: the dialogue with the camera, `shared/`
 - `hud`: the viewfinder screen, `FinderView.java`
 - `protocol`: the notes, `docs/PROTOCOL.md`
 

@@ -20,7 +20,9 @@ NX Manual Remote is an Android app that controls Samsung cameras over Wi-Fi, wit
 | Path | Role |
 | --- | --- |
 | `app/` | the app; [its page](app/README.md#how-it-is-made) says what each file does |
-| `app/src/.../cam/` | the dialogue with the camera, without Android |
+| `shared/src/commonMain/` | `cam/`, the dialogue with the camera, in Kotlin, without Android nor Java |
+| `shared/src/jvmMain/` | what it needs from the system, for Android |
+| `shared/build.sh` | compiles both; the two scripts below call it |
 | `app/build.sh` | builds the APK |
 | `app/test/` | the fake camera, and a whole session against it |
 | `docs/PROTOCOL.md` | how the cameras talk |
@@ -41,7 +43,7 @@ Run both after a change. The tests cover `cam/` only: nothing tests the screens,
 
 ## Things to know
 
-- `cam/` must not use Android. Commands go to the camera one at a time, from the thread of `Camera`, with every argument the camera declares and no other.
+- `cam/` must use neither Android nor Java, only `System.kt`: it is meant for the iPhone too. Commands go to the camera one at a time, from the thread of `Camera`, with every argument the camera declares and no other.
 - Never open or close the live view while the camera takes a photo (`Listener.liveView()`).
 - Greet the camera once, and always say goodbye. An attempt to connect that nobody wants any more must stop at once.
 - `Choice` must accept any value: the lists come from the camera and change with the model. An unknown value keeps the camera's own words.
@@ -52,8 +54,10 @@ Run both after a change. The tests cover `cam/` only: nothing tests the screens,
 ## Code constraints
 
 - The app runs from Android 5 (API 21) and is compiled against API 23: newer calls go through reflection or plain strings, behind a version check.
-- Java 8 syntax at most. **No lambdas or method references**: the dex compiler rejects them for this API level. Use anonymous classes.
-- No runtime dependencies.
+- In Java, version 8 syntax at most. **No lambdas or method references**: the dex compiler rejects them for this API level. Use anonymous classes.
+- No runtime dependencies, except the library of Kotlin, of which `app/shrink.pro` only keeps what is used.
+- Some functions of that library need Android 8, and `dx` then stops with "invokedynamic requires --min-sdk-version >= 26". Use something else: `cut()` instead of `split()`, `ArrayList` instead of `ArrayDeque`, `values()` instead of `entries`.
+- The screens call `cam/` from Java: keep `@JvmStatic`, `@JvmField` and `@Throws(IOException::class)` on what they use.
 - Sizes are in dp. Do not hard-code pixels.
 - Text shown to the user goes through `tr(french, english)`.
 - Never write a password or a position to the journal.

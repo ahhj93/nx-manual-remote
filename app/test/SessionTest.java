@@ -193,7 +193,7 @@ public final class SessionTest implements Camera.Listener {
         long t = f.parse("2026:12:26 15:00:00").getTime();
         Position one = new Position(1, 1, Double.NaN, 5, t);
         Position two = new Position(2, 2, 100, 5, t);
-        Places p = new Places(file);
+        Places p = new Places(file.getPath());
         p.taken("SAM_0001.SRW", t, one);
         check("before the clock is known", p.of("SAM_0001.JPG", "2026:12:26 14:00:02") != null && p.of("SAM_0001.JPG", "2026:12:29 15:00:00") == null);
         p.taken("SAM_0002.JPG", t + 60000, two);
@@ -202,7 +202,7 @@ public final class SessionTest implements Camera.Listener {
         check("not known yet", p.of("SAM_0003.JPG", "2026:12:26 14:02:01") == null);
         p.found(two, t + 150000);
         p.taken("", t + 200000, one);
-        p = new Places(file);
+        p = new Places(file.getPath());
         check("exact", p.of("SAM_0002_SMALL.JPG", "2026:12:26 14:01:01").latitude == 2);
         check("same name, another day", p.of("SAM_0002.JPG", "2026:12:20 14:01:01") == null && p.of("SAM_0001.JPG", "2026:12:26 15:00:02") == null);
         check("by the clock", p.of("SAM_0001.JPG", "2026:12:26 14:00:02").latitude == 1);

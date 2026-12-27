@@ -1,6 +1,7 @@
 #!/bin/sh
-# Builds the app without Gradle. Needs aapt2, javac, dx, zipalign and apksigner:
-#   apt install aapt dalvik-exchange zipalign apksigner openjdk-17-jdk-headless libandroid-23-java librsvg2-bin zip
+# Builds the app without Gradle. Needs aapt2, javac, dx, zipalign, apksigner and proguard:
+#   apt install aapt dalvik-exchange zipalign apksigner proguard-cli openjdk-17-jdk-headless libandroid-23-java librsvg2-bin zip
+# and the Kotlin compiler: see ../shared/build.sh
 #
 #   ./build.sh [output.apk]
 #
@@ -38,11 +39,15 @@ aapt2 compile --dir $B/work/icons -o $B/work/res/icons.zip
 aapt2 link -I "$ANDROID" --manifest AndroidManifest.xml --java $B/work/gen --auto-add-overlay \
     -o $B/work/app.apk $B/work/res/values.zip $B/work/res/icons.zip
 
+../shared/build.sh $B/work/shared "$ANDROID"
+KOTLIN=$(../shared/build.sh -stdlib)
 find src $B/work/gen -name '*.java' > $B/work/sources
-javac -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath "$ANDROID" -d $B/work/classes @$B/work/sources 2>&1 \
+javac -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath "$ANDROID" -cp "$B/work/shared:$KOTLIN" -d $B/work/classes @$B/work/sources 2>&1 \
     | grep -v '^Picked\|^Note\|^warning\|^[0-9]* warning' || true
 [ -f $B/work/classes/io/github/ahhj93/nxmanualremote/Home.class ]
-$DX --dex --min-sdk-version=21 --output=$B/work/classes.dex $B/work/classes
+proguard @shrink.pro -injars "$B/work/classes:$B/work/shared(**.class):$KOTLIN(!META-INF/**,**.class)" -outjars $B/work/all.jar \
+    -libraryjars "$ANDROID" > $B/work/shrink.txt 2>&1 || { cat $B/work/shrink.txt >&2; exit 1; }
+$DX --dex --min-sdk-version=21 --output=$B/work/classes.dex $B/work/all.jar
 (cd $B/work && zip -q -j app.apk classes.dex)
 # Android 11 and later want the resources aligned and not compressed
 zipalign -f -p 4 $B/work/app.apk $B/work/aligned.apk

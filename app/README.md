@@ -67,7 +67,8 @@ The positions stay on the phone, in the private storage of the app and in the ph
 ## Build and test
 
 ```bash
-sudo apt install aapt dalvik-exchange zipalign apksigner default-jdk-headless libandroid-23-java librsvg2-bin zip
+sudo apt install aapt dalvik-exchange zipalign apksigner proguard-cli default-jdk-headless libandroid-23-java librsvg2-bin zip
+# and the Kotlin compiler: https://kotlinlang.org/docs/command-line.html
 ./build.sh          # build/nx-manual-remote.apk, signed with a throwaway key
 ./test/test.sh      # a whole session with the fake camera, on a computer (needs ffmpeg and python3)
 ```
@@ -82,19 +83,19 @@ To release a version, set it in `AndroidManifest.xml` on `main`, with a higher `
 
 | File | Role |
 | --- | --- |
-| `cam/Contact.java`, `cam/Search.java` | The first exchange: mode, permission, what the camera can do. Where it is, when it is not at the usual address |
-| `cam/Camera.java` | The viewfinder session: commands, events, release button |
-| `cam/Album.java`, `cam/Push.java` | Photos on the card, chosen on the phone or on the camera |
-| `cam/State.java`, `cam/Setting.java` | What the camera says about itself |
-| `cam/AviReader.java`, `cam/H264.java` | Take the images out of the live view, and promise the decoder that none has to wait |
-| `cam/Nudge.java`, `cam/Late.java` | Empty images that make the decoder give the others out at once, and how far the live view is behind |
-| `cam/Photo.java`, `cam/Exif.java`, `cam/Http.java`, `cam/Callback.java`, `cam/Xml.java` | Photos, requests, events |
-| `cam/Gps.java`, `cam/Tagger.java` | Write a position into a photo, whole or while it is copied |
-| `Locator.java`, `cam/Places.java` | Where the phone is, and where each photo was taken |
+| `cam/Contact.kt`, `cam/Search.kt` | The first exchange: mode, permission, what the camera can do. Where it is, when it is not at the usual address |
+| `cam/Camera.kt` | The viewfinder session: commands, events, release button |
+| `cam/Album.kt`, `cam/Push.kt` | Photos on the card, chosen on the phone or on the camera |
+| `cam/State.kt`, `cam/Setting.kt` | What the camera says about itself |
+| `cam/AviReader.kt`, `cam/H264.kt` | Take the images out of the live view, and promise the decoder that none has to wait |
+| `cam/Nudge.kt`, `cam/Late.kt` | Empty images that make the decoder give the others out at once, and how far the live view is behind |
+| `cam/Photo.kt`, `cam/Exif.kt`, `cam/Http.kt`, `cam/Callback.kt`, `cam/Xml.kt` | Photos, requests, events |
+| `cam/Gps.kt`, `cam/Tagger.kt` | Write a position into a photo, whole or while it is copied |
+| `Locator.java`, `cam/Places.kt` | Where the phone is, and where each photo was taken |
 | `Link.java` | The connection as the screens see it, from the search to the goodbye |
 | `Wifi.java` | Finds and joins the network of the camera |
 | `LivePlayer.java` | Decodes and draws the live view |
-| `Peaking.java`, `PeakingView.java`, `cam/Peaks.java` | Decode it a second time to look for the contours in focus, and draw them. The live view does not wait for them |
+| `Peaking.java`, `PeakingView.java`, `cam/Peaks.kt` | Decode it a second time to look for the contours in focus, and draw them. The live view does not wait for them |
 | `Finder.java`, `FinderView.java`, `Glyph.java`, `Choice.java` | The viewfinder |
 | `Transfer.java`, `Copier.java` | The copy of photos |
 | `Home.java`, `Viewer.java`, `Store.java` | First screen and received photos |
@@ -102,7 +103,7 @@ To release a version, set it in `AndroidManifest.xml` on `main`, with a higher `
 | `Goodbye.java` | Says goodbye to the camera when the app is swiped away |
 | `Journal.java` | What the app and the camera said, kept on the phone until its owner shares it |
 
-`cam/` knows nothing of Android, so that it can be tested on a computer.
+`cam/` is in [shared/](../shared), in Kotlin, and the screens are here, in Java. It knows nothing of Android: a version for the iPhone can use the same code one day, and it can be tested on a computer. All that it asks from the system is in `System.kt`, with `System.jvm.kt` for Android.
 
 ## Journal
 
