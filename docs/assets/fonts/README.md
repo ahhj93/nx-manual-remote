@@ -1,0 +1,1 @@
+Roboto Condensed, Copyright 2015 Google Inc., under the Apache License 2.0 (LICENSE.txt), from github.com/google/roboto. The files of `ios/bundle/fonts/`, reduced to the Latin letters and compressed as WOFF2 for the site.
