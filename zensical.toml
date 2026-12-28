@@ -1,0 +1,51 @@
+# The site of the project, made from docs/ with Zensical (https://zensical.org).
+# .github/workflows/site.yml publishes it. To see it while writing: zensical serve
+[project]
+site_name = "NX Manual Remote"
+site_url = "https://ahhj93.github.io/nx-manual-remote/"
+site_description = "A remote viewfinder with manual controls for Samsung cameras with Wi-Fi, on Android and on the iPhone."
+copyright = 'Unofficial project, not affiliated with Samsung or any other camera maker. All trademarks belong to their respective owners.<br><a href="https://github.com/ahhj93/nx-manual-remote/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/ahhj93/nx-manual-remote/issues">Report a problem</a> · <a href="https://github.com/ahhj93/nx-manual-remote/blob/main/LICENSE">MIT license</a>'
+repo_url = "https://github.com/ahhj93/nx-manual-remote"
+repo_name = "ahhj93/nx-manual-remote"
+extra_css = ["assets/site.css"]
+nav = [
+  { "Home" = "index.md" },
+  { "Install" = "install.md" },
+  { "Guide" = "guide.md" },
+  { "Cameras" = "cameras.md" },
+  { "Help" = "help.md" },
+  { "Protocol" = "PROTOCOL.md" },
+]
+
+[project.theme]
+language = "en"
+logo = "assets/icon.svg"
+favicon = "assets/icon.svg"
+# the fonts are in docs/assets/fonts: nothing is asked from Google
+font = false
+features = [
+  "content.code.copy",
+  "navigation.footer",
+  "navigation.instant",
+  "navigation.tabs",
+  "navigation.top",
+  "search.highlight",
+  "toc.follow",
+]
+
+# dark only, like the app
+[project.theme.palette]
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+
+[project.extra]
+generator = false
+
+[project.markdown_extensions]
+attr_list = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.highlight = {}
+pymdownx.superfences = {}

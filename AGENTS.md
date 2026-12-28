@@ -32,9 +32,10 @@ NX Manual Remote is an app for Android and the iPhone that controls Samsung came
 | `app/build.sh` | builds the APK |
 | `app/test/` | the fake camera, and a whole session against it |
 | `docs/PROTOCOL.md` | how the cameras talk |
-| `docs/` | the site, made by GitHub Pages with Jekyll from `main`: `guide.md`, `install.md`, `cameras.md`, `help.md`. `PROTOCOL.md` is one of its pages. Update it with the README when behaviour, requirements or limits change |
+| `docs/` | the site, made with Zensical: `index.md`, `guide.md`, `install.md`, `cameras.md`, `help.md`. `PROTOCOL.md` is one of its pages. Update it with the README when behaviour, requirements or limits change |
 | `.github/workflows/app.yml` | tests the app, builds the APK, publishes the releases with both apps |
 | `.github/workflows/ios.yml` | tests the shared code on a Mac, runs the app in the simulator, builds the `.ipa` |
+| `zensical.toml`, `.github/workflows/site.yml` | the settings of the site; builds it, and publishes it from `main` |
 | `CHANGELOG.md` | what changes for users; the release gets the text of its version |
 | `tools/ai_stats.py` | updates the table of the README |
 | `tools/release_notes.py` | takes the text of a version out of the changelog |
@@ -45,6 +46,7 @@ NX Manual Remote is an app for Android and the iPhone that controls Samsung came
 ```bash
 app/build.sh          # app/build/nx-manual-remote.apk
 app/test/test.sh      # a whole session; also takes the options of app/test/fake_camera.py
+zensical build --strict  # the site, in site/; the workflow says which version to install
 ```
 
 Run both after a change. The tests cover `cam/` and `Card.kt` only: nothing tests the other screens, so say so instead of reporting a change there as verified. For the iPhone, look at the screenshots of the workflow.
