@@ -6,15 +6,6 @@ description: How to connect the camera, set the exposure, focus, take photos and
 
 The app only shows what your camera says it can do. If something of this page is missing on your screen, the camera does not offer it: see [Cameras](cameras.md).
 
-- [Connect the camera](#connect-the-camera)
-- [Find your way in the viewfinder](#find-your-way-in-the-viewfinder)
-- [Set the exposure](#set-the-exposure)
-- [Focus](#focus)
-- [Take photos and movies](#take-photos-and-movies)
-- [Copy from the card](#copy-from-the-card)
-- [Put the GPS position in the photos](#put-the-gps-position-in-the-photos)
-- [Options](#options)
-
 ## Connect the camera
 
 On the camera, open the Wi-Fi menu and start one of these modes:
@@ -112,7 +103,7 @@ The camera does not send RAW files. Set the Quality tile to "RAW + JPEG" to get 
 
 ## Copy from the card
 
-<img src="images/copy.png" width="300" alt="Five photos of the card are chosen, with a button to copy them">
+![Five photos of the card are chosen, with a button to copy them](images/copy.png){ width="300" }
 
 Start *MobileLink* on the camera and connect. With a recent camera, you can also tap "Photos" in the viewfinder.
 
