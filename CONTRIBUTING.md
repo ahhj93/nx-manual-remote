@@ -6,7 +6,7 @@ Thanks for helping out! Bug reports, camera and phone test results, and code cha
 
 - **Never add anything taken from an app of Samsung.** That means no APK, no decompiled code, and no layouts, icons, sounds or texts. This includes issues and pull requests.
 - Do not use camera brand logos, or copy another manufacturer's icons or artwork.
-- By contributing, you agree that your work is released under the [MIT license](LICENSE).
+- By contributing, you agree that your work is released under the [MIT license](LICENSE), or under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) for the texts and the pictures of `docs/`.
 
 ## Reporting a bug
 

@@ -1,13 +1,34 @@
 ---
 title: License
-description: NX Manual Remote is free software, under the MIT license.
+description: The documentation is under CC BY 4.0, and the apps under the MIT license.
 ---
 # License
 
-NX Manual Remote is free software, under the MIT license. You may use it, copy it, change it and share it, also in a product you sell, as long as you keep the text below with it.
+- **The documentation** is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **The apps** and the rest of the code are under the MIT license.
 
-## MIT License
+## The documentation
 
+Copyright © 2026 ahhj93. The texts and the pictures of this site, which are those of the `docs/` folder, are under the Creative Commons Attribution 4.0 International license, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [full text](LICENSE.txt).
+
+You may share them and change them, also to sell the result, as long as you:
+
+- name the author, ahhj93, with a link to [this site](index.md)
+- give a link to the license
+- say what you changed
+
+For example:
+
+> From the documentation of [NX Manual Remote](https://ahhj93.github.io/nx-manual-remote/) by ahhj93, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+The icon of the app, and the files that make the site look as it does, are under the MIT license.
+
+## The apps
+
+You may use them, copy them, change them and share them, also in a product you sell, as long as you keep this text with them:
+
+> MIT License
+>
 > Copyright (c) 2026 ahhj93
 >
 > Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -30,4 +51,4 @@ NX Manual Remote is free software, under the MIT license. You may use it, copy i
 
 ## The font
 
-Roboto Condensed is not part of this license. It is Copyright 2015 Google Inc., under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). This site and the app for the iPhone hold a copy of it.
+Roboto Condensed is under neither of them. It is Copyright 2015 Google Inc., under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). This site and the app for the iPhone hold a copy of it.

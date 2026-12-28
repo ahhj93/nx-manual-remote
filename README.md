@@ -93,4 +93,4 @@ The screen of [Aube](https://github.com/ahhj93/aube-camera), a camera app by the
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+The apps and the code: MIT, see [LICENSE](LICENSE). The documentation, which is the texts and the pictures of `docs/`: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), see [its page](docs/license.md).
