@@ -2,6 +2,8 @@
 
 A remote viewfinder with DSLR-style manual controls for Samsung cameras with Wi-Fi, on Android and on the iPhone. It also copies photos from the card of the camera.
 
+**[Guide and help on the site](https://ahhj93.github.io/nx-manual-remote/)**
+
 > [!NOTE]
 > Unofficial project, not affiliated with Samsung or any other camera maker. All trademarks belong to their respective owners.
 
