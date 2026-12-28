@@ -77,7 +77,7 @@ The workflow refreshes this table after each push to `main`. It groups commits b
 | AI co-author | Commits | Lines added | Lines removed |
 | --- | ---: | ---: | ---: |
 | Claude | 22 | 7088 | 357 |
-| Claude Opus 5.6 | 76 | 34087 | 17956 |
+| Claude Opus 5.6 | 77 | 34097 | 17956 |
 | GPT-6 Luna | 2 | 179 | 24 |
 <!-- ai-stats:end -->
 
