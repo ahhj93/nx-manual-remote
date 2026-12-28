@@ -4,7 +4,7 @@
 site_name = "NX Manual Remote"
 site_url = "https://ahhj93.github.io/nx-manual-remote/"
 site_description = "A remote viewfinder with manual controls for Samsung cameras with Wi-Fi, on Android and on the iPhone."
-copyright = 'Unofficial project, not affiliated with Samsung or any other camera maker. All trademarks belong to their respective owners.<br><a href="https://github.com/ahhj93/nx-manual-remote/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/ahhj93/nx-manual-remote/issues">Report a problem</a> · <a href="https://github.com/ahhj93/nx-manual-remote/blob/main/LICENSE">MIT license</a>'
+copyright = 'Copyright © 2026 ahhj93, under the <a href="/nx-manual-remote/license/">MIT license</a>.<br>Unofficial project, not affiliated with Samsung or any other camera maker. All trademarks belong to their respective owners.<br><a href="https://github.com/ahhj93/nx-manual-remote/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/ahhj93/nx-manual-remote/issues">Report a problem</a>'
 repo_url = "https://github.com/ahhj93/nx-manual-remote"
 repo_name = "ahhj93/nx-manual-remote"
 extra_css = ["assets/site.css"]
@@ -15,6 +15,7 @@ nav = [
   { "Cameras" = "cameras.md" },
   { "Help" = "help.md" },
   { "Protocol" = "PROTOCOL.md" },
+  { "License" = "license.md" },
 ]
 
 [project.theme]
