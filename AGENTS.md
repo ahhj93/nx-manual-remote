@@ -32,7 +32,7 @@ NX Manual Remote is an app for Android and the iPhone that controls Samsung came
 | `app/build.sh` | builds the APK |
 | `app/test/` | the fake camera, and a whole session against it |
 | `docs/PROTOCOL.md` | how the cameras talk |
-| `docs/` | the site, made with Zensical: `index.md`, `guide.md`, `install.md`, `cameras.md`, `help.md`, `license.md`, which repeats `LICENSE`. Its texts and pictures are under CC BY 4.0 (`docs/LICENSE.txt`), the code under MIT. `PROTOCOL.md` is one of its pages. Update it with the README when behaviour, requirements or limits change |
+| `docs/` | the site, made with Zensical: `index.md`, `guide.md`, `install.md`, `cameras.md`, `help.md`, `license.md`, which repeats `LICENSE`. Its texts and pictures are under CC BY 4.0 (`LICENSE-docs`), the code under MIT. `PROTOCOL.md` is one of its pages. Update it with the README when behaviour, requirements or limits change |
 | `.github/workflows/app.yml` | tests the app, builds the APK, publishes the releases with both apps |
 | `.github/workflows/ios.yml` | tests the shared code on a Mac, runs the app in the simulator, builds the `.ipa` |
 | `zensical.toml`, `.github/workflows/site.yml` | the settings of the site; builds it, and publishes it from `main` |

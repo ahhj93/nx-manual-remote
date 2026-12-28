@@ -9,7 +9,7 @@ description: The documentation is under CC BY 4.0, and the apps under the MIT li
 
 ## The documentation
 
-Copyright © 2026 ahhj93. The texts and the pictures of this site, which are those of the `docs/` folder, are under the Creative Commons Attribution 4.0 International license, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [full text](LICENSE.txt).
+Copyright © 2026 ahhj93. The texts and the pictures of this site, which are those of the `docs/` folder, are under the Creative Commons Attribution 4.0 International license, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [full text](https://github.com/ahhj93/nx-manual-remote/blob/main/LICENSE-docs).
 
 You may share them and change them, also to sell the result, as long as you:
 
