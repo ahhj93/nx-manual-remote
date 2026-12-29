@@ -42,7 +42,7 @@ The app asks the camera for a sign of life every 20 ms, so that the radio rests 
 - The GPS position only ran in the simulator of Apple, with a fake camera.
 - Version 1.2.1 was tried twice, before its last correction. In the first session, the connection, 6 touch focuses and 3 photos of 6 to 8 MB worked, in 9 to 16 seconds each. The live view was bad for the first 20 seconds, then froze 7 times in two minutes.
 - In that first session the live view also stayed without an image for 21 seconds: the app had opened it again after two freezes, which makes an NX3000 silent. The app started the viewfinder of the camera again by itself. It does not open the live view again for this any more, which was not tried on an iPhone yet.
-- In the second session, of 80 seconds, the live view froze once, for half a second. The search went on during a visit to Settings and found the camera by itself. The app went to the photos on the card in 2 seconds, listed 28 files, copied one of 7 MB in 6 seconds, and the live view was back 3 seconds after "Viewfinder" was tapped.
+- In the second session, of 80 seconds, the live view froze once, for half a second. The search went on during a visit to Settings and found the camera by itself. The app went to the photos on the card in 2 seconds, listed 28 files, copied one of 7 MB in 6 seconds, and the live view was back 3 seconds after "Live" was tapped.
 
 ## Building
 
