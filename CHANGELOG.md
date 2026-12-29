@@ -6,7 +6,7 @@ What changes for the people who use the app, newest version first. The text of a
 
 The Android app was written again in Kotlin, and both apps now share most of their code: the connection, the live view, the copy, the first page and the photos received. On Android, almost nothing changes on the screen.
 
-Tried with a real NX3000 on an iPhone: the connection, the live view, touch focus and the photos. The Android app was only tried in a simulator so far, with a fake camera.
+Tried with a real NX3000 on an iPhone: the search that goes on after Settings, the live view, touch focus, the photos and the copy from the card. The Android app was only tried in a simulator so far, with a fake camera.
 
 ### Fixed
 
@@ -23,7 +23,7 @@ Tried with a real NX3000 on an iPhone: the connection, the live view, touch focu
 ### Known problems
 
 - On an iPhone, the live view can still freeze for a second now and then, when the Wi-Fi loses pieces of it. This is much less than before version 1.2.0. Turning off AirDrop and Bluetooth may help.
-- The copy from the card, the GPS position and the search that goes on after Settings were not tried on a real iPhone yet.
+- The GPS position was not tried on a real iPhone yet.
 - An NX3000 still closes the link during some focuses, and can then stay without images until *Remote Viewfinder* is started again on the camera.
 
 ## 1.2.0
