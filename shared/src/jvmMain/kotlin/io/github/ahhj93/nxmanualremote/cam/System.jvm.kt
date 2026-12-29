@@ -1,5 +1,6 @@
 package io.github.ahhj93.nxmanualremote.cam
 
+import java.io.BufferedInputStream
 import java.io.File
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -66,6 +67,12 @@ internal actual fun connect(host: String, port: Int, connectMs: Int, readMs: Int
         throw e
     }
 }
+
+internal actual fun buffered(from: InputStream): InputStream = BufferedInputStream(from, 65536)
+
+internal actual fun quiet(e: IOException): Boolean = e is SocketTimeoutException
+
+internal actual fun Socket.late(): Long = 0
 
 internal actual fun serve(port: Int): ServerSocket {
     val s = ServerSocket()

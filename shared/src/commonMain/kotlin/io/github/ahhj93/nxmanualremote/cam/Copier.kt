@@ -1,7 +1,6 @@
 package io.github.ahhj93.nxmanualremote.cam
 
 import kotlin.concurrent.Volatile
-import kotlin.jvm.JvmStatic
 
 /**
  * Brings files from the camera to the phone, whoever chose them. It belongs to the
@@ -10,7 +9,6 @@ import kotlin.jvm.JvmStatic
 class Copier(private val host: Host) : Push.Listener {
     interface Host {
         /** Where this file goes. */
-        @Throws(IOException::class)
         fun create(name: String, type: String): File
 
         /** Where the phone was when it took this photo, or null. date: as in Tagger. */
@@ -27,7 +25,6 @@ class Copier(private val host: Host) : Push.Listener {
     interface File {
         fun out(): OutputStream
 
-        @Throws(IOException::class)
         fun done()
 
         fun cancel()
@@ -258,11 +255,9 @@ class Copier(private val host: Host) : Push.Listener {
         }
 
         /** What tells that a file is on the phone already. The copy can have another number at the end of its name. */
-        @JvmStatic
         fun mark(name: String, size: Long): String = name.uppercase().replace(ENDS, "") + "/" + size
 
         /** All that a file on the phone can be the copy of: with a position it is larger, and some cameras do not give the sizes. */
-        @JvmStatic
         fun marks(name: String, size: Long): List<String> = listOf(mark(name, size), mark(name, size - Gps.ADDED), mark(name, -1))
     }
 }

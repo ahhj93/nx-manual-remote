@@ -1,8 +1,6 @@
 package io.github.ahhj93.nxmanualremote.cam
 
 import kotlin.concurrent.Volatile
-import kotlin.jvm.JvmField
-import kotlin.jvm.JvmStatic
 
 /**
  * The first exchange with a camera, the same in all its modes: which mode it is in, whether
@@ -35,7 +33,7 @@ class Contact(internal val host: String, internal val phone: String, internal va
     }
 
     /** Why the camera could not be reached. */
-    class Refused internal constructor(@JvmField val reason: Int, detail: String) : IOException(detail) {
+    class Refused internal constructor(val reason: Int, detail: String) : IOException(detail) {
         companion object {
             const val OTHER_MODE = 1
             const val NOT_ALLOWED = 2
@@ -99,7 +97,6 @@ class Contact(internal val host: String, internal val phone: String, internal va
      * Takes a few seconds, or as long as the owner needs to allow the phone. It is closed
      * when this fails.
      */
-    @Throws(IOException::class)
     fun open(progress: Progress?) {
         try {
             hello(3)
@@ -307,7 +304,6 @@ class Contact(internal val host: String, internal val phone: String, internal va
     }
 
     /** After a change of mode, before anything else. */
-    @Throws(IOException::class)
     fun again(progress: Progress?) {
         if (restarted) {
             arrived = null
@@ -697,8 +693,6 @@ class Contact(internal val host: String, internal val phone: String, internal va
         private val BLANKS = Regex("\\s+")
 
         /** Quick, to know whether a camera is there. Throws when it is not. */
-        @JvmStatic
-        @Throws(IOException::class)
         fun probe(host: String) {
             try {
                 Http.open(host, MODE_PORT, 1000).close()

@@ -1,6 +1,5 @@
 package io.github.ahhj93.nxmanualremote.cam
 
-import kotlin.jvm.JvmStatic
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -151,14 +150,12 @@ class Gps private constructor(private val d: ByteArray, private val little: Bool
         private const val RATIONAL = 5
 
         /** Where a photo says it was taken, or null. */
-        @JvmStatic
         fun of(jpeg: ByteArray): Position? = Exif(jpeg).place()
 
         /**
          * The first len bytes of a photo with the position. null when it has one already, or no
          * room for it.
          */
-        @JvmStatic
         fun tag(jpeg: ByteArray, len: Int, p: Position): ByteArray? {
             if (len < 4 || jpeg[0].toInt() and 0xFF != 0xFF || jpeg[1].toInt() and 0xFF != 0xD8) {
                 return null

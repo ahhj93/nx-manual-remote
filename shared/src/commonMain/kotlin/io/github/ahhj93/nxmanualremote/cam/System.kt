@@ -2,7 +2,7 @@ package io.github.ahhj93.nxmanualremote.cam
 
 /*
  * All that this package needs from the system it runs on, and nothing else. On Android these
- * are the classes of Java, so that the screens there can use them as they are.
+ * are the classes of Java.
  */
 
 expect open class IOException : Exception {
@@ -16,6 +16,9 @@ expect abstract class InputStream() {
 
     /** How many were read, or -1 at the end. */
     open fun read(b: ByteArray, off: Int, len: Int): Int
+
+    /** How many can be read at once without waiting, as far as it is known. */
+    open fun available(): Int
 }
 
 expect abstract class OutputStream() {
@@ -75,6 +78,15 @@ internal expect class Monitor() {
 
 /** Without delay: each request is one small packet. */
 internal expect fun connect(host: String, port: Int, connectMs: Int, readMs: Int): Socket
+
+/** So that it can be read byte by byte. */
+internal expect fun buffered(from: InputStream): InputStream
+
+/** Whether nothing came in time, and the connection is still there. */
+internal expect fun quiet(e: IOException): Boolean
+
+/** How many bytes had to wait for a piece that the Wi-Fi lost, since the beginning. 0 when the system does not tell. */
+internal expect fun Socket.late(): Long
 
 /** port: 0 for any free one. */
 internal expect fun serve(port: Int): ServerSocket

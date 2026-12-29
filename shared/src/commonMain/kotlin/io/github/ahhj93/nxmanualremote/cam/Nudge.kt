@@ -1,6 +1,5 @@
 package io.github.ahhj93.nxmanualremote.cam
 
-import kotlin.jvm.JvmStatic
 
 /**
  * Makes a decoder give an image out at once. The one of Android always keeps two: it only
@@ -128,7 +127,6 @@ class Nudge private constructor(sps: H264.Bits, pps: Int) {
         const val COUNT = 2
 
         /** sps, pps: the headers of the stream, without start code. null when they are too special. */
-        @JvmStatic
         fun of(sps: ByteArray, pps: ByteArray?): Nudge? = try {
             Nudge(H264.Bits(H264.unescape(sps, 1)), if (pps == null) 0 else H264.Bits(H264.unescape(pps, 1)).ue())
         } catch (e: RuntimeException) {

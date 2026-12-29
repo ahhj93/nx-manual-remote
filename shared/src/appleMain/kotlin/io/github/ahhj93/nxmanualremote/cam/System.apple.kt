@@ -117,13 +117,13 @@ actual abstract class InputStream actual constructor() {
         }
         return len
     }
+
+    actual open fun available(): Int = 0
 }
 
 actual abstract class OutputStream actual constructor() {
-    @Throws(IOException::class)
     actual abstract fun write(b: Int)
 
-    @Throws(IOException::class)
     actual open fun write(b: ByteArray, off: Int, len: Int) {
         for (i in off until off + len) {
             write(b[i].toInt())
@@ -461,6 +461,8 @@ actual open class Socket private constructor(private val handle: Handle) {
 
         override fun read(): Int = if (at < end || fill()) kept[at++].toInt() and 0xFF else -1
 
+        override fun available(): Int = end - at
+
         override fun read(b: ByteArray, off: Int, len: Int): Int {
             if (len <= 0) {
                 return 0
@@ -641,6 +643,13 @@ internal actual class Monitor actual constructor() {
 }
 
 internal actual fun connect(host: String, port: Int, connectMs: Int, readMs: Int): Socket = Socket.open(host, port, connectMs, readMs)
+
+/** A socket here already has its buffer. */
+internal actual fun buffered(from: InputStream): InputStream = from
+
+internal actual fun quiet(e: IOException): Boolean = e is Quiet
+
+internal actual fun Socket.late(): Long = traffic()?.late ?: 0
 
 internal actual fun serve(port: Int): ServerSocket = ServerSocket(port)
 

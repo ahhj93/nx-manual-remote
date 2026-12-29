@@ -1,7 +1,6 @@
 package io.github.ahhj93.nxmanualremote.cam
 
 import kotlin.concurrent.Volatile
-import kotlin.jvm.JvmStatic
 
 /** Where this package writes what happens. It knows nothing of the phone, so that it can be tested without. */
 object Log {
@@ -14,11 +13,14 @@ object Log {
         override fun write(line: String) = println(line)
     }
 
-    @JvmStatic
     fun to(s: Sink) {
         sink = s
     }
 
-    @JvmStatic
-    fun d(line: String) = sink.write(line)
+    /** Without the addresses of devices. The one given to the camera instead of that of the phone stays. */
+    private val ADDRESSES = Regex("\\b(?!02:)(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\\b", RegexOption.IGNORE_CASE)
+
+    fun d(line: String) = sink.write(line.replace(ADDRESSES, "(mac)"))
+
+    fun e(what: String, e: Throwable) = d(what + ": " + e.stackTraceToString())
 }

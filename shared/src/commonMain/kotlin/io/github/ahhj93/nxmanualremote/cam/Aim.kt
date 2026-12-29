@@ -1,6 +1,5 @@
 package io.github.ahhj93.nxmanualremote.cam
 
-import kotlin.jvm.JvmStatic
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -23,7 +22,6 @@ object Aim {
      * right and bottom of the photo in the image, from 0 to 1, without its black bars. Then
      * the brightness.
      */
-    @JvmStatic
     fun look(pixels: IntArray, width: Int, height: Int, photo: FloatArray, x: Float, y: Float): IntArray {
         val half = maxOf(1, width * HALF / 100)
         val cx = (x * (width - 1)).roundToInt()

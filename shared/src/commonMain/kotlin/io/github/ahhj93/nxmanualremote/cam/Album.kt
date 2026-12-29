@@ -1,7 +1,6 @@
 package io.github.ahhj93.nxmanualremote.cam
 
 import kotlin.concurrent.Volatile
-import kotlin.jvm.JvmField
 
 /**
  * The photos on the card of a camera in MobileLink mode, which shares them as any UPnP media
@@ -10,12 +9,12 @@ import kotlin.jvm.JvmField
 class Album(private val contact: Contact) {
     class Item internal constructor(
         /** "SAM_0420.JPG" */
-        @JvmField val name: String,
+        val name: String,
         /** "2026-12-24", with the time when the camera gives it, or "". */
-        @JvmField val date: String,
+        val date: String,
         /** Bytes, or -1. */
-        @JvmField val size: Long,
-        @JvmField val type: String,
+        val size: Long,
+        val type: String,
         internal val url: String,
         /** A small image of it, or null. */
         internal val small: String?
@@ -80,7 +79,6 @@ class Album(private val contact: Contact) {
      * Asks the camera for its viewfinder, once it has answered the request before. Takes a
      * while. The contact then goes on without this album; or with it, when this is refused.
      */
-    @Throws(IOException::class)
     fun change() {
         line.hold {
             contact.change(Contact.Mode.VIEWFINDER)
@@ -165,7 +163,6 @@ class Album(private val contact: Contact) {
     // ------------------------------------------------------------------------ files
 
     /** A small JPEG of the photo, or null when the camera has none. */
-    @Throws(IOException::class)
     fun thumbnail(i: Item): ByteArray? {
         val out = Bytes()
         if (i.small != null) {
@@ -191,7 +188,6 @@ class Album(private val contact: Contact) {
     }
 
     /** Copies the whole file. Returns the number of bytes. */
-    @Throws(IOException::class)
     fun copy(i: Item, out: OutputStream, copying: Copying?): Long {
         val t = nanoTime()
         val n = read(i.url, out, Long.MAX_VALUE, copying)

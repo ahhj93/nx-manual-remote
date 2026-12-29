@@ -30,7 +30,6 @@ class AviReader(private val from: InputStream) {
     fun data(): ByteArray = data
 
     /** Reads the next image. Returns its length, or -1 at the end. */
-    @Throws(IOException::class)
     fun next(): Int {
         while (true) {
             if (!fill(head, 0, 8)) {

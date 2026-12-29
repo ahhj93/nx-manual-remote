@@ -6,7 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * A session with app/test/fake_camera.py, on a system without Java. app/test/SessionTest.java
+ * A session with app/test/fake_camera.py, on a system without Java. app/test/SessionTest.kt
  * looks at much more: this one is there for System.kt, which is not the same code elsewhere.
  */
 class SessionTest : Camera.Listener {

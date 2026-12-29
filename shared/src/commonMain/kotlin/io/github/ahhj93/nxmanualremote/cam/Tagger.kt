@@ -12,10 +12,8 @@ class Tagger(private val out: OutputStream, private val places: Places) : Output
     private var head: ByteArray? = ByteArray(Gps.HEAD)
     private var n = 0
 
-    @Throws(IOException::class)
     override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
 
-    @Throws(IOException::class)
     override fun write(b: ByteArray, off: Int, len: Int) {
         var from = off
         var left = len
@@ -35,7 +33,6 @@ class Tagger(private val out: OutputStream, private val places: Places) : Output
     }
 
     /** To be called when the file is complete. */
-    @Throws(IOException::class)
     fun end() {
         val h = head ?: return
         head = null

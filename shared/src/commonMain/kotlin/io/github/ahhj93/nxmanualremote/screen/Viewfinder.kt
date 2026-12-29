@@ -13,8 +13,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Everything over and around the live image: settings, exposure, buttons, messages. The same
- * as FinderView.java of the Android app, which does not use this one yet. Main thread only.
+ * Everything over and around the live image: settings, exposure, buttons, messages. Main
+ * thread only.
  *
  * On its side, the image fills the screen beside the release button, and the settings lie
  * over it. Upright, there is room under the image for everything.

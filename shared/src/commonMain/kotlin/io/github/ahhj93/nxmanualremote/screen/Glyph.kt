@@ -1,6 +1,5 @@
 package io.github.ahhj93.nxmanualremote.screen
 
-import kotlin.jvm.JvmStatic
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -229,7 +228,6 @@ class Glyph private constructor(private val pen: Pen, private val color: Int) {
         private const val MARGIN = 3
 
         /** tag: a letter or a number beside the drawing, may be empty. */
-        @JvmStatic
         fun draw(pen: Pen, icon: Int, tag: String, cx: Float, cy: Float, size: Float, color: Int) {
             val side = (size * (24 + 2 * MARGIN) / 24f).roundToInt()
             if (side <= 0) {

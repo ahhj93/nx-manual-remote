@@ -1,6 +1,5 @@
 package io.github.ahhj93.nxmanualremote.cam
 
-import kotlin.jvm.JvmStatic
 
 /**
  * Looks into the images of an H.264 stream.
@@ -41,7 +40,6 @@ object H264 {
     }
 
     /** The first unit of this kind, without its start code, or null. */
-    @JvmStatic
     fun unit(d: ByteArray, len: Int, kind: Int): ByteArray? {
         var i = start(d, 0, len)
         while (i + 3 < len) {
@@ -55,7 +53,6 @@ object H264 {
     }
 
     /** Whether the image is made from one before it and one after it: it then has to wait. */
-    @JvmStatic
     fun waits(d: ByteArray, len: Int): Boolean {
         var i = start(d, 0, len)
         while (i + 4 < len) {
@@ -74,7 +71,6 @@ object H264 {
      * The image with its header replaced, everywhere it is: the first image of an NX3000 has
      * it twice, and a decoder believes the last one.
      */
-    @JvmStatic
     fun replace(d: ByteArray, len: Int, sps: ByteArray): ByteArray {
         val out = Bytes(len + 2 * sps.size)
         var from = 0
@@ -93,11 +89,9 @@ object H264 {
     }
 
     /** The same header with the promise that no image has to wait. The header itself when it is not understood. */
-    @JvmStatic
     fun live(sps: ByteArray): ByteArray = live(sps, false)
 
     /** roomy: a decoder also takes as much memory as it can, which Nudge needs. */
-    @JvmStatic
     fun live(sps: ByteArray, roomy: Boolean): ByteArray = try {
         rewrite(sps, roomy) ?: sps
     } catch (e: RuntimeException) {

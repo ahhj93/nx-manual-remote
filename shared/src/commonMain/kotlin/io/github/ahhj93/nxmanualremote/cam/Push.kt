@@ -8,7 +8,6 @@ import kotlin.concurrent.Volatile
 class Push(private val contact: Contact) {
     interface Listener {
         /** A file arrives. Returns where to write it. */
-        @Throws(IOException::class)
         fun begin(name: String, size: Long): Target
 
         /** The camera has nothing more to send, or leaves. */
@@ -16,12 +15,10 @@ class Push(private val contact: Contact) {
     }
 
     interface Target {
-        @Throws(IOException::class)
         fun out(): OutputStream
 
         fun received(bytes: Long)
 
-        @Throws(IOException::class)
         fun end(complete: Boolean)
     }
 
@@ -33,7 +30,6 @@ class Push(private val contact: Contact) {
     private var port = -1
 
     /** Takes a moment. Throws when the camera does not accept. */
-    @Throws(IOException::class)
     fun start(l: Listener) {
         listener = l
         val s = serve(PORT)

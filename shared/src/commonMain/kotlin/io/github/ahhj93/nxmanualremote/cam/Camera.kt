@@ -1,7 +1,6 @@
 package io.github.ahhj93.nxmanualremote.cam
 
 import kotlin.concurrent.Volatile
-import kotlin.jvm.JvmStatic
 
 /**
  * A session with a camera in Remote Viewfinder mode. See docs/PROTOCOL.md.
@@ -166,7 +165,6 @@ class Camera private constructor(private val contact: Contact) {
      * while, with the live view closed. The contact then goes on without this session; or
      * with it, when this is refused.
      */
-    @Throws(IOException::class)
     fun change() {
         val turn = Monitor()
         var done = false
@@ -818,8 +816,6 @@ class Camera private constructor(private val contact: Contact) {
         private val COMPACTS = arrayOf("WB", "ST", "DV", "EX", "MV")
 
         /** The contact is closed when this fails. */
-        @JvmStatic
-        @Throws(IOException::class)
         fun connect(contact: Contact): Camera {
             val c = Camera(contact)
             try {

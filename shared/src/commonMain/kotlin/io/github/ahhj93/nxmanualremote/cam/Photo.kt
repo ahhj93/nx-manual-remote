@@ -1,25 +1,19 @@
 package io.github.ahhj93.nxmanualremote.cam
 
-import kotlin.jvm.JvmField
 
 /**
  * A JPEG read from the camera after it was taken.
  *
  * name: "SAM_8842.JPG"
  */
-class Photo private constructor(@JvmField val name: String, @JvmField val data: ByteArray, x: Exif) {
+class Photo private constructor(val name: String, val data: ByteArray, x: Exif) {
     /** Degrees to turn it clockwise. */
-    @JvmField
     val rotation: Int
     /** As the camera writes them, "1/125", "F4.0" and "400", or "" when the photo does not say. */
-    @JvmField
     val shutter: String
-    @JvmField
     val aperture: String
-    @JvmField
     val iso: String
     /** "2026:12:26 15:28:14", by the clock of the camera, or "". */
-    @JvmField
     val date: String
 
     init {

@@ -1,7 +1,5 @@
 package io.github.ahhj93.nxmanualremote.cam
 
-import kotlin.jvm.JvmField
-import kotlin.jvm.JvmStatic
 
 /** One request per connection on a plain socket: the servers of the camera are very simple. */
 object Http {
@@ -9,7 +7,7 @@ object Http {
     private const val MAX = 32 * 1024 * 1024
 
     /** head: status line and headers. */
-    class Reply internal constructor(@JvmField val status: Int, @JvmField val head: String, @JvmField val body: ByteArray) {
+    class Reply internal constructor(val status: Int, val head: String, val body: ByteArray) {
         fun ok(): Boolean = status / 100 == 2
 
         fun header(name: String): String = header(head, name)
@@ -17,8 +15,6 @@ object Http {
         fun text(): String = utf8(body)
     }
 
-    @JvmStatic
-    @Throws(IOException::class)
     fun open(host: String, port: Int, readMs: Int): Socket = connect(host, port, CONNECT_MS, readMs)
 
     /** head: everything before the body, without the empty line. */
@@ -46,8 +42,6 @@ object Http {
     }
 
     /** Lines up to the first empty one, separated by \n. */
-    @JvmStatic
-    @Throws(IOException::class)
     fun readHead(from: InputStream): String {
         val b = StringBuilder()
         while (true) {
@@ -90,7 +84,6 @@ object Http {
         return out.all()
     }
 
-    @JvmStatic
     fun status(head: String): Int {
         val p = head.take(200).cut(' ', '\n')
         return if (p.size > 1 && p[0].startsWith("HTTP/")) p[1].trimmed().toIntOrNull() ?: 0 else 0
@@ -110,7 +103,6 @@ object Http {
         return ""
     }
 
-    @JvmStatic
     fun bytes(s: String): ByteArray = s.encodeToByteArray()
 
     internal fun utf8(b: ByteArray): String = b.decodeToString()

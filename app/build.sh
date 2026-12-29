@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds the app without Gradle. Needs aapt2, javac, dx, zipalign, apksigner and proguard:
-#   apt install aapt dalvik-exchange zipalign apksigner proguard-cli openjdk-17-jdk-headless libandroid-23-java librsvg2-bin zip
+# Builds the app without Gradle. Needs aapt2, dx, zipalign, apksigner and proguard:
+#   apt install aapt dalvik-exchange zipalign apksigner proguard-cli default-jre-headless libandroid-23-java librsvg2-bin zip
 # and the Kotlin compiler: see ../shared/build.sh
 #
 #   ./build.sh [output.apk]
@@ -21,7 +21,7 @@ done
 DX=$(command -v dalvik-exchange || command -v dx)
 
 rm -rf $B/work
-mkdir -p $B/work/res $B/work/gen $B/work/classes "$(dirname "$OUT")"
+mkdir -p $B/work/res "$(dirname "$OUT")"
 
 # icons, drawn from icon.svg
 for s in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
@@ -36,16 +36,12 @@ done
 
 aapt2 compile --dir res -o $B/work/res/values.zip
 aapt2 compile --dir $B/work/icons -o $B/work/res/icons.zip
-aapt2 link -I "$ANDROID" --manifest AndroidManifest.xml --java $B/work/gen --auto-add-overlay \
+aapt2 link -I "$ANDROID" --manifest AndroidManifest.xml --auto-add-overlay \
     -o $B/work/app.apk $B/work/res/values.zip $B/work/res/icons.zip
 
-../shared/build.sh $B/work/shared "$ANDROID"
+../shared/build.sh $B/work/classes "$ANDROID" src
 KOTLIN=$(../shared/build.sh -stdlib)
-find src $B/work/gen -name '*.java' > $B/work/sources
-javac -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath "$ANDROID" -cp "$B/work/shared:$KOTLIN" -d $B/work/classes @$B/work/sources 2>&1 \
-    | grep -v '^Picked\|^Note\|^warning\|^[0-9]* warning' || true
-[ -f $B/work/classes/io/github/ahhj93/nxmanualremote/Home.class ]
-proguard @shrink.pro -injars "$B/work/classes:$B/work/shared(**.class):$KOTLIN(!META-INF/**,**.class)" -outjars $B/work/all.jar \
+proguard @shrink.pro -injars "$B/work/classes(**.class):$KOTLIN(!META-INF/**,**.class)" -outjars $B/work/all.jar \
     -libraryjars "$ANDROID" > $B/work/shrink.txt 2>&1 || { cat $B/work/shrink.txt >&2; exit 1; }
 $DX --dex --min-sdk-version=21 --output=$B/work/classes.dex $B/work/all.jar
 (cd $B/work && zip -q -j app.apk classes.dex)

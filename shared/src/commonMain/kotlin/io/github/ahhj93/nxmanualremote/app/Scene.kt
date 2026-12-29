@@ -1,0 +1,274 @@
+package io.github.ahhj93.nxmanualremote.app
+
+import io.github.ahhj93.nxmanualremote.cam.Camera
+import io.github.ahhj93.nxmanualremote.cam.Setting
+import io.github.ahhj93.nxmanualremote.screen.Area
+import io.github.ahhj93.nxmanualremote.screen.Viewfinder
+import io.github.ahhj93.nxmanualremote.screen.Words.tr
+
+/**
+ * The viewfinder of a connection: what its screen asks for, the live view under it, and the
+ * camera. The phone draws it and tells it what the fingers do. Main thread only.
+ */
+class Scene(private val link: Link, private val camera: Camera, private val device: Device, private val view: View) : Link.Screen, Viewfinder.Host, Stream.Listener {
+    interface View {
+        /** Something of the viewfinder has to be drawn again. */
+        fun redraw()
+
+        /** As in Viewfinder.Host. */
+        fun place(stream: Area, photo: Area, zoom: Float, degrees: Int)
+
+        /** Shows this much of what is in focus over the live view. 0: nothing. */
+        fun peaking(level: Int)
+
+        /** The live view stopped: nothing may stay over it. */
+        fun stopped()
+
+        /** As in Viewfinder.Host. */
+        fun look(x: Float, y: Float, then: (Boolean) -> Unit)
+
+        /** To the last photo on the phone. */
+        fun open(photo: Kept)
+
+        /** A phone without a back key needs a button to leave. */
+        fun hasEnd(): Boolean
+
+        fun click()
+
+        /** strong: for a long press. */
+        fun tick(strong: Boolean)
+    }
+
+    val stream = Stream(camera, this)
+    val finder = Viewfinder(camera, this)
+    private val size = intArrayOf(640, 480)
+    private var closed = false
+    private var started = false
+    private var last: Viewfinder.Review? = null
+    private var ticks = 0
+    private var backAt = -LEAVE_MS.toLong()
+    private var advised = false
+    /** The phone knows where it is. */
+    private val found = { redraw() }
+
+    /** The live view begins. */
+    fun open(display: Stream.Display) {
+        finder.refresh()
+        view.peaking(peaking())
+        stream.start(display)
+        // the last photo of the phone, before there is a new one
+        device.files { all ->
+            val photo = all.firstOrNull { !it.movie }
+            if (photo != null && !closed) {
+                device.thumb(photo) { p ->
+                    if (p != null && last == null && !closed) {
+                        finder.last(p)
+                    }
+                }
+            }
+        }
+        val notice = link.notice()
+        if (notice.isNotEmpty()) {
+            finder.say(notice)
+        }
+    }
+
+    /** It is on the screen. */
+    fun show() {
+        link.show(this)
+        link.whereabouts.watcher = found
+        finder.refresh()
+        listen(++ticks)
+    }
+
+    fun hide() {
+        ticks++
+        if (link.whereabouts.watcher === found) {
+            link.whereabouts.watcher = null
+        }
+        link.hide(this)
+    }
+
+    /** The camera only speaks to the phone for some minutes after it was asked to. */
+    private fun listen(now: Int): Unit = device.later(TICK_MS) {
+        if (now == ticks) {
+            camera.keepListening()
+            listen(now)
+        }
+    }
+
+    fun close() {
+        if (closed) {
+            return
+        }
+        closed = true
+        hide()
+        finder.close()
+        stream.close()
+        view.peaking(0)
+    }
+
+    /** The back key. Whether the camera was left: it has to be asked twice. */
+    fun back(): Boolean {
+        if (finder.back()) {
+            return false
+        }
+        val now = device.now()
+        if (now - backAt > LEAVE_MS) {
+            backAt = now
+            finder.say(tr("Encore une fois pour quitter le viseur", "Once more to leave the viewfinder"))
+            return false
+        }
+        end()
+        return true
+    }
+
+    // ------------------------------------------------------------------- the live view
+
+    override fun live(on: Boolean) = device.onMain {
+        if (!closed) {
+            if (size[0] != stream.width() || size[1] != stream.height()) {
+                size[0] = stream.width()
+                size[1] = stream.height()
+                finder.resized()
+            }
+            if (!on) {
+                view.stopped()
+            }
+            if (on && !started) {
+                started = true
+                camera.settle()
+                link.live()
+                largeStream()
+            }
+            finder.refresh()
+        }
+    }
+
+    override fun stuck() = device.onMain {
+        if (!closed && link.camera === camera && link.step == Link.Step.READY) {
+            if (link.restart()) {
+                stream.close()
+            } else {
+                finder.say(Link.noImage())
+            }
+        }
+    }
+
+    /** Said once, as the person may not want to. */
+    override fun weak() = device.onMain {
+        if (!closed && !advised) {
+            advised = true
+            finder.say(device.advice(), ADVICE_MS)
+        }
+    }
+
+    /** The camera can start with the small stream: the large one is better, unless the small one was chosen. */
+    private fun largeStream() {
+        val wanted = device.text(Option.STREAM) ?: "high"
+        if (wanted in camera.state().values(Setting.STREAM) && camera.value(Setting.STREAM) != wanted) {
+            camera.set(Setting.STREAM, wanted)
+        }
+    }
+
+    // ---------------------------------------------------------------------- the camera
+
+    override fun changed() = finder.refresh()
+
+    override fun reopen() = stream.reopen()
+
+    override fun liveView(allowed: Boolean) = stream.allow(allowed)
+
+    override fun photo(review: Viewfinder.Review) {
+        finder.photo(review)
+        val p = review.picture
+        if (p != null) {
+            last = review
+            finder.last(device.small(p))
+        }
+    }
+
+    override fun coming(review: Viewfinder.Review) = finder.coming(review)
+
+    override fun failed(problem: Camera.Problem) = finder.failed(problem)
+
+    // ------------------------------------------------------------- for the viewfinder
+
+    override fun redraw() = view.redraw()
+
+    override fun later(ms: Int, block: () -> Unit) = device.later(ms, block)
+
+    override fun place(stream: Area, photo: Area, zoom: Float, degrees: Int) = view.place(stream, photo, zoom, degrees)
+
+    override fun streamSize(): IntArray = size
+
+    override fun live(): Boolean = stream.on()
+
+    override fun stats(): String = stream.stats()
+
+    override fun openPhotos() = device.files { all ->
+        val photo = all.firstOrNull { !it.movie }
+        val r = last
+        if (closed) {
+            // too late
+        } else if (photo != null) {
+            view.open(photo)
+        } else if (r != null) {
+            finder.show(r)
+        } else {
+            finder.say(tr("Aucune photo gardée sur le téléphone (tuile Stockage)", "No photo kept on the phone (Storage tile)"))
+        }
+    }
+
+    override fun hasCard(): Boolean = link.switches()
+
+    /** The photos on the card: the camera has to leave its viewfinder. */
+    override fun openCard() {
+        stream.close()
+        link.change()
+    }
+
+    override fun hasEnd(): Boolean = view.hasEnd()
+
+    override fun end() {
+        stream.close()
+        link.quit()
+    }
+
+    override fun peaks(): Boolean = true
+
+    override fun peaking(): Int = device.number(Option.PEAKING)
+
+    override fun peaking(level: Int) {
+        device.number(Option.PEAKING, level)
+        view.peaking(level)
+    }
+
+    /** This phone cannot do it after all. */
+    fun noPeaks() {
+        if (!closed) {
+            peaking(0)
+            finder.say(tr("Le peaking ne marche pas sur ce téléphone", "Focus peaking does not work on this phone"))
+        }
+    }
+
+    override fun look(x: Float, y: Float, then: (Boolean) -> Unit) = view.look(x, y, then)
+
+    override fun fix(): Viewfinder.Fix = link.whereabouts.fix()
+
+    override fun on(option: String): Boolean = device.on(option)
+
+    override fun turn(option: String, on: Boolean) = device.turn(option, on)
+
+    override fun keeps(): Boolean = Link.keeps(camera)
+
+    override fun click() = view.click()
+
+    override fun tick(strong: Boolean) = view.tick(strong)
+
+    private companion object {
+        const val TICK_MS = 10000
+        const val LEAVE_MS = 2500
+        const val ADVICE_MS = 8000
+    }
+}
