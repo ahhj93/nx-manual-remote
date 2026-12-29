@@ -4,6 +4,12 @@ The same viewfinder as on Android, the same dialogue with the camera and the sam
 
 It is younger than the Android app: see [its status](#status).
 
+| Viewfinder in landscape | Touch dial |
+| --- | --- |
+| ![The settings are beside the live image, with the exposure at the bottom](../docs/images/iphone-landscape.png) | ![Shutter speeds on a dial above the exposure bar](../docs/images/iphone-dial.png) |
+
+_Version 1.2.1 in the simulator of Apple, with a fake camera. The landscape is drawn. More pictures are in [the README](../README.md)._
+
 ## Installing
 
 Apple only lets an app outside its store run on an iPhone when the app is signed with an Apple account, and yours will do, even without paying. The file is not signed, so a program on a computer has to do it.

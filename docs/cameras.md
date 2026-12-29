@@ -17,7 +17,7 @@ description: Which Samsung cameras the app should work with, and what was tried 
 With a Samsung NX3000:
 
 - **On Android** (Energizer Power Max P600S, Android 7.1.1), the viewfinder, the photos in RAW + JPEG and the copy from the card work. This was version 1.1.1.
-- **On an iPhone** (iOS 27.3.1), the viewfinder and the photos work, but the image freezes for a second now and then. The copy from the card still has to be tried.
+- **On an iPhone** (iOS 27.3.1), the viewfinder, the photos and the copy from the card work, but the image freezes for a second now and then.
 
 The rest was tried in simulators, against fake cameras. The pages of the apps give the details: [Android](https://github.com/ahhj93/nx-manual-remote/blob/main/app/README.md#status), [iPhone](https://github.com/ahhj93/nx-manual-remote/blob/main/ios/README.md#status).
 

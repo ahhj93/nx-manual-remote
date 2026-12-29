@@ -17,11 +17,15 @@ A remote viewfinder with DSLR-style manual controls for Samsung cameras with Wi-
 | --- | --- |
 | ![The flower in focus is outlined in red, the blurred ones behind it are not](docs/images/landscape-peaking.png) | ![The same flower twice as large, with a small map of the part that is seen](docs/images/landscape-magnifier.png) |
 
-| Viewfinder in portrait | Choices in portrait | Copy from the card | First screen |
+| Android: viewfinder | Choices | Copy from the card | First screen |
 | --- | --- | --- | --- |
 | ![The settings are under the live image](docs/images/portrait.png) | ![White balance choices at the bottom of the screen](docs/images/portrait-choices.png) | ![Five photos of the card are chosen, with a button to copy them](docs/images/copy.png) | ![A button to connect the camera, and the photos already received](docs/images/home.png) |
 
-_The Android app, version 1.1.0, in a simulator with a fake camera. The landscapes and the flowers are drawn. The viewfinder of the iPhone is the same._
+| iPhone: viewfinder | Choices | Copy from the card | First screen |
+| --- | --- | --- | --- |
+| ![The settings are under the live image, as on Android](docs/images/iphone-portrait.png) | ![White balance choices at the bottom of the screen](docs/images/iphone-choices.png) | ![Five photos of the card are chosen, with a button to copy them](docs/images/iphone-copy.png) | ![How to connect the camera, a button to do it, and the photos already received](docs/images/iphone-home.png) |
+
+_Both apps, version 1.2.1, in simulators with a fake camera. The landscapes and the flowers are drawn. The pictures in landscape are from Android; [those of the iPhone](ios/README.md) look nearly the same._
 
 ## What it does
 

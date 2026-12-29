@@ -12,7 +12,7 @@ Live view, speed, aperture, exposure and ISO under your fingers, over the Wi-Fi 
 
 ![Viewfinder in landscape: the settings lie over the live image, with the exposure at the bottom](images/landscape.png)
 
-*All the pictures show the Android app in a simulator, with a fake camera. The landscapes and the flowers are drawn.*
+*Both apps in simulators, with a fake camera: Android in the wide pictures, the iPhone in the tall ones. The landscapes and the flowers are drawn.*
 
 <div class="rows" markdown>
 <div class="row" markdown>
@@ -59,8 +59,8 @@ Choose photos and movies of the card on the phone or on the camera. What was alr
 </div>
 <div class="pair" markdown>
 
-![Five photos of the card are chosen, with a button to copy them](images/copy.png)
-![Viewfinder in portrait: the settings are under the live image](images/portrait.png)
+![Five photos of the card are chosen, with a button to copy them](images/iphone-copy.png)
+![Viewfinder in portrait: the settings are under the live image](images/iphone-portrait.png)
 
 </div>
 </div>
@@ -68,6 +68,6 @@ Choose photos and movies of the card on the phone or on the camera. What was alr
 
 ## Tried with one camera so far
 
-With a real Samsung NX3000, the viewfinder, the photos and the copy work on an Android phone. On an iPhone the viewfinder and the photos work, but the image freezes for a second now and then. The other cameras were only tried as fake ones.
+With a real Samsung NX3000, the viewfinder, the photos and the copy work on an Android phone and on an iPhone. On the iPhone, the image freezes for a second now and then. The other cameras were only tried as fake ones.
 
 [Which cameras, and what was tried](cameras.md)
