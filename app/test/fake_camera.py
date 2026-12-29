@@ -665,7 +665,7 @@ def media(c):
     if A.model == 'NX1000' and not path.endswith('_SM'):
         log('PHOTO', first, '-> 404, only a small copy')
         return c.sendall(b'HTTP/1.1 404 Not Found\r\n\r\n')
-    if (path.endswith('.JPG') or path.endswith('_SM')) and A.photo:
+    if (path.endswith('.JPG') or path.endswith('_SM') and A.model != 'NX3000') and A.photo:
         data = photo()
         size = len(data)
         part = re.search(r'Range: bytes=(\d+)-', q) if A.range else None

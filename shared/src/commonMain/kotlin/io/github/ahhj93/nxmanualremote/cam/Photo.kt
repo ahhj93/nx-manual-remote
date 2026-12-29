@@ -37,6 +37,9 @@ class Photo private constructor(@JvmField val name: String, @JvmField val data: 
 
         /** The small image that its first bytes carry. What it says of itself is that of the photo. */
         fun small(photo: Photo)
+
+        /** The camera makes no small copies. */
+        fun noSmall()
     }
 
     /** Nobody waits for it any more. */
@@ -110,6 +113,9 @@ class Photo private constructor(@JvmField val name: String, @JvmField val data: 
                 val from = s.getInputStream()
                 val head = Http.readHead(from)
                 if (Http.status(head) / 100 != 2) {
+                    if (Http.status(head) == 400 && file != name) {
+                        coming.noSmall()
+                    }
                     throw IOException("$name: HTTP ${Http.status(head)}")
                 }
                 if (had > 0) {

@@ -660,8 +660,11 @@ class Camera private constructor(private val contact: Contact) {
                 }
 
                 override fun small(photo: Photo) = l.coming(photo)
+
+                override fun noSmall() {
+                    noSmall = true
+                }
             })
-            noSmall = noSmall || less && !p.name.endsWith("_SMALL.JPG")
             loading = -1
             l.photo(p)
         } catch (e: Photo.Skipped) {
