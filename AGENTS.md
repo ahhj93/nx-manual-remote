@@ -28,7 +28,7 @@ NX Manual Remote is an app for Android and the iPhone that controls Samsung came
 | `shared/src/commonTest/` | run on a Mac by `ios/test.sh`: a short session, and `Rehearsal.kt`, the app without its pages, which `app/test/test.sh app` runs too |
 | `ios/src/` | the app for the iPhone: Kotlin, with Compose Multiplatform. Built by GitHub on a Mac; [its page](ios/README.md#how-it-is-made) says what each file does |
 | `ios/bundle/` | the description of the app, its icon and its font (Roboto Condensed, Apache 2.0) |
-| `ios/bundle.sh`, `ios/simulator.sh` | makes the unsigned `.ipa`, with the version of `app/AndroidManifest.xml`; runs the app in the simulator with the fake camera and takes screenshots |
+| `ios/bundle.sh`, `ios/simulator.sh` | makes the unsigned `.ipa`, with the version of `app/AndroidManifest.xml`; runs the app in the simulator with the fake camera and takes screenshots. The pictures of the iPhone in the README are made by a run of `ios.yml` with `pictures` |
 | `shared/build.sh` | compiles both; the two scripts below call it |
 | `app/build.sh` | builds the APK |
 | `app/test/` | the fake camera, and a whole session against it |
@@ -39,6 +39,7 @@ NX Manual Remote is an app for Android and the iPhone that controls Samsung came
 | `zensical.toml`, `.github/workflows/site.yml` | the settings of the site; builds it, and publishes it from `main` |
 | `CHANGELOG.md` | what changes for users; the release gets the text of its version |
 | `tools/ai_stats.py` | updates the table of the README |
+| `tools/scenes.py` | draws the landscapes of the pictures of the README, for the fake camera |
 | `tools/release_notes.py` | takes the text of a version out of the changelog |
 | `app/build/` | generated and ignored by git |
 

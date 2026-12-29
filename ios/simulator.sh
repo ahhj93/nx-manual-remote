@@ -1,16 +1,30 @@
 #!/bin/sh
 # Runs the app in the simulator with the fake camera, and takes screenshots: ios/simulator.sh folder/
+# With PICTURES=1 it only takes the pictures of the README, in English and with drawn landscapes.
 # As for ios/test.sh, the Mac has to know 127.0.0.2.
 set -eu
 mkdir -p "$1"
 OUT=$(cd "$1" && pwd)
 cd "$(dirname "$0")"
 B=build/camera
+LANGUAGE=fr
+PLACE=fr_FR
 ID=io.github.ahhj93.nxmanualremote
-../app/test/images.sh $B
+if [ -n "${PICTURES:-}" ]; then
+    B=build/scenes
+    LANGUAGE=en
+    PLACE=en_US
+    python3 ../tools/scenes.py $B
+else
+    ../app/test/images.sh $B
+fi
 ./bundle.sh simulator build/simulator
 PHONE=$(xcrun simctl list devices available | sed -n 's/^ *iPhone.*(\([0-9A-F-]\{36\}\)).*/\1/p' | head -1)
 xcrun simctl list devices available | grep "$PHONE"
+if [ -n "${PICTURES:-}" ]; then # without the photos of the tests
+    xcrun simctl shutdown "$PHONE" || true
+    xcrun simctl erase "$PHONE"
+fi
 xcrun simctl boot "$PHONE" || true
 xcrun simctl bootstatus "$PHONE" -b > /dev/null
 xcrun simctl install "$PHONE" build/simulator/NXManualRemote.app
@@ -40,7 +54,7 @@ session() {
     sleep 2
     ends=$(grep -c '^try: end' "$LOG" || true)
     SIMCTL_CHILD_NXMR_PHONE=127.0.0.1 SIMCTL_CHILD_NXMR_CAMERA=127.0.0.2 SIMCTL_CHILD_NXMR_TRY="$steps;end" SIMCTL_CHILD_NXMR_DONE="$DONE" \
-        xcrun simctl launch --console-pty "$PHONE" $ID -AppleLanguages '(fr)' >> "$LOG" 2>&1 &
+        xcrun simctl launch --console-pty "$PHONE" $ID -AppleLanguages "($LANGUAGE)" -AppleLocale $PLACE >> "$LOG" 2>&1 &
     for i in $(seq 1 900); do
         if [ "$(grep -c '^try: shot' "$LOG" || true)" -gt $taken ]; then
             taken=$((taken + 1))
@@ -57,6 +71,28 @@ session() {
     cat "$OUT/one.log" >> "$CAMERA_LOG"
     rm "$OUT/one.log"
 }
+
+if [ -n "${PICTURES:-}" ]; then
+    xcrun simctl status_bar "$PHONE" override --time 9:41 --batteryState discharging --batteryLevel 100 --wifiBars 3 --cellularMode notSupported
+    session "connect;wait 5000;pick 5;wait 1500;shot card;press;wait 8000;words;finder;wait 7000;tap shutter;wait 8000;focus 42 56;wait 900;shot upright\
+;wait 3000;tap WB;wait 500;shot choices;tap WB;turn landscape;wait 4000;focus 42 56;wait 900;shot side;wait 3000;tap SHUTTER;wait 500;shot dial;tap SHUTTER\
+;turn portrait;wait 2000;tap end;wait 3000;shot home" --mode MobileLink --files 28 --card $B/card --default FileSaveValue=Smartphone+Camera
+    cut -c1-300 "$LOG"
+    for p in "$OUT"/*.png; do
+        case $p in
+            *-side.png | *-dial.png) ffmpeg -v error -y -i "$p" -vf transpose=2,scale=1200:-2 "$p.small.png" ;;
+            *) ffmpeg -v error -y -i "$p" -vf scale=600:-2 "$p.small.png" ;;
+        esac
+        mv "$p.small.png" "$p"
+        if [ -n "${CI:-}" ]; then # in the log too, for who can only read that
+            echo "----- $(basename "$p")"
+            base64 -b 2000 -i "$p"
+            echo "----- end"
+        fi
+    done
+    [ $taken = 6 ]
+    exit
+fi
 
 session "options;option place on;option grid on;wait 1000;shot options;option grid off;shut;connect;wait 6000;shot upright;tap ISO;wait 500;shot dial;tap ISO;tap WB;wait 500;shot choices;tap WB;focus 30 60;wait 3000\
 ;tap shutter;wait 2500;shot photo;turn landscape;wait 4000;peaking 2;wait 1500;shot side;peaking 0;tap magnifier;wait 500;shot larger;tap magnifier;tap magnifier\

@@ -7,7 +7,7 @@ The live view is an H.264 file with one access unit delimiter per image, for exa
     ffmpeg -f lavfi -i testsrc2=s=640x424:r=30 -t 10 -vf pad=640:480:0:28 -c:v libx264 -profile:v main \\
         -tune zerolatency -g 30 -x264-params aud=1:repeat-headers=1 live.h264
 """
-import argparse, os, re, socket, struct, sys, threading, time
+import argparse, glob, os, re, socket, struct, sys, threading, time
 
 p = argparse.ArgumentParser()
 p.add_argument('--host', default='192.168.107.1')
@@ -18,6 +18,7 @@ p.add_argument('--model', default='NX3000', choices=['NX3000', 'NX1000', 'WB250F
                help='the last three have no server on port 7788; the settings of the exposure are only on the first')
 p.add_argument('--mode', default='RVF', choices=['RVF', 'MobileLink', 'SelectivePush', 'AutoShare'])
 p.add_argument('--files', type=int, default=230, help='photos on the card, in MobileLink mode')
+p.add_argument('--card', default='', help='a folder with the photos of the card, instead of the same one again and again: see tools/scenes.py')
 p.add_argument('--default', action='append', default=[], help='DriveValue=Continuous')
 p.add_argument('--zoom', type=int, default=0)
 p.add_argument('--slow', type=float, default=0, help='seconds before the answer to a setting')
@@ -425,12 +426,12 @@ def res(name, kind, more):
 def item(i):
     """A photo in three sizes, or a movie. Some have no small version."""
     day = time.strftime('%Y-%m-%d', time.gmtime(1798200000 - (A.files - i) // 40 * 86400))
-    if i % 23 == 22:
+    if i % 23 == 22 and not CARD:
         name, versions = 'SAM_%04d.MP4' % i, res('ORG_%d.MP4' % i, 'video/mp4:*', ' size="%d"' % len(movie()))
     else:
         name = 'SAM_%04d.JPG' % i
-        versions = res('ORG_%d.JPG' % i, 'image/jpeg:DLNA.ORG_PN=JPEG_LRG;DLNA.ORG_OP=01', ' size="%d" resolution="5472x3648"' % len(photo()))
-        if i % 7:
+        versions = res('ORG_%d.JPG' % i, 'image/jpeg:DLNA.ORG_PN=JPEG_LRG;DLNA.ORG_OP=01', ' size="%d" resolution="5472x3648"' % len(on_card(i)))
+        if i % 7 or CARD:
             versions = (res('SM_%d.JPG' % i, 'image/jpeg:DLNA.ORG_PN=JPEG_SM;DLNA.ORG_CI=1', ' resolution="640x480"') + versions
                         + res('TN_%d.JPG' % i, 'image/jpeg:DLNA.ORG_PN=JPEG_TN;DLNA.ORG_CI=1', ' resolution="160x120"'))
     return ('<item id="I%d" parentID="D" restricted="1"><dc:title>%s</dc:title><dc:date>%s</dc:date><upnp:class>object.item</upnp:class>%s</item>'
@@ -477,6 +478,13 @@ def exif():
 def photo():
     d = open(A.photo, 'rb').read() if A.photo else b'\xff\xd8\xff\xd9'
     return d[:2] + exif() + d[2:]
+
+
+CARD = [open(f, 'rb').read() for f in sorted(glob.glob(A.card + '/*.jpg'))] if A.card else []
+
+
+def on_card(i):
+    return CARD[(A.files - i) % len(CARD)] if CARD else photo()
 
 
 def movie():
@@ -665,7 +673,7 @@ def media(c):
             time.sleep(max(0, t - time.time()))
         return log('LIVE ended after', i)
     if path.startswith('/ORG_') or path.startswith('/SM_') or path.startswith('/TN_'):
-        data = movie() if path.endswith('.MP4') else photo()
+        data = movie() if path.endswith('.MP4') else on_card(int(re.search(r'\d+', path).group()))
         log('FILE', path)
         return c.sendall(('HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n' % len(data)).encode() + data)
     if A.model == 'NX1000' and not path.endswith('_SM'):
