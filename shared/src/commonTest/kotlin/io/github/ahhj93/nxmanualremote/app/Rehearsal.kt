@@ -360,6 +360,24 @@ internal class Rehearsal(private val host: String, private val address: String, 
         quits()
     }
 
+    /**
+     * With --live keep --bursts: the live view has gaps after a photo, which are waited for. To
+     * open it again leaves the camera silent, until its viewfinder is started again.
+     */
+    fun gaps() {
+        connects()
+        shoot()
+        until("a photo", 12000) { wrote("photo: SAM_8843.JPG, ") > 0 && link.camera!!.phase() == Camera.Phase.READY }
+        val shown = ask { pages.shown!! }
+        val before = shown.images
+        until("four gaps", 25000) { wrote("live: nothing for 1") + wrote("live: nothing for 2") >= 4 }
+        check("the live view goes on in the same connection: ${wrote("first image after")}", wrote("first image after") == 1 && shown.images > before + 100)
+        ask { pages.scene!!.stream.reopen() }
+        until("silent, so its viewfinder is started again", 25000) { pages.pages == 2 && wrote("link: no image") == 1 }
+        until("the live view is back", 15000) { (pages.shown?.images ?: 0) > 30 && pages.scene!!.live() }
+        quits()
+    }
+
     /** With --dark --back 6: the camera leaves during a focus, and the app follows it. */
     fun leaves() {
         connects()

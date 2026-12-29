@@ -4,10 +4,13 @@ What changes for the people who use the app, newest version first. The text of a
 
 ## 1.2.1
 
-The Android app was written again in Kotlin, and both apps now share most of their code: the connection, the live view, the copy, the first page and the photos received. On Android, almost nothing changes on the screen. All of it was only tried in simulators so far, with a fake camera.
+The Android app was written again in Kotlin, and both apps now share most of their code: the connection, the live view, the copy, the first page and the photos received. On Android, almost nothing changes on the screen.
+
+Tried with a real NX3000 on an iPhone: the connection, the live view, touch focus and the photos. The Android app was only tried in a simulator so far, with a fake camera.
 
 ### Fixed
 
+- After a photo, the live view could stay without an image for twenty seconds when it had just frozen twice. The app opened it again, which makes an NX3000 silent. It now waits for the image.
 - On an iPhone, the search goes on when you come back from Settings, where you join the Wi-Fi of the camera. You had to tap "Connect" again. When nothing is found, a button opens Settings.
 - On an iPhone, the app starts the viewfinder of the camera again by itself when it connected but no image came, as on Android.
 - On an iPhone, each photo came a little late, as the app first asked for a small copy that some cameras do not make. It now asks once.
@@ -20,7 +23,7 @@ The Android app was written again in Kotlin, and both apps now share most of the
 ### Known problems
 
 - On an iPhone, the live view can still freeze for a second now and then, when the Wi-Fi loses pieces of it. This is much less than before version 1.2.0. Turning off AirDrop and Bluetooth may help.
-- The copy from the card and the GPS position were not tried on a real iPhone yet.
+- The copy from the card, the GPS position and the search that goes on after Settings were not tried on a real iPhone yet.
 - An NX3000 still closes the link during some focuses, and can then stay without images until *Remote Viewfinder* is started again on the camera.
 
 ## 1.2.0

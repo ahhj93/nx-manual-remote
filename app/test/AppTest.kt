@@ -8,7 +8,7 @@ fun main(a: Array<String>) {
         println((if (ok) "ok    " else "FAIL  ") + what)
         failures += if (ok) 0 else 1
     }
-    if ("--back" in a) r.leaves() else r.session()
+    if ("--back" in a) r.leaves() else if ("--bursts" in a) r.gaps() else r.session()
     println(if (failures == 0) "all fine" else "$failures failures")
     exitProcess(if (failures == 0) 0 else 1)
 }

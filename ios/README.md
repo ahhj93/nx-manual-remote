@@ -40,7 +40,9 @@ The app asks the camera for a sign of life every 20 ms, so that the radio rests 
 - The live view still freezes for up to a second now and then: 7 times in 97 seconds in one session of version 1.2.0, never in another of 35 seconds. It was frozen half of the time before. **This is not solved**: the Wi-Fi loses a piece, and the camera takes that long to send it again.
 - A photo of 8 MB arrived in 11 seconds, and was saved in Photos.
 - The copy from the card and the GPS position only ran in the simulator of Apple, with a fake camera.
-- Version 1.2.1 was not tried on an iPhone yet: its connection and its pages now come from the code shared with Android.
+- Version 1.2.1 was tried once, before its last correction. The connection, 6 touch focuses and 3 photos of 6 to 8 MB worked, in 9 to 16 seconds each. The live view was bad for the first 20 seconds, then froze 7 times in two minutes.
+- In that session the live view also stayed without an image for 21 seconds: the app had opened it again after two freezes, which makes an NX3000 silent. The app started the viewfinder of the camera again by itself. It does not open the live view again for this any more, which was not tried on an iPhone yet.
+- The search that goes on after a visit to Settings was not tried on an iPhone yet.
 
 ## Building
 

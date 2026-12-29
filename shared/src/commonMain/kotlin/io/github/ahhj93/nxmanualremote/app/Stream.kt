@@ -29,7 +29,7 @@ class Stream(private val camera: Camera, private val listener: Listener) {
         /** Images are shown, or there have been none for a while. */
         fun live(on: Boolean)
 
-        /** The camera took the connection and never sent an image. */
+        /** The camera took the connection and sends no image. */
         fun stuck()
 
         /** The Wi-Fi keeps losing pieces of the stream. */
@@ -71,6 +71,8 @@ class Stream(private val camera: Camera, private val listener: Listener) {
     @Volatile
     private var shotAt = 0L
     private var started = false
+    /** How many came since the stream was opened. */
+    private var images = 0
     @Volatile
     private var width = 640
     @Volatile
@@ -149,17 +151,16 @@ class Stream(private val camera: Camera, private val listener: Listener) {
 
     private fun loop(d: Display) {
         var failures = 0
-        var ever = false
         while (running) {
             if (!allowed) {
                 sleep(10)
                 continue
             }
             again = false
-            var images = 0
+            images = 0
             val t = nanoTime()
             try {
-                images = play(d)
+                play(d)
             } catch (e: IOException) {
                 if (running && !again) {
                     Log.d("live: $e")
@@ -174,8 +175,7 @@ class Stream(private val camera: Camera, private val listener: Listener) {
                 continue
             }
             failures = if (images > 0) 1 else failures + 1
-            ever = ever || images > 0
-            if (!ever && camera.recent() && nanoTime() - t >= START_MS * MS) {
+            if (images == 0 && camera.recent() && nanoTime() - t >= START_MS * MS) {
                 listener.stuck()
             }
             if (failures > 2) {
@@ -229,8 +229,9 @@ class Stream(private val camera: Camera, private val listener: Listener) {
     }
 
     /**
-     * How the images arrive. After a photo, an NX3000 went on in the same connection, but by
-     * bursts, with gaps of one or two seconds. The stream is then opened again.
+     * How the images arrive. When they stop for a moment, a piece of the stream was lost and the
+     * camera sends it again, which takes it a second or two. To open the stream again instead
+     * leaves an NX3000 silent.
      */
     private inner class Flow(private val s: Socket) {
         /** What waits behind each image. */
@@ -239,13 +240,11 @@ class Stream(private val camera: Camera, private val listener: Listener) {
         private var n = 0
         private var complete = 0
         private var last = 0L
-        private var gaps = 0
-        private var firstGap = 0L
         /** Bytes that waited for a lost piece: until the last gap, and until the last line of the journal. */
         private var late = 0L
         private var written = 0L
-        /** When such pieces were lost. */
-        private val losses = ArrayList<Long>()
+        /** When the images stopped, on a phone that tells of lost pieces. */
+        private val stops = ArrayList<Long>()
 
         fun image(alone: Boolean) {
             complete += if (alone) 1 else 0
@@ -257,12 +256,10 @@ class Stream(private val camera: Camera, private val listener: Listener) {
                 return
             }
             waits[n++ % WINDOW] = ms
-            var lost = false
             if (ms > NOTED_MS) {
-                // whether the images were on their way: then only a piece of them was lost
+                // when nothing waited, the lost piece was the last one of an image
                 val all = s.late()
-                lost = all > late
-                Log.d("live: nothing for $ms ms" + if (lost) ", ${(all - late) / 1024} KB waited for a lost piece" else "")
+                Log.d("live: nothing for $ms ms" + if (all > late) ", ${(all - late) / 1024} KB waited for a lost piece" else "")
                 late = all
             }
             if (n % SHORT == 0) {
@@ -271,25 +268,12 @@ class Stream(private val camera: Camera, private val listener: Listener) {
             if (n % WINDOW == 0) {
                 write()
             }
-            if (ms < GAP_MS) {
-                return
-            }
-            if (lost) {
-                // the camera sends that piece again after a second: to open its stream again would not help
-                losses.add(now)
-                losses.removeAll { now - it > WITHIN_MS * MS }
-                if (losses.size == MANY_LOSSES) {
+            if (ms > STOP_MS && late > 0) {
+                stops.removeAll { now - it > WITHIN_MS * MS }
+                stops.add(now)
+                if (stops.size == MANY_STOPS) {
                     listener.weak()
                 }
-                return
-            }
-            if (gaps == 0 || now - firstGap > WITHIN_MS * MS) {
-                gaps = 0
-                firstGap = now
-            }
-            if (++gaps >= 2 && shotAt > 0 && camera.recent() && camera.phase() == Camera.Phase.READY) {
-                Log.d("live: gaps since the photo, the last one of $ms ms, opened again")
-                again = true
             }
         }
 
@@ -316,15 +300,14 @@ class Stream(private val camera: Camera, private val listener: Listener) {
         }
     }
 
-    /** Returns how many images came before the stream ended. */
-    private fun play(d: Display): Int {
+    /** Until the stream ends. */
+    private fun play(d: Display) {
         val at = camera.stream()
         val t = nanoTime()
         val s = Http.open(at[0], at[1].toInt(), 500)
         socket = s
         started = false
         shotAt = 0
-        var n = 0
         try {
             val ask = Http.bytes("GET ${at[2]} HTTP/1.0\r\nHost: ${at[0]}:${at[1]}\r\n\r\n")
             s.getOutputStream().write(ask, 0, ask.size)
@@ -337,7 +320,7 @@ class Stream(private val camera: Camera, private val listener: Listener) {
             val flow = Flow(s)
             var len = avi.next()
             while (len >= 0 && running && !again) {
-                if (n++ == 0) {
+                if (images++ == 0) {
                     Log.d("live: ${at[2]}, ${avi.codec()} ${avi.width()}x${avi.height()}, first image after ${(nanoTime() - t) / MS} ms, ${units(avi.data(), len)}")
                     size(avi.width(), avi.height())
                     started = true
@@ -346,7 +329,7 @@ class Stream(private val camera: Camera, private val listener: Listener) {
                 flow.image(alone)
                 val skipping = flow.behind.skips()
                 if (flow.behind.take(len, from.available(), alone)) {
-                    d.image(avi.data(), len, n)
+                    d.image(avi.data(), len, images)
                 } else {
                     if (!skipping) {
                         Log.d("live: ${flow.behind.ms()} ms behind, goes on with the newest image")
@@ -355,7 +338,6 @@ class Stream(private val camera: Camera, private val listener: Listener) {
                 }
                 len = avi.next()
             }
-            return n
         } finally {
             socket = null
             s.close()
@@ -366,10 +348,11 @@ class Stream(private val camera: Camera, private val listener: Listener) {
         private const val MS = 1000000L
 
         /**
-         * Silence after which the stream is opened again. The older cameras need time to start
-         * it, and do not like it closed.
+         * Silence after which the stream is opened again. A piece that is lost three times in a
+         * row takes seven seconds to come. The older cameras need time to start the stream, and
+         * do not like it closed.
          */
-        private const val QUIET_MS = 3000
+        private const val QUIET_MS = 8000
         private const val QUIET_OLD_MS = 30000
 
         /** Before the first image. */
@@ -379,10 +362,10 @@ class Stream(private val camera: Camera, private val listener: Listener) {
         private const val WINDOW = 300
         private const val SHORT = 60
         private const val NOTED_MS = 200
-        private const val GAP_MS = 700
+        private const val STOP_MS = 700
         private const val SOON_MS = 1500
         private const val WITHIN_MS = 15000
-        private const val MANY_LOSSES = 4
+        private const val MANY_STOPS = 4
 
         /** The older models send a series of JPEG images. */
         fun jpeg(d: ByteArray, len: Int): Boolean = len > 2 && d[0] == 0xFF.toByte() && d[1] == 0xD8.toByte()

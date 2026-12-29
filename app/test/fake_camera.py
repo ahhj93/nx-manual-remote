@@ -35,7 +35,7 @@ p.add_argument('--switch', default='event', choices=['event', 'restart', 'tell',
                     'tells the new mode as after a hello, says nothing, refuses, says yes and stays, or never comes back')
 p.add_argument('--idle', type=float, default=0, help='seconds before it enters its mode')
 p.add_argument('--silent', action='store_true', help='the live view sends nothing until its quality is chosen')
-p.add_argument('--bursts', action='store_true', help='after a photo, the live view has gaps until it is opened again')
+p.add_argument('--bursts', action='store_true', help='after a photo, the live view has gaps. Opened again, it sends nothing until the viewfinder is started again')
 p.add_argument('--by-hand', choices=['told', 'answered'],
                help='the lens is switched to manual focus after the first focus: says so in an event, or only when it has to focus')
 p.add_argument('--flash', default='', choices=['', 'off', 'moves'],
@@ -105,6 +105,7 @@ PHOTO = [8842]
 GONE = threading.Event()
 # its live view is broken
 STUCK = threading.Event()
+OPENED = threading.Event()
 # it left once already
 LEFT = []
 # the lens is in manual focus
@@ -352,6 +353,7 @@ def switch(wanted):
     time.sleep(1 if A.switch == 'event' else 0.4)
     if wanted == 'RVF':
         STUCK.clear()
+        OPENED.clear()
     if A.switch == 'event':
         A.mode = wanted
         log('NOW', wanted)
@@ -619,6 +621,10 @@ def media(c):
             log('LIVE refused' + (', OPENED DURING A PHOTO' if SHOOTING.is_set() else ''))
             return c.sendall(b'HTTP/1.0 404 Not Found\r\n\r\n')
         log('LIVE', first)
+        if A.bursts and OPENED.is_set():
+            log('LIVE is silent')
+            STUCK.set()
+        OPENED.set()
         c.sendall(b'HTTP/1.1 206 Partial Content\r\nContent-Type: video/avi\r\nConnection: close\r\n\r\n')
         header = (b'RIFF\0\0\0\0AVI LIST\0\0\0\0hdrl' + block(b'avih', struct.pack('<14I', 0, 0, 0, 272, 0, 0, 1, 0, 640, 480, 0, 0, 0, 0))
                   + b'LIST\0\0\0\0strl' + block(b'strh', b'vidsH264' + struct.pack('<12I', 0, 0, 0, 1001, 30000, 0, 0, 1048576, 10000, 921600, 0, 0))
