@@ -20,5 +20,6 @@ run() {
 }
 # before the camera starts, so that it does not wait for the compiler
 gradle --console=plain macosArm64TestBinaries
-run '*Test*'
+run '*.cam.*'
+run '*.app.*'
 run '*SessionTest.session' --mode MobileLink

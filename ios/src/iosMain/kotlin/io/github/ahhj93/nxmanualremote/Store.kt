@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import io.github.ahhj93.nxmanualremote.Phone.onMain
+import io.github.ahhj93.nxmanualremote.app.Kept
 import io.github.ahhj93.nxmanualremote.cam.Copier
 import io.github.ahhj93.nxmanualremote.cam.IOException
 import io.github.ahhj93.nxmanualremote.cam.Log
@@ -105,21 +106,9 @@ internal object Store {
     /** Before the name of what is in the folder of the app. */
     private const val FILE_ID = "file:"
 
-    class Item(
-        /** The one given by Photos, or FILE_ID and its name. */
-        val id: String,
-        val name: String,
-        /** -1 when it is not known. */
-        val size: Long,
-        /** Milliseconds: when it arrived. */
-        val time: Long,
-        val movie: Boolean
-    ) {
+    /** id: the one given by Photos, or FILE_ID and its name. */
+    class Item(id: String, name: String, size: Long, time: Long, movie: Boolean) : Kept(id, name, size, time, movie) {
         val file: Boolean get() = id.startsWith(FILE_ID)
-
-        override fun equals(other: Any?): Boolean = other is Item && other.id == id
-
-        override fun hashCode(): Int = id.hashCode()
     }
 
     /** The newest first. Follows refresh(). */
@@ -272,30 +261,6 @@ internal object Store {
     fun create(name: String, type: String): Copier.File {
         ask()
         return Part(name, type.startsWith("video/"))
-    }
-
-    /** then: whether it is on the phone. On the main thread. */
-    fun save(name: String, jpeg: ByteArray, then: (Boolean) -> Unit) {
-        worker.execute {
-            var kept = false
-            try {
-                val f = create(name, "image/jpeg")
-                try {
-                    f.out().write(jpeg, 0, jpeg.size)
-                    f.done()
-                    kept = true
-                } finally {
-                    if (!kept) {
-                        f.cancel()
-                    }
-                }
-                Log.d("saved: $name")
-            } catch (e: IOException) {
-                Log.d("not saved: $name, ${e.message}")
-            }
-            onMain { then(kept) }
-            refresh()
-        }
     }
 
     private class Part(private val name: String, private val movie: Boolean) : Copier.File {

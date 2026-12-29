@@ -34,7 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import io.github.ahhj93.nxmanualremote.screen.Viewfinder
+import io.github.ahhj93.nxmanualremote.app.Option
 import io.github.ahhj93.nxmanualremote.screen.Words.tr
 import platform.UIKit.UIActivityViewController
 
@@ -46,24 +46,23 @@ internal object Options {
     var problem by mutableStateOf("")
         private set
 
-    fun on(option: String): Boolean = turn >= 0 && Phone.on(option, option == Viewfinder.REVIEW)
+    fun on(option: String): Boolean = turn >= 0 && Phone.on(option)
 
     fun turn(option: String, on: Boolean) {
         Phone.turn(option, on)
         turn++
-        if (option == Locator.PLACE) {
+        if (option == Option.PLACE) {
             problem = ""
-            if (on) {
-                Locator.ask { place(it) }
-            }
+            if (on) Locator.ask { place(it) } else Front.link.locate()
         }
     }
 
     private fun place(access: Locator.Access) {
         if (access == Locator.Access.GIVEN) {
+            Front.link.locate()
             return
         }
-        Phone.turn(Locator.PLACE, false)
+        Phone.turn(Option.PLACE, false)
         turn++
         problem = if (access == Locator.Access.ROUGH) tr("L'app n'a droit qu'à une position approximative : elle ne peut pas aller dans les photos. Active « Position exacte » dans Réglages.",
             "The app may only use an approximate location, which cannot be in the photos. Turn on “Precise Location” in Settings.")
@@ -84,10 +83,9 @@ internal fun OptionsPage() {
         }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp, 4.dp), Arrangement.spacedBy(12.dp)) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(TILE)) {
-                Choice(Viewfinder.REVIEW, tr("Montrer la photo après la prise", "Show the photo after it is taken"), "")
-                Choice(Viewfinder.GRID, tr("Grille des tiers", "Rule of thirds grid"), "")
-                Choice(Locator.PLACE, tr("Position GPS dans les photos", "GPS position in the photos"),
-                    tr("Celle de l'iPhone, pour les photos prises avec l'app. Elle reste dans l'iPhone et dans tes photos.",
+                Choice(Option.REVIEW, "")
+                Choice(Option.GRID, "")
+                Choice(Option.PLACE, tr("Celle de l'iPhone, pour les photos prises avec l'app. Elle reste dans l'iPhone et dans tes photos.",
                         "That of the iPhone, for the photos taken with the app. It stays on the iPhone and in your photos."))
             }
             if (Options.problem.isNotEmpty()) {
@@ -107,12 +105,12 @@ internal fun OptionsPage() {
 }
 
 @Composable
-private fun Choice(option: String, name: String, more: String) {
+private fun Choice(option: String, more: String) {
     val on = Options.on(option)
     Row(Modifier.fillMaxWidth().heightIn(56.dp).clickable(role = Role.Switch) { Options.turn(option, !on) }.padding(16.dp, 10.dp),
             Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-            Label(name, 17)
+            Label(Option.name(option), 17)
             if (more.isNotEmpty()) {
                 Label(more, 13, GREY)
             }

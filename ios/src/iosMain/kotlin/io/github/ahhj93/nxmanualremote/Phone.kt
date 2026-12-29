@@ -2,13 +2,21 @@
 
 package io.github.ahhj93.nxmanualremote
 
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import io.github.ahhj93.nxmanualremote.app.Device
+import io.github.ahhj93.nxmanualremote.app.Kept
+import io.github.ahhj93.nxmanualremote.app.Option
+import io.github.ahhj93.nxmanualremote.cam.Copier
 import io.github.ahhj93.nxmanualremote.cam.Log
 import io.github.ahhj93.nxmanualremote.cam.Monitor
+import io.github.ahhj93.nxmanualremote.cam.Photo
 import io.github.ahhj93.nxmanualremote.cam.text
+import io.github.ahhj93.nxmanualremote.screen.Picture
 import io.github.ahhj93.nxmanualremote.screen.Words
-import kotlin.random.Random
+import io.github.ahhj93.nxmanualremote.screen.Words.tr
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.allocPointerTo
+import kotlinx.cinterop.autoreleasepool
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.pointed
 import kotlinx.cinterop.ptr
@@ -16,6 +24,7 @@ import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.value
+import org.jetbrains.skia.Image
 import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.NSDate
@@ -34,12 +43,16 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.preferredLanguages
+import platform.Foundation.timeIntervalSince1970
 import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationOpenSettingsURLString
 import platform.UIKit.UIDevice
 import platform.UIKit.UIViewController
+import platform.darwin.DISPATCH_TIME_NOW
+import platform.darwin.dispatch_after
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
+import platform.darwin.dispatch_time
 import platform.darwin.freeifaddrs
 import platform.darwin.getifaddrs
 import platform.darwin.ifaddrs
@@ -51,7 +64,7 @@ import platform.posix.rename
 import platform.posix.sockaddr_in
 
 /** What the app asks from the iPhone. */
-internal object Phone {
+internal object Phone : Device {
     /** Before the first text. */
     fun speak() {
         Words.french = (NSLocale.preferredLanguages.firstOrNull() as? String)?.startsWith("fr") == true
@@ -82,23 +95,52 @@ internal object Phone {
     /** The camera makes the network, and takes its first address: 192.168.107.1 for an NX3000. */
     fun camera(phone: String): String = given("NXMR_CAMERA") ?: (phone.substringBeforeLast('.') + ".1")
 
-    /** The name of this phone for the camera, always the same. The real one is not given to apps. */
-    fun id(): String {
-        val options = NSUserDefaults.standardUserDefaults
-        options.stringForKey("id")?.let { return it }
-        val id = "02" + (1..5).joinToString("") { ":" + Random.nextInt(256).toString(16).padStart(2, '0') }
-        options.setObject(id, "id")
-        return id
+    // ----------------------------------------------------------------------- options
+
+    override fun on(option: String): Boolean = NSUserDefaults.standardUserDefaults.let { if (it.objectForKey(option) == null) Option.first(option) else it.boolForKey(option) }
+
+    override fun turn(option: String, on: Boolean) = NSUserDefaults.standardUserDefaults.setBool(on, option)
+
+    override fun number(option: String): Int = NSUserDefaults.standardUserDefaults.integerForKey(option).toInt()
+
+    override fun number(option: String, value: Int) = NSUserDefaults.standardUserDefaults.setInteger(value.toLong(), option)
+
+    override fun text(option: String): String? = NSUserDefaults.standardUserDefaults.stringForKey(option)
+
+    override fun text(option: String, value: String) = NSUserDefaults.standardUserDefaults.setObject(value, option)
+
+    // ------------------------------------------------------------------------ photos
+
+    override fun files(then: (List<Kept>) -> Unit) = Store.refresh { then(Store.items) }
+
+    override fun thumb(photo: Kept, then: (Picture?) -> Unit) = Store.large(photo as Store.Item, BESIDE) { b -> then(b?.let { Bitmap(it) }) }
+
+    override fun where(): String = Store.where()
+
+    override fun create(name: String, type: String): Copier.File = Store.create(name, type)
+
+    /** The screen stays on as long as there is a camera. */
+    override fun busy(on: Boolean) {
     }
 
-    fun on(option: String, otherwise: Boolean): Boolean =
-        if (NSUserDefaults.standardUserDefaults.objectForKey(option) == null) otherwise else NSUserDefaults.standardUserDefaults.boolForKey(option)
+    override fun picture(photo: Photo, coming: Boolean): Picture? = autoreleasepool {
+        image(photo.data)?.let { if (coming) it.turned(photo.rotation) else it }?.bitmap(REVIEW_SIDE, false)?.let { Bitmap(it) }
+    }
 
-    fun turn(option: String, on: Boolean) = NSUserDefaults.standardUserDefaults.setBool(on, option)
+    override fun picture(jpeg: ByteArray): Picture? = Bitmap(Image.makeFromEncoded(jpeg).toComposeImageBitmap())
 
-    fun number(option: String): Int = NSUserDefaults.standardUserDefaults.integerForKey(option).toInt()
+    override fun small(p: Picture): Picture = p
 
-    fun number(option: String, value: Int) = NSUserDefaults.standardUserDefaults.setInteger(value.toLong(), option)
+    override fun wantsSmall(): Boolean = true
+
+    // ------------------------------------------------------------------------- camera
+
+    /** The options tell more. */
+    override fun advice(): String = tr("Image saccadée ? Coupe AirDrop et le Bluetooth", "Choppy image? Turn off AirDrop and Bluetooth")
+
+    override fun linked(on: Boolean) {
+        UIApplication.sharedApplication.idleTimerDisabled = on
+    }
 
     /** A file that comes with the app. */
     fun file(name: String, type: String): ByteArray? {
@@ -137,14 +179,24 @@ internal object Phone {
         NSURL.URLWithString(UIApplicationOpenSettingsURLString)?.let { UIApplication.sharedApplication.openURL(it, emptyMap<Any?, Any>(), null) }
     }
 
-    fun onMain(block: () -> Unit) = dispatch_async(dispatch_get_main_queue(), block)
+    override fun onMain(block: () -> Unit) = dispatch_async(dispatch_get_main_queue(), block)
+
+    override fun later(ms: Int, block: () -> Unit) = dispatch_after(dispatch_time(DISPATCH_TIME_NOW, ms * 1000000L), dispatch_get_main_queue(), block)
+
+    override fun date(): Long = (NSDate().timeIntervalSince1970 * 1000).toLong()
+
+    /** The other clocks of the system stop while the iPhone sleeps. */
+    override fun now(): Long = date()
 
     // ----------------------------------------------------------------------- journal
 
     private const val MAX = 2000000
+
+    /** Enough for a photo as wide as the screen, and to look closer. And for the one beside the release button. */
+    private const val REVIEW_SIDE = 2400
+    private const val BESIDE = 300
     private val lock = Monitor()
     private val clock = NSDateFormatter().apply { dateFormat = "HH:mm:ss.SSS " }
-    private val macs = Regex("\\b(?!02:)(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\\b", RegexOption.IGNORE_CASE)
     private var path = ""
     private var size = 0
 
@@ -163,8 +215,7 @@ internal object Phone {
     }
 
     private fun write(line: String) = lock.hold {
-        // the address given to the camera instead of the one of the phone stays, the others do not
-        val s = clock.stringFromDate(NSDate()) + macs.replace(line, "(mac)") + "\n"
+        val s = clock.stringFromDate(NSDate()) + line + "\n"
         if (given("NXMR_TRY") != null) {
             print(s)
         }

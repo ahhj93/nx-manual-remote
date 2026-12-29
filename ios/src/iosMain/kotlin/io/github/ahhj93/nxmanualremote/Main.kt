@@ -27,7 +27,6 @@ class AppDelegate @OverrideInit constructor() : UIResponder(), UIApplicationDele
     companion object : UIResponderMeta(), UIApplicationDelegateProtocolMeta
 
     private var shown: UIWindow? = null
-    private val link = Link()
 
     override fun window(): UIWindow? = shown
 
@@ -39,17 +38,17 @@ class AppDelegate @OverrideInit constructor() : UIResponder(), UIApplicationDele
         Phone.speak()
         Phone.openJournal()
         val w = UIWindow(frame = UIScreen.mainScreen.bounds)
-        w.rootViewController = ComposeUIViewController { App(link) }
+        w.rootViewController = ComposeUIViewController { App() }
         w.makeKeyAndVisible()
         shown = w
-        Store.refresh()
-        Trial.start(link)
+        Front.start()
+        Trial.start()
         return true
     }
 
-    override fun applicationDidEnterBackground(application: UIApplication) = link.hidden()
+    override fun applicationDidEnterBackground(application: UIApplication) = Front.hide()
 
-    override fun applicationWillEnterForeground(application: UIApplication) = link.shown()
+    override fun applicationWillEnterForeground(application: UIApplication) = Front.show()
 
-    override fun applicationWillTerminate(application: UIApplication) = link.quit("")
+    override fun applicationWillTerminate(application: UIApplication) = Front.link.quit()
 }

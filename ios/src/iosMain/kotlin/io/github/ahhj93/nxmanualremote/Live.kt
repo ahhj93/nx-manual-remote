@@ -3,25 +3,15 @@
 package io.github.ahhj93.nxmanualremote
 
 import io.github.ahhj93.nxmanualremote.Phone.onMain
+import io.github.ahhj93.nxmanualremote.app.Stream
 import io.github.ahhj93.nxmanualremote.cam.Aim
-import io.github.ahhj93.nxmanualremote.cam.AviReader
-import io.github.ahhj93.nxmanualremote.cam.Camera
-import io.github.ahhj93.nxmanualremote.cam.Echo
 import io.github.ahhj93.nxmanualremote.cam.H264
-import io.github.ahhj93.nxmanualremote.cam.Http
-import io.github.ahhj93.nxmanualremote.cam.IOException
-import io.github.ahhj93.nxmanualremote.cam.InputStream
 import io.github.ahhj93.nxmanualremote.cam.Log
 import io.github.ahhj93.nxmanualremote.cam.Monitor
 import io.github.ahhj93.nxmanualremote.cam.Peaks
-import io.github.ahhj93.nxmanualremote.cam.Quiet
-import io.github.ahhj93.nxmanualremote.cam.Socket
 import io.github.ahhj93.nxmanualremote.cam.Worker
-import io.github.ahhj93.nxmanualremote.cam.inThread
 import io.github.ahhj93.nxmanualremote.cam.nanoTime
-import io.github.ahhj93.nxmanualremote.cam.sleep
 import io.github.ahhj93.nxmanualremote.screen.Area
-import io.github.ahhj93.nxmanualremote.screen.Words.tr
 import kotlin.concurrent.Volatile
 import kotlin.math.PI
 import kotlinx.cinterop.BetaInteropApi
@@ -196,129 +186,33 @@ private class Eye {
     }
 }
 
-/**
- * Receives the live view and shows each image as soon as it is there. The rules are those of
- * LivePlayer.java: see docs/PROTOCOL.md for what the camera wants.
- */
-internal class Live(private val camera: Camera, private val told: (Boolean) -> Unit, private val contours: (ByteArray, Int, Int) -> Unit, private val stuck: () -> Unit,
-        /** The Wi-Fi keeps losing pieces of the stream. */
-        private val weak: () -> Unit) {
+/** Shows the images of the live view, each as soon as it is there. */
+internal class Live(private val stream: Stream, private val contours: (ByteArray, Int, Int) -> Unit) : Stream.Display {
     val view = LiveView()
 
-    @Volatile
-    var width = 640
-        private set
-    @Volatile
-    var height = 480
-        private set
-    /** Size and rate. */
-    @Volatile
-    var stats = ""
-        private set
     /** How much is shown of what is in focus. 0: nothing. */
     @Volatile
     var peaking = 0
-
-    @Volatile
-    private var running = true
-    @Volatile
-    private var allowed = true
-    /** The stream has to be opened again. */
-    @Volatile
-    private var again = false
-    @Volatile
-    private var socket: Socket? = null
-    @Volatile
-    private var shotAt = 0L
-    private var started = false
-    private var on = false
     private var format: CMFormatDescriptionRef? = null
 
-    private var echo: Echo? = null
-
-    fun start() {
-        try {
-            echo = Echo(camera.stream()[0]).also { it.start() }
-        } catch (e: IOException) {
-            Log.d("echo: ${e.message}")
+    override fun image(d: ByteArray, len: Int, n: Int) {
+        if (len > 0) {
+            hand(d.copyOf(len))
         }
-        inThread("live", true) { loop() }
-    }
-
-    fun close() {
-        running = false
-        socket?.close()
-        echo?.close()
-    }
-
-    fun reopen() {
-        again = true
-        if (allowed) {
-            socket?.close()
+        if (n % WINDOW == 0) {
+            Log.d("live: shown in ${slowest / 1000000} ms at most")
+            slowest = 0
         }
     }
 
-    /**
-     * No while the camera takes a photo: it may end the stream or only pause it, but a
-     * stream opened or closed by the phone at that moment can block the camera.
-     */
-    fun allow(yes: Boolean) {
-        allowed = yes
-        if (yes) {
-            shotAt = nanoTime()
-            if (again) {
-                socket?.close()
-            }
-        }
+    override fun lost() {
+        skipping = true
     }
 
-    /** Images arrive, or no longer. Two threads say it. */
-    private fun live(yes: Boolean) = lock.hold {
-        if (yes != on && (running || !yes)) {
-            on = yes
-            told(yes)
-        }
+    override fun over() {
     }
 
-    private fun loop() {
-        var failures = 0
-        var ever = false
-        while (running) {
-            if (!allowed) {
-                sleep(10)
-                continue
-            }
-            again = false
-            var images = 0
-            val t = nanoTime()
-            try {
-                images = play()
-            } catch (e: IOException) {
-                if (running && !again) {
-                    Log.d("live: $e")
-                }
-            }
-            if (!running || again || !allowed) {
-                failures = 0
-                continue
-            }
-            failures = if (images > 0) 1 else failures + 1
-            ever = ever || images > 0
-            if (!ever && camera.recent() && nanoTime() - t >= START_MS * 1000000L) {
-                stuck()
-            }
-            if (failures > 2) {
-                live(false)
-            }
-            if (images == 0 && failures % 3 == 1) {
-                camera.wake()
-            }
-            if (failures % 5 == 4) {
-                camera.check() // it may have left
-            }
-            sleep(minOf(1000L, 120L * failures))
-        }
-        live(false)
+    override fun close() {
         worker.execute {
             eye.close()
             format?.let { CFRelease(it) }
@@ -328,136 +222,7 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
         onMain { view.images.flushAndRemoveImage() }
     }
 
-    /** Waits as long as the camera takes a photo, then a moment more for the next image. */
-    private inner class Patient(private val from: InputStream) : InputStream() {
-        private var since = nanoTime()
-
-        private fun <T> wait(read: () -> T): T {
-            while (true) {
-                try {
-                    val got = read()
-                    since = nanoTime()
-                    return got
-                } catch (e: Quiet) {
-                    val patience = if (!camera.recent()) QUIET_OLD_MS else if (started) QUIET_MS else START_MS
-                    if (!running || allowed && nanoTime() - maxOf(since, shotAt) > patience * 1000000L) {
-                        throw e
-                    }
-                }
-            }
-        }
-
-        override fun read(): Int = wait { from.read() }
-
-        override fun read(b: ByteArray, off: Int, len: Int): Int = wait { from.read(b, off, len) }
-    }
-
-    /**
-     * After a photo, an NX3000 went on in the same connection, but by bursts, with gaps of one
-     * or two seconds. The stream is then opened again.
-     */
-    private inner class Flow {
-        private val waits = ArrayList<Int>()
-        private var last = 0L
-        private var gaps = 0
-        private var firstGap = 0L
-
-        private var late = 0L
-        private var lateBefore = 0L
-        /** When a piece of the stream was last lost by the Wi-Fi. */
-        private val losses = ArrayList<Long>()
-
-        fun image(s: Socket) {
-            val now = nanoTime()
-            val ms = ((now - last) / 1000000).toInt()
-            val calm = last > 0 && allowed && (shotAt == 0L || now - shotAt > SOON_MS * 1000000L)
-            last = now
-            if (!calm) {
-                return
-            }
-            waits.add(ms)
-            var lost = false
-            if (ms > NOTED_MS) {
-                // whether the images were on their way: then only a piece of them was lost
-                val t = s.traffic()?.late ?: 0
-                lost = t > late
-                Log.d("live: nothing for $ms ms, ${(t - late) / 1024} KB waited for a lost piece")
-                late = t
-            }
-            if (waits.size == WINDOW) {
-                stats = "${width}x$height, ${(WINDOW * 1000L / maxOf(1, waits.sum()))}" + tr(" images/s", " fps")
-                waits.sort()
-                Log.d("live: received every ${waits[WINDOW / 2]} ms, 95% ${waits[WINDOW * 95 / 100]}, worst ${waits[WINDOW - 1]}, " +
-                    "${((s.traffic()?.late ?: 0) - lateBefore) / 1024} KB waited for a lost piece, shown in ${slowest / 1000000} ms at most")
-                lateBefore = s.traffic()?.late ?: 0
-                late = lateBefore
-                slowest = 0
-                waits.clear()
-            }
-            if (ms < GAP_MS) {
-                return
-            }
-            if (lost) {
-                // the camera sends that piece again after a second: to open its stream again would not help
-                losses.add(now)
-                losses.removeAll { now - it > WITHIN_MS * 1000000L }
-                if (losses.size == MANY_LOSSES) {
-                    weak()
-                }
-                return
-            }
-            if (gaps == 0 || now - firstGap > WITHIN_MS * 1000000L) {
-                gaps = 0
-                firstGap = now
-            }
-            if (++gaps >= 2 && shotAt > 0 && camera.recent() && camera.phase() == Camera.Phase.READY) {
-                Log.d("live: gaps since the photo, the last one of $ms ms, opened again")
-                again = true
-            }
-        }
-    }
-
-    /** How many images came before the stream ended. */
-    private fun play(): Int {
-        val at = camera.stream()
-        val t = nanoTime()
-        val s = Http.open(at[0], at[1].toInt(), 500)
-        socket = s
-        started = false
-        shotAt = 0
-        var n = 0
-        try {
-            val ask = Http.bytes("GET ${at[2]} HTTP/1.0\r\nHost: ${at[0]}:${at[1]}\r\n\r\n")
-            s.getOutputStream().write(ask, 0, ask.size)
-            val from = Patient(s.getInputStream())
-            val head = Http.readHead(from)
-            if (Http.status(head) / 100 != 2) {
-                throw IOException("${at[2]}: HTTP ${Http.status(head)}")
-            }
-            val avi = AviReader(from)
-            val flow = Flow()
-            var len = avi.next()
-            while (len >= 0 && running && !again) {
-                if (n++ == 0) {
-                    Log.d("live: ${at[2]}, ${avi.codec()} ${avi.width()}x${avi.height()}, first image after ${(nanoTime() - t) / 1000000} ms")
-                    started = true
-                    if (avi.width() > 0 && avi.height() > 0) {
-                        width = avi.width()
-                        height = avi.height()
-                    }
-                }
-                flow.image(s)
-                if (len > 0) {
-                    hand(avi.data().copyOf(len))
-                }
-                len = avi.next()
-            }
-            return n
-        } finally {
-            socket = null
-            s.close()
-        }
-    }
+    override fun delay(): Int = -1
 
     // ------------------------------------------------------------------------ images
 
@@ -472,7 +237,7 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
 
     private fun hand(d: ByteArray) {
         // too many wait: goes on with the next one that needs no other
-        skipping = (skipping || lock.hold { waiting } > MANY) && H264.unit(d, d.size, H264.SPS) == null
+        skipping = (skipping || lock.hold { waiting } > MANY) && !Stream.jpeg(d, d.size) && H264.unit(d, d.size, H264.SPS) == null
         if (skipping) {
             return
         }
@@ -482,14 +247,14 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
             val shown = show(d, d.size)
             slowest = maxOf(slowest, nanoTime() - t)
             lock.hold { waiting-- }
-            if (shown && running) {
-                live(true)
+            if (shown && stream.running()) {
+                stream.shown()
             }
         }
     }
 
     private fun show(d: ByteArray, len: Int): Boolean {
-        if (len > 2 && d[0] == 0xFF.toByte() && d[1] == 0xD8.toByte()) {
+        if (Stream.jpeg(d, len)) {
             val image = d.usePinned { UIImage(data = NSData.create(bytes = it.addressOf(0), length = len.convert())) }
             onMain { view.images.contents = image.CGImage }
             return true
@@ -552,7 +317,7 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
     fun look(x: Float, y: Float, photo: FloatArray, then: (Boolean) -> Unit) {
         val l = Look(x, y, photo, then)
         look = l
-        Link.after(LOOK_MS) { answer(l, false) }
+        Phone.later(LOOK_MS) { answer(l, false) }
     }
 
     private fun answer(l: Look, poor: Boolean) {
@@ -620,15 +385,7 @@ internal class Live(private val camera: Camera, private val told: (Boolean) -> U
     }
 
     companion object {
-        private const val QUIET_MS = 3000
-        private const val QUIET_OLD_MS = 30000
-        private const val START_MS = 5000
         private const val WINDOW = 300
-        private const val GAP_MS = 700
-        private const val MANY_LOSSES = 4
-        private const val NOTED_MS = 200
-        private const val SOON_MS = 1500
-        private const val WITHIN_MS = 15000
         private const val LOOK_MS = 400
         private const val MANY = 45
         private const val PEAKING_MS = 50

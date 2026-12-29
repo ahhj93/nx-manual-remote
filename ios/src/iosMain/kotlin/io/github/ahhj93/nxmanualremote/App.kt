@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
+import io.github.ahhj93.nxmanualremote.app.Panel
 import io.github.ahhj93.nxmanualremote.screen.Colors
 import io.github.ahhj93.nxmanualremote.screen.Viewfinder
 import io.github.ahhj93.nxmanualremote.screen.Words.tr
@@ -58,18 +59,17 @@ internal val ORANGE = Color(Colors.ORANGE)
 internal val PRESSED = Color(Colors.PRESSED)
 
 @Composable
-internal fun App(link: Link) {
-    val screen = link.screen
-    val live = link.live
-    val transfer = link.transfer
-    if (screen != null && live != null) {
-        Finder(screen, live)
-    } else if (transfer != null && link.step == Link.Step.READY) {
-        TransferPage(transfer)
+internal fun App() {
+    val screen = Front.screen
+    val card = Front.card
+    if (screen != null) {
+        Finder(screen)
+    } else if (card != null) {
+        TransferPage(card)
     } else {
-        Home(link)
+        Home()
     }
-    Viewer.first?.let { ViewerPage(it) }
+    Viewer.page?.let { ViewerPage(it) }
     if (Options.open) {
         OptionsPage()
     }
@@ -80,11 +80,11 @@ internal fun App(link: Link) {
 /** The live view, and the shared screen over and around it. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Finder(screen: Screen, live: Live) {
+private fun Finder(screen: Screen) {
     val density = LocalDensity.current.density
     Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.safeDrawing).onSizeChanged { screen.finder.size(it.width, it.height, density) }) {
         screen.photo?.let { at ->
-            UIKitView(factory = { live.view }, modifier = Modifier.offset { IntOffset(at.left.roundToInt(), at.top.roundToInt()) }.size((at.width / density).dp, (at.height / density).dp),
+            UIKitView(factory = { screen.live.view }, modifier = Modifier.offset { IntOffset(at.left.roundToInt(), at.top.roundToInt()) }.size((at.width / density).dp, (at.height / density).dp),
                 properties = UIKitInteropProperties(interactionMode = null, isNativeAccessibilityEnabled = false))
         }
         Canvas(Modifier.fillMaxSize().pointerInput(screen) { fingers(screen.finder) }) {
@@ -166,59 +166,33 @@ internal fun Button(s: String, main: Boolean, touched: () -> Unit) {
 
 /** The camera, then the photos received. */
 @Composable
-private fun Home(link: Link) {
+private fun Home() {
     Column(Modifier.fillMaxSize().background(PAGE).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Label("NX Manual Remote", 21, bold = true, lines = 1, modifier = Modifier.weight(1f))
+            Label(Panel.APP, 21, bold = true, lines = 1, modifier = Modifier.weight(1f))
             Action("Options") { Options.open = true }
         }
-        Grid(Store.items, { i -> Phone.day(i.time) }, { Panel(link) }, { Foot() }, Modifier.fillMaxSize()) { i, side ->
-            Cell(photos, i, i.name, i.movie, false, false, side) { Viewer.open(i) }
+        Grid(Store.items, { i -> Phone.day(i.time) }, { Camera() }, { Foot() }, Modifier.fillMaxSize()) { i, side ->
+            Thumb(photos, i, i.name, i.movie, false, false, side) { Viewer.open(i) }
         }
     }
 }
 
 /** The small images of the first page. They stay while the camera is used. */
-private val photos by lazy { Thumbs { Store.small(it as Store.Item, 240) } }
+private val photos by lazy { thumbs { i -> Store.small(i as Store.Item, 240)?.let { Bitmap(it) } } }
 
+/** What there is to say of the camera, and to do with it. */
 @Composable
-private fun Panel(link: Link) {
+private fun Camera() {
+    Front.turn // everything here is read again when this changes
+    val panel = Panel.of(Front.link, Front)
     Column(Modifier.fillMaxWidth().padding(12.dp, 4.dp, 12.dp, 8.dp).clip(RoundedCornerShape(10.dp)).background(TILE).padding(16.dp), Arrangement.spacedBy(12.dp)) {
-        val busy = link.step != Link.Step.NONE
-        Label(when (link.step) {
-            Link.Step.NONE -> tr("Relier l'appareil photo", "Connect the camera")
-            Link.Step.SEARCH, Link.Step.DOUBT -> tr("Recherche de l'appareil photo…", "Looking for the camera…")
-            Link.Step.CONTACT -> tr("Contact avec l'appareil photo…", "Contacting the camera…")
-            Link.Step.PERMISSION -> tr("Accepte sur l'appareil photo", "Accept on the camera")
-            Link.Step.AWAY -> tr("L'appareil photo a fermé la liaison", "The camera closed the link")
-            Link.Step.CHANGING, Link.Step.READY -> if (link.toCard) tr("Ouverture des photos de la carte…", "Opening the photos on the card…") else tr("Ouverture du viseur…", "Opening the viewfinder…")
-        }, 19, bold = true)
-        if (link.step == Link.Step.NONE && link.reason.isNotEmpty()) {
-            Label(link.reason, 15, ORANGE)
+        Label(panel.title, 19, bold = true)
+        if (panel.body.isNotEmpty()) {
+            Label(panel.body, 15, if (panel.problem) ORANGE else GREY)
         }
-        val body = when (link.step) {
-            Link.Step.NONE, Link.Step.SEARCH -> tr("1. Sur l'appareil photo, ouvre le Wi-Fi, puis « Remote Viewfinder » pour le piloter ou « MobileLink » pour copier ses photos.\n" +
-                    "2. Sur l'iPhone, dans Réglages > Wi-Fi, rejoins le réseau de l'appareil photo.\n" +
-                    "3. Reviens ici et appuie sur Connecter. Si l'iPhone demande l'accès au réseau local, accepte.",
-                    "1. On the camera, open Wi-Fi, then “Remote Viewfinder” to control it or “MobileLink” to copy its photos.\n" +
-                    "2. On the iPhone, in Settings > Wi-Fi, join the network of the camera.\n" +
-                    "3. Come back here and tap Connect. If the iPhone asks for the local network, allow it.")
-            Link.Step.DOUBT -> tr("Rien trouvé pour l'instant. L'iPhone est-il bien sur le Wi-Fi de l'appareil photo ? Tu peux le changer maintenant, je continue de chercher.",
-                    "Nothing found yet. Is the iPhone on the Wi-Fi of the camera? You can change it now, the search goes on.")
-            Link.Step.PERMISSION -> tr("Son écran demande s'il faut autoriser ce téléphone.", "Its screen asks whether to allow this phone.")
-            Link.Step.AWAY -> tr("Relance « Remote Viewfinder » dessus : je me reconnecte dès qu'il est prêt, avec tes réglages.\n" +
-                    "Si l'iPhone a changé de Wi-Fi, rejoins celui de l'appareil photo.",
-                    "Start “Remote Viewfinder” on it again: the app connects as soon as it is ready, with your settings.\n" +
-                    "If the iPhone changed its Wi-Fi, join the one of the camera.")
-            else -> ""
-        }
-        if (body.isNotEmpty()) {
-            Label(body, 15, GREY)
-        }
-        if (busy) {
-            Button(tr("Annuler", "Cancel"), false) { link.quit("") }
-        } else {
-            Button(tr("Connecter", "Connect"), true) { link.connect() }
+        for (b in panel.buttons) {
+            Button(b.text, b.main, b.act)
         }
     }
 }
@@ -231,10 +205,8 @@ private fun Foot() {
                     "The app may not use Photos: the photos it receives go to the Files app, On My iPhone > NX Remote."), 15, GREY)
             Button(tr("Autoriser l'accès à Photos", "Allow it to use Photos"), false) { Phone.settings() }
         } else if (Store.items.isEmpty()) {
-            Label(tr("Tes photos arrivent ici et dans l'app Photos : celles que tu copies, et celles que tu prends si la tuile Stockage est sur « Téléphone et appareil photo ».",
-                    "Your photos arrive here and in the Photos app: those you copy, and those you take when the Storage tile is on “Phone and camera”."), 15, GREY)
+            Label(Panel.empty(tr(" et dans l'app Photos", " and in the Photos app")), 15, GREY)
         }
-        Label("NX Manual Remote $VERSION\n" + tr("Projet libre, sans lien avec Samsung.",
-                "Free project, not affiliated with Samsung."), 12, DIM, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Label(Panel.foot(VERSION), 12, DIM, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }

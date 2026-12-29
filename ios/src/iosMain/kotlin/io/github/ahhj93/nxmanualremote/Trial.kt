@@ -14,21 +14,21 @@ import platform.UIKit.UIWindowSceneGeometryPreferencesIOS
  * After "shot" it waits until the screenshot is there: see NXMR_DONE.
  */
 internal object Trial {
-    fun start(link: Link) {
+    fun start() {
         val steps = Phone.given("NXMR_TRY") ?: return
         println("try: letters ${Paper.check()}")
-        next(link, steps.split(";").map { it.trim() }.filter { it.isNotEmpty() })
+        next(steps.split(";").map { it.trim() }.filter { it.isNotEmpty() })
     }
 
-    private fun next(link: Link, steps: List<String>) {
+    private fun next(steps: List<String>) {
         if (steps.isEmpty()) {
             return
         }
         val words = steps[0].split(" ", limit = 3)
-        val finder = link.screen?.finder
+        val finder = Front.screen?.finder
         var wait = 0
         when (words[0]) {
-            "connect" -> link.connect()
+            "connect" -> Front.link.connect()
             "wait" -> wait = words[1].toInt()
             // a setting, an option or a button of the viewfinder; or a place in the image, in percent
             "tap" -> finder?.let { f ->
@@ -37,24 +37,24 @@ internal object Trial {
                     println("try: no ${words[1]}")
                 } else {
                     f.touch(Viewfinder.Touch.DOWN, at)
-                    Link.after(80) { f.touch(Viewfinder.Touch.UP, at) }
+                    Phone.later(80) { f.touch(Viewfinder.Touch.UP, at) }
                     wait = 160
                 }
             }
             "focus" -> finder?.let { f ->
-                val a = link.screen!!.photo!!
+                val a = Front.screen!!.photo!!
                 val at = floatArrayOf(a.left + a.width * words[1].toInt() / 100, a.top + a.height * words[2].toInt() / 100)
                 f.touch(Viewfinder.Touch.DOWN, at)
                 f.touch(Viewfinder.Touch.UP, at)
             }
-            "peaking" -> link.screen?.peaking(words[1].toInt())
+            "peaking" -> Front.screen?.focus(words[1].toInt())
             // on the page of the card: the first photos, those that are not here yet, then what its button does
-            "pick" -> link.transfer?.card?.let { c -> c.items.take(words[1].toInt()).forEach { c.touch(it) } }
-            "new" -> link.transfer?.card?.pick(false)
-            "press" -> link.transfer?.card?.press()
-            "words" -> println("try: " + (link.transfer?.card?.let { "${it.body()} | ${it.status()} | ${it.button()}" } ?: "no card") +
+            "pick" -> Front.card?.card?.let { c -> c.items.take(words[1].toInt()).forEach { c.touch(it) } }
+            "new" -> Front.card?.card?.pick(false)
+            "press" -> Front.card?.card?.press()
+            "words" -> println("try: " + (Front.card?.card?.let { "${it.body()} | ${it.status()} | ${it.button()}" } ?: "no card") +
                 " | on the phone: ${Store.items.map { it.name + if (it.file) " in Files" else "" }}")
-            "finder" -> link.transfer?.finder()
+            "finder" -> Front.card?.finder()
             "look" -> Store.items.filter { !it.movie }.getOrNull(words[1].toInt())?.let { Viewer.open(it) }
             "options" -> Options.open = true
             "option" -> Options.turn(words[1], words[2] == "on")
@@ -64,13 +64,13 @@ internal object Trial {
             }
             "turn" -> (UIApplication.sharedApplication.connectedScenes.firstOrNull() as? UIWindowScene)?.requestGeometryUpdateWithPreferences(
                 UIWindowSceneGeometryPreferencesIOS(if (words[1] == "landscape") UIInterfaceOrientationMaskLandscapeRight else UIInterfaceOrientationMaskPortrait), null)
-            "quit" -> link.quit("")
+            "quit" -> Front.link.quit()
         }
         println("try: ${steps[0]}${if (finder == null) " (no viewfinder)" else ""}")
         if (words[0] == "shot") {
-            shot(words[1], 0) { next(link, steps.drop(1)) }
+            shot(words[1], 0) { next(steps.drop(1)) }
         } else {
-            Link.after(maxOf(wait, 50)) { next(link, steps.drop(1)) }
+            Phone.later(maxOf(wait, 50)) { next(steps.drop(1)) }
         }
     }
 
@@ -78,7 +78,7 @@ internal object Trial {
         if (turn > 400 || NSFileManager.defaultManager.fileExistsAtPath("${Phone.given("NXMR_DONE")}/$name")) {
             then()
         } else {
-            Link.after(200) { shot(name, turn + 1, then) }
+            Phone.later(200) { shot(name, turn + 1, then) }
         }
     }
 }
