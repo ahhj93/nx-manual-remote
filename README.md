@@ -5,8 +5,8 @@
 [![Latest release](https://img.shields.io/github/v/release/ahhj93/nx-manual-remote?label=release&color=F08A1D)](https://github.com/ahhj93/nx-manual-remote/releases/latest)
 [![Android build](https://img.shields.io/github/actions/workflow/status/ahhj93/nx-manual-remote/app.yml?branch=main&label=Android%20build)](https://github.com/ahhj93/nx-manual-remote/actions/workflows/app.yml)
 [![iPhone build](https://img.shields.io/github/actions/workflow/status/ahhj93/nx-manual-remote/ios.yml?branch=main&label=iPhone%20build)](https://github.com/ahhj93/nx-manual-remote/actions/workflows/ios.yml)
-[![Android 5 or later](https://img.shields.io/badge/Android-5%2B-555)](app/README.md)
-[![iOS 16 or later](https://img.shields.io/badge/iOS-16%2B-555)](ios/README.md)
+[![Android 5 or later](https://img.shields.io/badge/Android-5%2B-F08A1D)](app/README.md)
+[![iOS 16 or later](https://img.shields.io/badge/iOS-16%2B-F08A1D)](ios/README.md)
 [![MIT license](https://img.shields.io/github/license/ahhj93/nx-manual-remote)](LICENSE)
 
 A remote viewfinder with DSLR-style manual controls for Samsung cameras with Wi-Fi, on Android and on the iPhone. It also copies photos from the card of the camera.
