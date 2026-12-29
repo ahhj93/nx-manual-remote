@@ -51,8 +51,8 @@ On an **iPhone**, with iOS 16 or later, `nx-manual-remote-unsigned.ipa` from the
 
 | Phone | System | Camera | Result |
 | --- | --- | --- | --- |
-| Energizer Power Max P600S | Android 7.1.1 | Samsung NX3000 | The viewfinder and the photos in RAW + JPEG work (version 1.2.0), and so does the copy from the card (version 1.1.1) |
-| iPhone | iOS 27.3.1 | Samsung NX3000 | The viewfinder works, with an image that freezes for a second now and then, and the photos arrive (version 1.2.0). The copy from the card still has to be tried: [details](ios/README.md#status) |
+| Energizer Power Max P600S | Android 7.1.1 | Samsung NX3000 | The viewfinder, the photos in RAW + JPEG and the copy from the card work (version 1.2.1) |
+| iPhone | iOS 27.3.1 | Samsung NX3000 | The viewfinder works, with an image that freezes for a second now and then, and so do the photos and the copy from the card (version 1.2.1): [details](ios/README.md#status) |
 
 No other camera was tried for real yet: [details](app/README.md#status). Reports are welcome in the issues, also when everything works.
 

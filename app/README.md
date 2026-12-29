@@ -51,7 +51,7 @@ New in version 1.1.0, on the same phone and camera:
 
 New in version 1.2.0, on the same phone and camera: the viewfinder that comes from the code shared with the iPhone works, at 30 images per second, with touch focus. Two photos of 8 MB in RAW + JPEG arrived in 9 seconds each, with their small image at once, and were saved with their position.
 
-Version 1.2.1 was not tried on a phone yet: the rest of the app was written again in Kotlin, most of it shared with the iPhone. In the simulator, it looks and behaves the same as before.
+Version 1.2.1, where the rest of the app was written again in Kotlin, was tried once on the same phone and camera, for 80 seconds. The connection, the live view, the focus before a photo, the mode and two photos of 8 MB worked, in 9 and 10 seconds. The first was saved with its position, and the second only shown, as chosen. A file of 8 MB was copied from the card in 6 seconds. The live view froze twice for a second. The camera closed the link right after the copy; whether its owner turned it off is not known. Touch focus and the way back to the viewfinder were not tried in this version.
 
 The rest was tried in a home-made simulator, against fake cameras that follow the notes: an NX3000, an NX1000 and a WB250F, and an NX300 for the copy. What an old camera really does is the least certain. Reports are welcome in the issues, with the journal of the app.
 
