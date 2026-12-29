@@ -1,6 +1,6 @@
 # The app for the iPhone
 
-The same viewfinder as on Android, and the same dialogue with the camera: both are in [shared/](../shared). What is only here is what an iPhone does its own way: the live view, the photos, the position, the other pages.
+The same viewfinder as on Android, the same dialogue with the camera and the same connection: they are in [shared/](../shared). What is only here is what an iPhone does its own way: how the images are shown, the photos, the position, and what the pages look like.
 
 It is younger than the Android app: see [its status](#status).
 
@@ -18,7 +18,7 @@ With a free account, Apple makes the app stop after 7 days: install it again ove
 
 1. On the camera, start *Remote Viewfinder* or *MobileLink* in the Wi-Fi menu.
 2. On the iPhone, join its network in Settings > Wi-Fi. An app needs a permission of Apple to do that itself.
-3. In the app, tap "Connect", and allow the local network when the iPhone asks.
+3. In the app, tap "Connect", and allow the local network when the iPhone asks. When you go to Settings during the search, it goes on when you come back.
 
 - The photos go to the Photos app, in an album named NX Manual Remote. This needs full access to Photos. What Photos does not take goes to the Files app, On My iPhone > NX Remote.
 - The volume keys do not release the shutter: an iPhone keeps them for itself.
@@ -35,11 +35,12 @@ The app asks the camera for a sign of life every 20 ms, so that the radio rests 
 
 ## Status
 
-**Tried by one user**, with an iPhone on iOS 27.3.1 and a Samsung NX3000: the connection, the live view, touch focus and taking a photo work.
+**Tried by one user**, with an iPhone on iOS 27.3.1 and a Samsung NX3000: the connection, the live view, touch focus and the photos work.
 
-- The live view starts smooth, then often freezes for about a second again and again: after 8 seconds in one session, after 40 in another. **This is not solved.** What version 1.2.0 does about it was not tried on an iPhone yet.
-- Photos did not reach the iPhone in the version before, which gave up too early. This is corrected, and was not tried on an iPhone yet either.
-- The copy from the card, the GPS position and the options only ran in the simulator of Apple, with a fake camera.
+- The live view still freezes for up to a second now and then: 7 times in 97 seconds in one session of version 1.2.0, never in another of 35 seconds. It was frozen half of the time before. **This is not solved**: the Wi-Fi loses a piece, and the camera takes that long to send it again.
+- A photo of 8 MB arrived in 11 seconds, and was saved in Photos.
+- The copy from the card and the GPS position only ran in the simulator of Apple, with a fake camera.
+- Version 1.2.1 was not tried on an iPhone yet: its connection and its pages now come from the code shared with Android.
 
 ## Building
 
@@ -61,11 +62,14 @@ There is no Xcode project: Kotlin makes the program, and `bundle.sh` puts it in 
 | File | Role |
 | --- | --- |
 | `Main.kt`, `App.kt` | The start of the app, and the first page |
-| `Link.kt` | The connection as the pages see it, from the search to the goodbye |
+| `Front.kt` | Which page is on the screen, and what happens when the app leaves it |
+| `Wifi.kt` | Looks for the camera on the network the iPhone is on |
 | `Live.kt` | Decodes and shows the live view, and looks for the contours in focus |
 | `Screen.kt`, `Paper.kt` | The shared viewfinder on an iPhone, and how it is drawn |
-| `Transfer.kt`, `Grid.kt`, `Thumbs.kt` | The page of the photos on the card |
+| `Transfer.kt`, `Grid.kt` | The page of the photos on the card, and the photos sorted by day |
 | `Store.kt`, `Viewer.kt` | The photos received |
-| `Locator.kt` | Where the phone is |
+| `Locator.kt` | Asks the iPhone where it is |
 | `Options.kt`, `Phone.kt` | The options, the journal, what the app asks from the iPhone |
 | `Trial.kt` | What `simulator.sh` wants done, as nobody touches the screen there |
+
+[The page of the Android app](../app/README.md#how-it-is-made) says what each file of `shared/` does.

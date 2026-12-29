@@ -49,7 +49,9 @@ New in version 1.1.0, on the same phone and camera:
 - Focus peaking runs. Its owner has not said yet how well it and the magnifier help. The live view has 640 x 480 pixels: a contour can look sharp there and be slightly out of focus in the photo. The camera has no command to enlarge it, so the magnifier shows the same pixels larger, without more detail.
 - The GPS position was not seen in a real photo yet. The photos it is written in were checked with ExifTool, on photos made for the test.
 
-New in version 1.2.0, and not tried on a phone yet: the viewfinder now comes from the code shared with the iPhone, and a photo is waited for as long as it arrives. In the simulator, the viewfinder looks the same as before.
+New in version 1.2.0, on the same phone and camera: the viewfinder that comes from the code shared with the iPhone works, at 30 images per second, with touch focus. Two photos of 8 MB in RAW + JPEG arrived in 9 seconds each, with their small image at once, and were saved with their position.
+
+Version 1.2.1 was not tried on a phone yet: the rest of the app was written again in Kotlin, most of it shared with the iPhone. In the simulator, it looks and behaves the same as before.
 
 The rest was tried in a home-made simulator, against fake cameras that follow the notes: an NX3000, an NX1000 and a WB250F, and an NX300 for the copy. What an old camera really does is the least certain. Reports are welcome in the issues, with the journal of the app.
 
@@ -69,13 +71,14 @@ The positions stay on the phone, in the private storage of the app and in the ph
 ## Build and test
 
 ```bash
-sudo apt install aapt dalvik-exchange zipalign apksigner proguard-cli default-jdk-headless libandroid-23-java librsvg2-bin zip
+sudo apt install aapt dalvik-exchange zipalign apksigner proguard-cli default-jre-headless libandroid-23-java librsvg2-bin zip
 # and the Kotlin compiler: https://kotlinlang.org/docs/command-line.html
 ./build.sh          # build/nx-manual-remote.apk, signed with a throwaway key
-./test/test.sh      # a whole session with the fake camera, on a computer (needs ffmpeg and python3)
+./test/test.sh      # what the app and the camera say to each other, with the fake camera, on a computer (needs ffmpeg and python3)
+./test/test.sh app  # the app without its pages, from the search to the goodbye
 ```
 
-`test/test.sh` takes the options of the fake camera: `--model NX1000 --turn L`, `--model WB250F --turn L`, `--mode MobileLink`, `--mode SelectivePush`, `--model NX300 --mode MobileLink`. `--live keep` and `--live stall` try the other ways a camera can treat the live view during a photo, and `--switch restart`, `tell`, `silent`, `refuse` and `stay` what it can do when it is asked for its other mode.
+`test/test.sh` also takes the options of the fake camera: `--model NX1000 --turn L`, `--model WB250F --turn L`, `--mode MobileLink`, `--mode SelectivePush`, `--model NX300 --mode MobileLink`. `--live keep` and `--live stall` try the other ways a camera can treat the live view during a photo, and `--switch restart`, `tell`, `silent`, `refuse` and `stay` what it can do when it is asked for its other mode.
 
 GitHub does the same after each change of `app/`: open the last run of [Build the app](https://github.com/ahhj93/nx-manual-remote/actions/workflows/app.yml), the APK is at the bottom of its page (GitHub asks to sign in). The APK of a pull request, named `nx-manual-remote-test.apk`, is signed with a throwaway key: Android only installs it after the released app is removed.
 
@@ -93,20 +96,26 @@ To release a version, set it in `AndroidManifest.xml` on `main`, with a higher `
 | `cam/Nudge.kt`, `cam/Late.kt` | Empty images that make the decoder give the others out at once, and how far the live view is behind |
 | `cam/Photo.kt`, `cam/Exif.kt`, `cam/Http.kt`, `cam/Callback.kt`, `cam/Xml.kt` | Photos, requests, events |
 | `cam/Gps.kt`, `cam/Tagger.kt` | Write a position into a photo, whole or while it is copied |
-| `Locator.java`, `cam/Places.kt` | Where the phone is, and where each photo was taken |
-| `Link.java` | The connection as the screens see it, from the search to the goodbye |
-| `Wifi.java` | Finds and joins the network of the camera |
-| `LivePlayer.java` | Decodes and draws the live view |
-| `Peaking.java`, `PeakingView.java`, `cam/Peaks.kt` | Decode it a second time to look for the contours in focus, and draw them. The live view does not wait for them |
-| `screen/Viewfinder.kt`, `screen/Glyph.kt`, `screen/Choice.kt`, `screen/Pen.kt` | The viewfinder, for both apps: where everything is, what the fingers do, the drawings and the names of the settings |
-| `Finder.java`, `FinderView.java`, `Paper.java` | The viewfinder on Android: the live view under it, and how it is drawn |
-| `Transfer.java`, `Copier.java` | The copy of photos |
-| `Home.java`, `Viewer.java`, `Store.java` | First screen and received photos |
-| `DayGrid.java`, `Cell.java`, `Thumbs.java` | The grids of photos |
-| `Goodbye.java` | Says goodbye to the camera when the app is swiped away |
-| `Journal.java` | What the app and the camera said, kept on the phone until its owner shares it |
+| `cam/Copier.kt`, `cam/Places.kt` | The copy of photos, and where each one was taken |
+| `cam/Peaks.kt`, `cam/Aim.kt` | The contours in focus, and whether there is something to focus on |
+| `screen/Viewfinder.kt`, `screen/Glyph.kt`, `screen/Choice.kt`, `screen/Pen.kt` | The viewfinder: where everything is, what the fingers do, the drawings and the names of the settings |
+| `screen/Card.kt`, `screen/Cell.kt` | What the page of the photos on the card says and does, and a photo in it |
+| `app/Link.kt`, `app/Network.kt`, `app/Device.kt` | The connection as the pages see it, from the search to the goodbye, and what it asks from the phone |
+| `app/Stream.kt` | Receives the live view, and opens it again when that is needed |
+| `app/Scene.kt`, `app/Transfer.kt`, `app/Panel.kt`, `app/Pages.kt` | What is behind each page: the viewfinder, the photos on the card, the first page, the photos received |
+| `app/Whereabouts.kt`, `app/Option.kt`, `app/Loader.kt`, `app/Line.kt` | The position, the options, the small images, the photos sorted by day |
+| `App.kt`, `Phone.kt`, `Ui.kt` | What lasts as long as the app, what it asks from Android, the small views |
+| `Wifi.kt` | Finds and joins the network of the camera |
+| `Locator.kt` | Asks Android where the phone is |
+| `Finder.kt`, `FinderView.kt`, `Paper.kt` | The page of the viewfinder, and how it is drawn |
+| `LivePlayer.kt` | Decodes and draws the live view |
+| `Peaking.kt`, `PeakingView.kt`, `Glimpse.kt` | Decode it a second time to look for the contours in focus, and draw them. The live view does not wait for them. And a small image of it, to look at before a focus |
+| `Home.kt`, `Transfer.kt`, `Viewer.kt`, `DayGrid.kt` | The other pages |
+| `Store.kt` | The photos received |
+| `Goodbye.kt` | Says goodbye to the camera when the app is swiped away |
+| `Journal.kt` | What the app and the camera said, kept on the phone until its owner shares it |
 
-`cam/` and `screen/` are in [shared/](../shared), in Kotlin, and the rest is here, in Java. They know nothing of Android: [the app for the iPhone](../ios) uses the same code, and it can be tested on a computer. All that it asks from the system is in `System.kt`, with `System.jvm.kt` for Android.
+Everything is in Kotlin. `cam/`, `screen/` and `app/` are in [shared/](../shared) and know nothing of Android: [the app for the iPhone](../ios) uses the same code, and it can be tested on a computer. The rest is here: what each page looks like, and what only Android can do. All that `cam/` asks from the system is in `System.kt`, with `System.jvm.kt` for Android.
 
 ## Journal
 

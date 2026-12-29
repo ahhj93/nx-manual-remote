@@ -20,11 +20,12 @@ NX Manual Remote is an app for Android and the iPhone that controls Samsung came
 | Path | Role |
 | --- | --- |
 | `app/` | the app for Android; [its page](app/README.md#how-it-is-made) says what each file does |
-| `shared/src/commonMain/` | `cam/`, the dialogue with the camera, in Kotlin, without Android nor Java |
-| `shared/src/commonMain/.../screen/` | the viewfinder of both apps, drawn with `Pen`: `Paper.java` on Android, `Paper.kt` on the iPhone. `Card.kt`, what the page of the photos on the card says, with `cam/Copier.kt`: only for the iPhone so far, `Transfer.java` and `Copier.java` do the same on Android. Change both |
+| `shared/src/commonMain/.../cam/` | the dialogue with the camera, without Android nor Java |
+| `shared/src/commonMain/.../app/` | what both apps do: `Link.kt`, the connection; `Stream.kt`, the live view; what is behind each page. `Device`, `Network` and the `View`, `Page` and `Host` interfaces are what each phone does its own way |
+| `shared/src/commonMain/.../screen/` | the viewfinder of both apps, drawn with `Pen`: a `Paper.kt` for each phone. `Card.kt`, what the page of the photos on the card says |
 | `shared/src/jvmMain/` | what it needs from the system, for Android |
 | `shared/src/appleMain/` | the same for the iPhone, and for the Mac that runs the tests |
-| `shared/src/commonTest/` | a short session in Kotlin, run on a Mac by `ios/test.sh` |
+| `shared/src/commonTest/` | run on a Mac by `ios/test.sh`: a short session, and `Rehearsal.kt`, the app without its pages, which `app/test/test.sh app` runs too |
 | `ios/src/` | the app for the iPhone: Kotlin, with Compose Multiplatform. Built by GitHub on a Mac; [its page](ios/README.md#how-it-is-made) says what each file does |
 | `ios/bundle/` | the description of the app, its icon and its font (Roboto Condensed, Apache 2.0) |
 | `ios/bundle.sh`, `ios/simulator.sh` | makes the unsigned `.ipa`, with the version of `app/AndroidManifest.xml`; runs the app in the simulator with the fake camera and takes screenshots |
@@ -46,31 +47,30 @@ NX Manual Remote is an app for Android and the iPhone that controls Samsung came
 ```bash
 app/build.sh          # app/build/nx-manual-remote.apk
 app/test/test.sh      # a whole session; also takes the options of app/test/fake_camera.py
+app/test/test.sh app  # the shared connection, live view, photos and copy; then the same options
 zensical build --strict  # the site, in site/; the workflow says which version to install
 ```
 
-Run both after a change. The tests cover `cam/` and `Card.kt` only: nothing tests the other screens, so say so instead of reporting a change there as verified. For the iPhone, look at the screenshots of the workflow.
+Run them after a change. The tests cover `cam/`, `app/` and `Card.kt` only: nothing tests what is drawn, so say so instead of reporting a change there as verified. For the iPhone, look at the screenshots of the workflow.
 
 ## Things to know
 
-- `cam/` must use neither Android nor Java, only `System.kt`: it is meant for the iPhone too. Commands go to the camera one at a time, from the thread of `Camera`, with every argument the camera declares and no other.
+- `cam/`, `screen/` and `app/` must use neither Android nor Java, only `System.kt`: the iPhone uses them too. What both apps do belongs there, not in `app/src/` or `ios/src/`. Commands go to the camera one at a time, from the thread of `Camera`, with every argument the camera declares and no other.
 - Never open or close the live view while the camera takes a photo (`Listener.liveView()`).
 - Greet the camera once, and always say goodbye. An attempt to connect that nobody wants any more must stop at once.
 - `Choice` must accept any value: the lists come from the camera and change with the model. An unknown value keeps the camera's own words.
-- Do not scale the canvas of a view before drawing a path: until Android 9 the graphics card draws it at its original size, then enlarges it, and it looks jagged. `Glyph` asks for a `Pen.stamp()` instead, which `Paper.java` draws into a bitmap of the final size.
+- Do not scale the canvas of a view before drawing a path: until Android 9 the graphics card draws it at its original size, then enlarges it, and it looks jagged. `Glyph` asks for a `Pen.stamp()` instead, which the `Paper.kt` of Android draws into a bitmap of the final size.
 - Without the key of the released app, `build.sh` signs with a throwaway key, and Android refuses to install the result over the released app.
 - The workflow publishes a release when it is run by hand with the box ticked. The key is in the secrets of the repository. Never print it, and never give it to a pull request.
 
 ## Code constraints
 
 - The app runs from Android 5 (API 21) and is compiled against API 23: newer calls go through reflection or plain strings, behind a version check.
-- In Java, version 8 syntax at most. **No lambdas or method references**: the dex compiler rejects them for this API level. Use anonymous classes.
 - No runtime dependencies, except the library of Kotlin, of which `app/shrink.pro` only keeps what is used.
 - Some functions of that library need Android 8, and `dx` then stops with "invokedynamic requires --min-sdk-version >= 26". Use something else: `cut()` instead of `split()`, `ArrayList` instead of `ArrayDeque`, `values()` instead of `entries`.
-- The screens call `cam/` from Java: keep `@JvmStatic`, `@JvmField` and `@Throws(IOException::class)` on what they use.
 - Sizes are in dp. Do not hard-code pixels.
 - Text shown to the user goes through `tr(french, english)`.
-- `Pen` and `Viewfinder.Host` are implemented in Java too: no default methods in them, old Android versions do not know them.
+- `shared/build.sh` makes a class of each lambda and keeps methods out of interfaces, which old Android versions do not know. Keep its options.
 - Never write a password or a position to the journal.
 
 ## Commits

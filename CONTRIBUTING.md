@@ -27,9 +27,10 @@ Install the tools listed in [the page of the app](app/README.md#build-and-test),
 ```bash
 app/build.sh
 app/test/test.sh
+app/test/test.sh app
 ```
 
-The first makes `app/build/nx-manual-remote.apk`. The second runs a whole session with a fake camera.
+The first makes `app/build/nx-manual-remote.apk`. The others run a whole session with a fake camera: the dialogue alone, then the app without its pages.
 
 ## Before you open a pull request
 
@@ -74,7 +75,7 @@ This project follows [Conventional Commits 1.0.0](https://www.conventionalcommit
 Scopes are optional. Common ones here:
 
 - `app`: the app in general
-- `cam`: the dialogue with the camera, `shared/`
+- `cam`: the dialogue with the camera, `cam/` in `shared/`
 - `hud`: the viewfinder screen, `Viewfinder.kt`
 - `protocol`: the notes, `docs/PROTOCOL.md`
 

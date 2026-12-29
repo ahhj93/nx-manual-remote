@@ -68,6 +68,6 @@ Choose photos and movies of the card on the phone or on the camera. What was alr
 
 ## Tried with one camera so far
 
-With a real Samsung NX3000, the viewfinder, the photos and the copy work on an Android phone. On an iPhone the viewfinder works, but the image often freezes for a second. The other cameras were only tried as fake ones.
+With a real Samsung NX3000, the viewfinder, the photos and the copy work on an Android phone. On an iPhone the viewfinder and the photos work, but the image freezes for a second now and then. The other cameras were only tried as fake ones.
 
 [Which cameras, and what was tried](cameras.md)
