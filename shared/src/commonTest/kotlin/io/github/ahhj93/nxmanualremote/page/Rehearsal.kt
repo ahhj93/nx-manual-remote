@@ -166,8 +166,14 @@ internal class Rehearsal(host: String, address: String, verbose: Boolean, privat
         tap("Look for it")
         tap("Share the journal")
         check("what was asked: ${phone.asked}", phone.asked.takeLast(2) == listOf("place", "journal"))
-        phone.place = Front.Place(true, null)
+        phone.place = Front.Place(true, Front.Note("The phone does not look for it.", "Turn it on") { })
         tap(place)
+        until("it is allowed, but not known", 3000) { phone.says("The phone does not look") && phone.find(place)?.on == true }
+        phone.place = Front.Place(true, null)
+        phone.ask {
+            phone.front.hide()
+            phone.front.show()
+        }
         until("the position is given", 3000) { !phone.says("Nobody knows") && phone.find(place)?.on == true }
         tap("Close")
         check("the first page again", phone.says("Connect the camera"))

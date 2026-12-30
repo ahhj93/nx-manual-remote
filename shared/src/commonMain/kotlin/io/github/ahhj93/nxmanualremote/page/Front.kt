@@ -198,6 +198,7 @@ class Front(val link: Link, private val device: Device, private val host: Host, 
         if (!shown) {
             shown = true
             page.show()
+            over?.show()
         }
         look() // the person may have deleted some
     }

@@ -10,6 +10,13 @@ internal class OptionsPage(private val front: Front, private val device: Device,
     /** Why the position cannot be in the photos, or null. */
     private var trouble: Front.Note? = null
 
+    /** The person may come from the settings of the phone. */
+    override fun show() {
+        if (trouble != null && device.on(Option.PLACE)) {
+            host.place { placed(it) }
+        }
+    }
+
     override fun top(b: Builder) = b.bar(56, "Options", 21, Colors.WHITE, null, listOf(Action(tr("Fermer", "Close")) { front.leave() }), true)
 
     override fun middle(b: Builder) = b.inside(12) {
