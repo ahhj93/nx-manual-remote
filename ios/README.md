@@ -41,7 +41,7 @@ The app asks the camera for a sign of life every 20 ms, so that the radio rests 
 
 ## Status
 
-**Tried by one user**, with an iPhone on iOS 27.3.1 and a Samsung NX3000: the connection, the live view, touch focus, the photos and the copy from the card work.
+**Tried by one user**, with an iPhone 15 on iOS 27.3.1 and a Samsung NX3000: the connection, the live view, touch focus, the photos and the copy from the card work.
 
 - The live view still freezes for up to a second now and then: 7 times in 97 seconds in one session of version 1.2.0, never in another of 35 seconds. It was frozen half of the time before. **This is not solved**: the Wi-Fi loses a piece, and the camera takes that long to send it again.
 - A photo of 8 MB arrived in 11 seconds, and was saved in Photos.
@@ -49,6 +49,7 @@ The app asks the camera for a sign of life every 20 ms, so that the radio rests 
 - Version 1.2.1 was tried twice, before its last correction. In the first session, the connection, 6 touch focuses and 3 photos of 6 to 8 MB worked, in 9 to 16 seconds each. The live view was bad for the first 20 seconds, then froze 7 times in two minutes.
 - In that first session the live view also stayed without an image for 21 seconds: the app had opened it again after two freezes, which makes an NX3000 silent. The app started the viewfinder of the camera again by itself. It does not open the live view again for this any more, which was not tried on an iPhone yet.
 - In the second session, of 80 seconds, the live view froze once, for half a second. The search went on during a visit to Settings and found the camera by itself. The app went to the photos on the card in 2 seconds, listed 28 files, copied one of 7 MB in 6 seconds, and the live view was back 3 seconds after "Live" was tapped.
+- Version 1.3.0, with the pages that both apps share, was tried on the same iPhone and camera: its owner says that everything seems to work. No journal of it was read.
 
 ## Building
 

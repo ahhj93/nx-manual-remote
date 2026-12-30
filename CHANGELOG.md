@@ -6,7 +6,7 @@ What changes for the people who use the app, newest version first. The text of a
 
 Both apps now have the same pages, drawn by the same code: the first page, the photos on the card, the options and the photos received. The viewfinder already was.
 
-Tried by one user with a real NX3000 before the release: everything seemed to work.
+Tried by one user with a real NX3000 before the release, on an Energizer Power Max P600S and on an iPhone 15: everything seemed to work.
 
 ### Better
 
