@@ -1,14 +1,23 @@
 import io.github.ahhj93.nxmanualremote.app.Rehearsal
+import io.github.ahhj93.nxmanualremote.screen.Sitting
+import io.github.ahhj93.nxmanualremote.screen.labels
 import kotlin.system.exitProcess
 
-/** The app without its pages: see Rehearsal. Run by test.sh. */
+/** The app without its pages: see Rehearsal, and Sitting for its viewfinder. Run by test.sh. */
 fun main(a: Array<String>) {
     var failures = 0
-    val r = Rehearsal(a[0], a[1], System.getenv("VERBOSE") != null) { what, ok ->
+    val check = { what: String, ok: Boolean ->
         println((if (ok) "ok    " else "FAIL  ") + what)
         failures += if (ok) 0 else 1
     }
-    if ("--back" in a) r.leaves() else if ("--bursts" in a) r.gaps() else r.session()
+    if (a[2] == "screen") {
+        labels(check)
+        val s = Sitting(a[0], a[1], check)
+        if ("--model" in a) s.places() else s.session()
+    } else {
+        val r = Rehearsal(a[0], a[1], System.getenv("VERBOSE") != null, check)
+        if ("--back" in a) r.leaves() else if ("--bursts" in a) r.gaps() else r.session()
+    }
     println(if (failures == 0) "all fine" else "$failures failures")
     exitProcess(if (failures == 0) 0 else 1)
 }

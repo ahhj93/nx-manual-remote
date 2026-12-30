@@ -68,6 +68,9 @@ jobs:
           app/test/test.sh app
           app/test/test.sh app --dark --back 6
           app/test/test.sh app --live keep --bursts
+          app/test/test.sh screen
+          app/test/test.sh screen --model NX1000
+          app/test/test.sh screen --model WB250F --zoom 1
       - name: Build the APK
         env:
           KEY: ${{ github.event_name != 'pull_request' && secrets.NXMR_KEYSTORE_BASE64 || '' }}

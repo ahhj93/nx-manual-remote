@@ -76,6 +76,7 @@ sudo apt install aapt dalvik-exchange zipalign apksigner proguard-cli default-jr
 ./build.sh          # build/nx-manual-remote.apk, signed with a throwaway key
 ./test/test.sh      # what the app and the camera say to each other, with the fake camera, on a computer (needs ffmpeg and python3)
 ./test/test.sh app  # the app without its pages, from the search to the goodbye
+./test/test.sh screen  # its viewfinder, on a screen that only exists there
 ```
 
 `test/test.sh` also takes the options of the fake camera: `--model NX1000 --turn L`, `--model WB250F --turn L`, `--mode MobileLink`, `--mode SelectivePush`, `--model NX300 --mode MobileLink`. `--live keep` and `--live stall` try the other ways a camera can treat the live view during a photo, and `--switch restart`, `tell`, `silent`, `refuse` and `stay` what it can do when it is asked for its other mode.
@@ -98,7 +99,10 @@ To release a version, set it in `AndroidManifest.xml` on `main`, with a higher `
 | `cam/Gps.kt`, `cam/Tagger.kt` | Write a position into a photo, whole or while it is copied |
 | `cam/Copier.kt`, `cam/Places.kt` | The copy of photos, and where each one was taken |
 | `cam/Peaks.kt`, `cam/Aim.kt` | The contours in focus, and whether there is something to focus on |
-| `screen/Viewfinder.kt`, `screen/Glyph.kt`, `screen/Choice.kt`, `screen/Pen.kt` | The viewfinder: where everything is, what the fingers do, the drawings and the names of the settings |
+| `screen/Viewfinder.kt`, `screen/Stage.kt` | The viewfinder: where everything is, what the fingers do, its buttons and messages; and what its parts share |
+| `screen/ExposureBar.kt`, `screen/Dial.kt`, `screen/Tile.kt`, `screen/Strip.kt` | Its settings: the exposure and the dial, the tiles and their values |
+| `screen/Magnifier.kt`, `screen/FocusFrame.kt`, `screen/ReviewPane.kt` | What lies over its image: the zoom, where the camera focuses, the photo just taken |
+| `screen/Pen.kt`, `screen/Marks.kt`, `screen/Glyph.kt`, `screen/Choice.kt`, `screen/Labels.kt` | What it draws with, the drawings, and how each value is shown |
 | `screen/Card.kt`, `screen/Cell.kt` | What the page of the photos on the card says and does, and a photo in it |
 | `app/Link.kt`, `app/Network.kt`, `app/Device.kt` | The connection as the pages see it, from the search to the goodbye, and what it asks from the phone |
 | `app/Stream.kt` | Receives the live view, and opens it again when that is needed |

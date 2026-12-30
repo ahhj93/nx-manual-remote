@@ -22,10 +22,10 @@ NX Manual Remote is an app for Android and the iPhone that controls Samsung came
 | `app/` | the app for Android; [its page](app/README.md#how-it-is-made) says what each file does |
 | `shared/src/commonMain/.../cam/` | the dialogue with the camera, without Android nor Java |
 | `shared/src/commonMain/.../app/` | what both apps do: `Link.kt`, the connection; `Stream.kt`, the live view; what is behind each page. `Device`, `Network` and the `View`, `Page` and `Host` interfaces are what each phone does its own way |
-| `shared/src/commonMain/.../screen/` | the viewfinder of both apps, drawn with `Pen`: a `Paper.kt` for each phone. `Card.kt`, what the page of the photos on the card says |
+| `shared/src/commonMain/.../screen/` | the viewfinder of both apps, drawn with `Pen`: a `Paper.kt` for each phone. `Viewfinder.kt` places everything and follows the finger; its parts are `ExposureBar`, `Dial`, `Tile`, `Strip`, `Magnifier`, `FocusFrame` and `ReviewPane`, which share a `Stage`. `Card.kt`, what the page of the photos on the card says |
 | `shared/src/jvmMain/` | what it needs from the system, for Android |
 | `shared/src/appleMain/` | the same for the iPhone, and for the Mac that runs the tests |
-| `shared/src/commonTest/` | run on a Mac by `ios/test.sh`: a short session, and `Rehearsal.kt`, the app without its pages, which `app/test/test.sh app` runs too |
+| `shared/src/commonTest/` | run on a Mac by `ios/test.sh`: a short session; `Rehearsal.kt`, the app without its pages, and `Sitting.kt`, the viewfinder on a screen that only exists there, which `app/test/test.sh app` and `screen` run too |
 | `ios/src/` | the app for the iPhone: Kotlin, with Compose Multiplatform. Built by GitHub on a Mac; [its page](ios/README.md#how-it-is-made) says what each file does |
 | `ios/bundle/` | the description of the app, its icon and its font (Roboto Condensed, Apache 2.0) |
 | `ios/bundle.sh`, `ios/simulator.sh` | makes the unsigned `.ipa`, with the version of `app/AndroidManifest.xml`; runs the app in the simulator with the fake camera and takes screenshots. The pictures of the iPhone in the README are made by a run of `ios.yml` with `pictures` |
@@ -49,10 +49,11 @@ NX Manual Remote is an app for Android and the iPhone that controls Samsung came
 app/build.sh          # app/build/nx-manual-remote.apk
 app/test/test.sh      # a whole session; also takes the options of app/test/fake_camera.py
 app/test/test.sh app  # the shared connection, live view, photos and copy; then the same options
+app/test/test.sh screen  # what the viewfinder shows and what a finger does there; then the same options
 zensical build --strict  # the site, in site/; the workflow says which version to install
 ```
 
-Run them after a change. The tests cover `cam/`, `app/` and `Card.kt` only: nothing tests what is drawn, so say so instead of reporting a change there as verified. For the iPhone, look at the screenshots of the workflow.
+Run them after a change. The tests of the viewfinder look at its words, at its places and at what a touch does, not at the drawings: nothing tests how it looks, so say so instead of reporting a change there as verified. For the iPhone, look at the screenshots of the workflow.
 
 ## Things to know
 

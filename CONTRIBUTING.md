@@ -28,9 +28,10 @@ Install the tools listed in [the page of the app](app/README.md#build-and-test),
 app/build.sh
 app/test/test.sh
 app/test/test.sh app
+app/test/test.sh screen
 ```
 
-The first makes `app/build/nx-manual-remote.apk`. The others run a whole session with a fake camera: the dialogue alone, then the app without its pages.
+The first makes `app/build/nx-manual-remote.apk`. The others run a whole session with a fake camera: the dialogue alone, the app without its pages, then its viewfinder.
 
 ## Before you open a pull request
 
@@ -76,7 +77,7 @@ Scopes are optional. Common ones here:
 
 - `app`: the app in general
 - `cam`: the dialogue with the camera, `cam/` in `shared/`
-- `hud`: the viewfinder screen, `Viewfinder.kt`
+- `hud`: the viewfinder screen, `screen/` in `shared/`
 - `protocol`: the notes, `docs/PROTOCOL.md`
 
 ### Description
