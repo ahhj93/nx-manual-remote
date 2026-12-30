@@ -2,6 +2,7 @@ package io.github.ahhj93.nxmanualremote.app
 
 import io.github.ahhj93.nxmanualremote.cam.Camera
 import io.github.ahhj93.nxmanualremote.cam.Setting
+import io.github.ahhj93.nxmanualremote.cam.nanoTime
 import io.github.ahhj93.nxmanualremote.screen.Area
 import io.github.ahhj93.nxmanualremote.screen.Viewfinder
 import io.github.ahhj93.nxmanualremote.screen.Words.tr
@@ -193,6 +194,8 @@ class Scene(private val link: Link, private val camera: Camera, private val devi
     override fun failed(problem: Camera.Problem) = finder.failed(problem)
 
     // ------------------------------------------------------------- for the viewfinder
+
+    override fun now(): Long = nanoTime() / 1000000
 
     override fun redraw() = view.redraw()
 

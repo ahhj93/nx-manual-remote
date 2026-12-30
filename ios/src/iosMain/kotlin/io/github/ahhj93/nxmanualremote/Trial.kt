@@ -32,7 +32,7 @@ internal object Trial {
             "wait" -> wait = words[1].toInt()
             // a setting, an option or a button of the viewfinder; or a place in the image, in percent
             "tap" -> finder?.let { f ->
-                val at = f.spot(words[1])
+                val at = f.spot(words[1])?.let { floatArrayOf(it.centerX, it.centerY) }
                 if (at == null) {
                     println("try: no ${words[1]}")
                 } else {

@@ -116,4 +116,13 @@ object Colors {
     const val RED = 0xFFE5322D.toInt()
     const val GREEN = 0xFF43C463.toInt()
     const val PRESSED = 0xFF3A2610.toInt()
+
+    // over the live image
+    /** Tiles. */
+    const val GLASS = 0xA0242428.toInt()
+    /** Blocks of the exposure bar, then the frame of all that lies there. */
+    const val BLOCK = 0xA0000000.toInt()
+    const val EDGE = 0x96C8C8CD.toInt()
+    /** What has to be read whatever is under it. */
+    const val DENSE = 0xD8141416.toInt()
 }
