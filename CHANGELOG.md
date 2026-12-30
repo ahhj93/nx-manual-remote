@@ -2,6 +2,12 @@
 
 What changes for the people who use the app, newest version first. The text of a version is also shown on its page in the [releases](https://github.com/ahhj93/nx-manual-remote/releases).
 
+## Unreleased
+
+### Fixed
+
+- On a tablet held upright, the top line of the viewfinder went out of the screen by one pixel.
+
 ## 1.2.1
 
 The Android app was written again in Kotlin, and both apps now share most of their code: the connection, the live view, the copy, the first page and the photos received. On Android, almost nothing changes on the screen.

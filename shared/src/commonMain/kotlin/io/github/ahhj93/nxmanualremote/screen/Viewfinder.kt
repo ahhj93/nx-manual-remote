@@ -227,7 +227,7 @@ class Viewfinder(private val cam: Camera, private val host: Host) {
 
     private fun framePort(w: Int, h: Int) {
         stage.u = min(w / 360f, 1.35f * stage.d)
-        topBar = min(stage.px(36), (h * 0.055f).roundToInt())
+        topBar = max(min(stage.px(36), (h * 0.055f).roundToInt()), (30 * stage.u).roundToInt())
         barHeight = if (stage.exposure) (52 * stage.u).roundToInt() else 0
         val ctrl = (h * 0.125f).roundToInt().coerceIn(stage.px(72), stage.px(104))
         val image = if (magnifier.turned) min(w * 4 / 3, h - topBar - ctrl - stage.px(196)) else w * 3 / 4
