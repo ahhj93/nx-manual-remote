@@ -13,6 +13,9 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         speak()
+        val about = packageManager.getPackageInfo(packageName, 0)
+        version = about.versionName
+        build = about.versionCode
         Journal.open(this)
         val p = Phone(this)
         phone = p
@@ -33,6 +36,11 @@ class App : Application() {
     }
 
     internal companion object {
+        var version = ""
+            private set
+        /** Tells apart two versions of the same name, made for a test. */
+        var build = 0
+            private set
         lateinit var phone: Phone
             private set
         lateinit var link: Link

@@ -1,5 +1,9 @@
-package io.github.ahhj93.nxmanualremote.app
+package io.github.ahhj93.nxmanualremote.page
 
+import io.github.ahhj93.nxmanualremote.app.Device
+import io.github.ahhj93.nxmanualremote.app.Link
+import io.github.ahhj93.nxmanualremote.app.Option
+import io.github.ahhj93.nxmanualremote.app.Stream
 import io.github.ahhj93.nxmanualremote.cam.Camera
 import io.github.ahhj93.nxmanualremote.cam.Setting
 import io.github.ahhj93.nxmanualremote.cam.nanoTime
@@ -9,14 +13,18 @@ import io.github.ahhj93.nxmanualremote.screen.Words.tr
 
 /**
  * The viewfinder of a connection: what its screen asks for, the live view under it, and the
- * camera. The phone draws it and tells it what the fingers do. Main thread only.
+ * camera. Main thread only.
  */
-class Scene(private val link: Link, private val camera: Camera, private val device: Device, private val view: View) : Link.Screen, Viewfinder.Host, Stream.Listener {
+class Scene(private val link: Link, val camera: Camera, private val device: Device, private val view: View, private val front: Front, private val host: Front.Host) :
+        Link.Screen, Viewfinder.Host, Stream.Listener {
+    /** The live view of this phone. */
     interface View {
-        /** Something of the viewfinder has to be drawn again. */
-        fun redraw()
+        /** For this viewfinder, until end(). Where the images of its stream go. */
+        fun begin(scene: Scene, camera: Camera): Stream.Display
 
-        /** As in Viewfinder.Host. */
+        fun end()
+
+        /** As in Viewfinder.Host, but from the corner of the screen. */
         fun place(stream: Area, photo: Area, zoom: Float, degrees: Int)
 
         /** Shows this much of what is in focus over the live view. 0: nothing. */
@@ -25,24 +33,15 @@ class Scene(private val link: Link, private val camera: Camera, private val devi
         /** The live view stopped: nothing may stay over it. */
         fun stopped()
 
-        /** As in Viewfinder.Host. */
+        /** The same. */
         fun look(x: Float, y: Float, then: (Boolean) -> Unit)
-
-        /** To the last photo on the phone. */
-        fun open(photo: Kept)
-
-        /** A phone without a back key needs a button to leave. */
-        fun hasEnd(): Boolean
-
-        fun click()
-
-        /** strong: for a long press. */
-        fun tick(strong: Boolean)
     }
 
     val stream = Stream(camera, this)
     val finder = Viewfinder(camera, this)
     private val size = intArrayOf(640, 480)
+    /** What the system hides on each side of the screen. */
+    val edges = Area()
     private var closed = false
     private var started = false
     private var last: Viewfinder.Review? = null
@@ -51,6 +50,11 @@ class Scene(private val link: Link, private val camera: Camera, private val devi
     private var advised = false
     /** The phone knows where it is. */
     private val found = { redraw() }
+
+    fun size(f: Frame) {
+        edges.set(f.edges)
+        finder.size((f.width - edges.left - edges.right).toInt(), (f.height - edges.top - edges.bottom).toInt(), f.d)
+    }
 
     /** The live view begins. */
     fun open(display: Stream.Display) {
@@ -109,19 +113,18 @@ class Scene(private val link: Link, private val camera: Camera, private val devi
         view.peaking(0)
     }
 
-    /** The back key. Whether the camera was left: it has to be asked twice. */
-    fun back(): Boolean {
+    /** The back key. The camera is left once it was asked twice. */
+    fun back() {
         if (finder.back()) {
-            return false
+            return
         }
         val now = device.now()
         if (now - backAt > LEAVE_MS) {
             backAt = now
             finder.say(tr("Encore une fois pour quitter le viseur", "Once more to leave the viewfinder"))
-            return false
+        } else {
+            end()
         }
-        end()
-        return true
     }
 
     // ------------------------------------------------------------------- the live view
@@ -197,11 +200,13 @@ class Scene(private val link: Link, private val camera: Camera, private val devi
 
     override fun now(): Long = nanoTime() / 1000000
 
-    override fun redraw() = view.redraw()
+    override fun redraw() = host.redraw()
 
     override fun later(ms: Int, block: () -> Unit) = device.later(ms, block)
 
-    override fun place(stream: Area, photo: Area, zoom: Float, degrees: Int) = view.place(stream, photo, zoom, degrees)
+    override fun place(stream: Area, photo: Area, zoom: Float, degrees: Int) = view.place(shifted(stream), shifted(photo), zoom, degrees)
+
+    private fun shifted(a: Area) = Area(a.left + edges.left, a.top + edges.top, a.right + edges.left, a.bottom + edges.top)
 
     override fun streamSize(): IntArray = size
 
@@ -215,7 +220,7 @@ class Scene(private val link: Link, private val camera: Camera, private val devi
         if (closed) {
             // too late
         } else if (photo != null) {
-            view.open(photo)
+            front.open(photo)
         } else if (r != null) {
             finder.show(r)
         } else {
@@ -231,7 +236,7 @@ class Scene(private val link: Link, private val camera: Camera, private val devi
         link.change()
     }
 
-    override fun hasEnd(): Boolean = view.hasEnd()
+    override fun hasEnd(): Boolean = host.hasEnd()
 
     override fun end() {
         stream.close()
@@ -255,7 +260,7 @@ class Scene(private val link: Link, private val camera: Camera, private val devi
         }
     }
 
-    override fun look(x: Float, y: Float, then: (Boolean) -> Unit) = view.look(x, y, then)
+    override fun look(x: Float, y: Float, then: (Boolean) -> Unit) = view.look(x + edges.left, y + edges.top, then)
 
     override fun fix(): Viewfinder.Fix = link.whereabouts.fix()
 
@@ -265,9 +270,9 @@ class Scene(private val link: Link, private val camera: Camera, private val devi
 
     override fun keeps(): Boolean = Link.keeps(camera)
 
-    override fun click() = view.click()
+    override fun click() = host.click()
 
-    override fun tick(strong: Boolean) = view.tick(strong)
+    override fun tick(strong: Boolean) = host.tick(strong)
 
     private companion object {
         const val TICK_MS = 10000

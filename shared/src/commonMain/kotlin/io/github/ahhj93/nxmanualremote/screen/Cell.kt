@@ -4,8 +4,8 @@ import io.github.ahhj93.nxmanualremote.screen.Words.tr
 
 /** A photo in a page of photos: a square with its small image, and what there is to know about it. */
 object Cell {
-    /** w: its side, in pixels. d: pixels in a unit. picked: it will be copied. here: it already was. */
-    fun draw(pen: Pen, w: Float, d: Float, image: Picture?, movie: Boolean, picked: Boolean, here: Boolean) {
+    /** w: its side, in pixels. d: pixels in a unit. picked: it will be copied. here: it already was. down: a finger is on it. */
+    fun draw(pen: Pen, w: Float, d: Float, image: Picture?, movie: Boolean, picked: Boolean, here: Boolean, down: Boolean) {
         val all = Area(0f, 0f, w, w)
         pen.box(all, Colors.TILE, 0f)
         if (image != null) {
@@ -28,6 +28,9 @@ object Cell {
         if (here) {
             pen.box(all, 0x88000000.toInt(), 0f)
             pen.text(tr("copiée", "copied"), 6 * d, w - 7 * d, 12 * d, true, Colors.WHITE, true)
+        }
+        if (down) {
+            pen.box(all, 0x33FFFFFF, 0f)
         }
         if (picked) {
             pen.frame(Area(1.5f * d, 1.5f * d, w - 1.5f * d, w - 1.5f * d), Colors.ORANGE, 3 * d, 0f)

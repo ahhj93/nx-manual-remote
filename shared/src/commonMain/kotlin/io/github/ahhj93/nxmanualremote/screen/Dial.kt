@@ -1,6 +1,7 @@
 package io.github.ahhj93.nxmanualremote.screen
 
 import io.github.ahhj93.nxmanualremote.cam.Setting
+import io.github.ahhj93.nxmanualremote.screen.Words.tr
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -127,8 +128,7 @@ internal class Dial(private val stage: Stage) {
     private var moved = false
     private var downX = 0f
     private var lastX = 0f
-    /** The last places of the finger, and when, for its speed. */
-    private val trail = ArrayList<Pair<Long, Float>>()
+    private val trail = Trail()
 
     fun down(x: Float) {
         autoClose.set(CLOSE_MS)
@@ -138,15 +138,14 @@ internal class Dial(private val stage: Stage) {
         moved = false
         downX = x
         lastX = x
-        trail.clear()
-        trail.add(Pair(stage.host.now(), x))
+        trail.begin(stage.host.now(), x)
     }
 
     fun move(x: Float) {
         if (!dragged) {
             return
         }
-        trail.add(Pair(stage.host.now(), x))
+        trail.add(stage.host.now(), x)
         if (!moved && abs(x - downX) > 8f * stage.d) {
             moved = true
             lastX = x
@@ -168,8 +167,8 @@ internal class Dial(private val stage: Stage) {
         if (!done) {
             settle(near)
         } else if (moved) {
-            trail.add(Pair(stage.host.now(), x))
-            settle((pos - speed() * 0.12f / spacing()).roundToInt())
+            trail.add(stage.host.now(), x)
+            settle((pos - trail.speed() * 0.12f / spacing()).roundToInt())
         } else if (x < r.left + arrow()) {
             settle(near - 1)
         } else if (x > r.right - arrow()) {
@@ -177,14 +176,6 @@ internal class Dial(private val stage: Stage) {
         } else {
             settle((pos + (x - r.centerX) / spacing()).roundToInt())
         }
-    }
-
-    /** Pixels per second, over the last tenth of a second. */
-    private fun speed(): Float {
-        val end = trail.last()
-        val start = trail.first { end.first - it.first <= 100 }
-        val ms = end.first - start.first
-        return if (ms < 5) 0f else (end.second - start.second) * 1000 / ms
     }
 
     // --------------------------------------------------------------------------- drawing
@@ -197,6 +188,11 @@ internal class Dial(private val stage: Stage) {
     }
 
     private fun arrow(): Float = 32 * stage.u
+
+    /** Its ends, for a person who does not see it. */
+    fun spots(): List<Pair<String, Area>> = if (id == null) emptyList() else listOf(
+        Pair(tr("Valeur précédente", "Value before"), Area(r.left, r.top, r.left + arrow(), r.bottom)),
+        Pair(tr("Valeur suivante", "Next value"), Area(r.right - arrow(), r.top, r.right, r.bottom)))
 
     fun draw(c: Pen) {
         val what = id ?: return

@@ -1,6 +1,8 @@
 package io.github.ahhj93.nxmanualremote
 
-import io.github.ahhj93.nxmanualremote.screen.Viewfinder
+import io.github.ahhj93.nxmanualremote.app.Option
+import io.github.ahhj93.nxmanualremote.page.Spot
+import io.github.ahhj93.nxmanualremote.screen.Viewfinder.Touch
 import platform.Foundation.NSFileManager
 import platform.UIKit.UIApplication
 import platform.UIKit.UIInterfaceOrientationMaskLandscapeRight
@@ -14,6 +16,8 @@ import platform.UIKit.UIWindowSceneGeometryPreferencesIOS
  * After "shot" it waits until the screenshot is there: see NXMR_DONE.
  */
 internal object Trial {
+    private val front get() = Home.front
+
     fun start() {
         val steps = Phone.given("NXMR_TRY") ?: return
         println("try: letters ${Paper.check()}")
@@ -25,52 +29,72 @@ internal object Trial {
             return
         }
         val words = steps[0].split(" ", limit = 3)
-        val finder = Front.screen?.finder
+        val scene = front.scene()
+        val card = Home.link.transfer?.card
         var wait = 0
         when (words[0]) {
-            "connect" -> Front.link.connect()
+            "connect" -> Home.link.connect()
             "wait" -> wait = words[1].toInt()
             // a setting, an option or a button of the viewfinder; or a place in the image, in percent
-            "tap" -> finder?.let { f ->
-                val at = f.spot(words[1])?.let { floatArrayOf(it.centerX, it.centerY) }
+            "tap" -> if (scene != null) {
+                val at = scene.finder.spot(words[1])
                 if (at == null) {
                     println("try: no ${words[1]}")
                 } else {
-                    f.touch(Viewfinder.Touch.DOWN, at)
-                    Phone.later(80) { f.touch(Viewfinder.Touch.UP, at) }
+                    tap(at.centerX + scene.edges.left, at.centerY + scene.edges.top)
                     wait = 160
                 }
             }
-            "focus" -> finder?.let { f ->
-                val a = Front.screen!!.photo!!
-                val at = floatArrayOf(a.left + a.width * words[1].toInt() / 100, a.top + a.height * words[2].toInt() / 100)
-                f.touch(Viewfinder.Touch.DOWN, at)
-                f.touch(Viewfinder.Touch.UP, at)
+            "focus" -> LiveView.photo?.let {
+                tap(it.left + it.width * words[1].toInt() / 100, it.top + it.height * words[2].toInt() / 100)
             }
-            "peaking" -> Front.screen?.focus(words[1].toInt())
+            "peaking" -> scene?.peaking(words[1].toInt())
             // on the page of the card: the first photos, those that are not here yet, then what its button does
-            "pick" -> Front.card?.card?.let { c -> c.items.take(words[1].toInt()).forEach { c.touch(it) } }
-            "new" -> Front.card?.card?.pick(false)
-            "press" -> Front.card?.card?.press()
-            "words" -> println("try: " + (Front.card?.card?.let { "${it.body()} | ${it.status()} | ${it.button()}" } ?: "no card") +
+            "pick" -> card?.let { c -> c.items.take(words[1].toInt()).forEach { c.touch(it) } }
+            "new" -> card?.pick(false)
+            "press" -> card?.press()
+            "words" -> println("try: " + (card?.let { "${it.body()} | ${it.status()} | ${it.button()}" } ?: "no card") +
                 " | on the phone: ${Store.items.map { it.name + if (it.file) " in Files" else "" }}")
-            "finder" -> Front.card?.finder()
-            "look" -> Store.items.filter { !it.movie }.getOrNull(words[1].toInt())?.let { Viewer.open(it) }
-            "options" -> Options.open = true
-            "option" -> Options.turn(words[1], words[2] == "on")
-            "shut" -> {
-                Viewer.close()
-                Options.open = false
+            "finder" -> Home.link.transfer?.finder()
+            "look" -> Store.items.filter { !it.movie }.getOrNull(words[1].toInt())?.let { front.open(it) }
+            "options" -> touch(find("Options"))
+            "option" -> find(Option.name(words[1])).let { if (it != null && it.on != (words[2] == "on")) touch(it) }
+            "shut" -> front.back()
+            // from the bottom to the top, as a finger does
+            "scroll" -> {
+                val h = find("Options")?.at?.centerX ?: 300f // about the width of the screen
+                scroll(h / 2, h * 1.6f, h * 0.6f, 0)
+                wait = 300
             }
+            "say" -> println("try: " + front.spots().joinToString(" | ") { it.words + if (it.on == null) "" else " (${it.on})" })
             "turn" -> (UIApplication.sharedApplication.connectedScenes.firstOrNull() as? UIWindowScene)?.requestGeometryUpdateWithPreferences(
                 UIWindowSceneGeometryPreferencesIOS(if (words[1] == "landscape") UIInterfaceOrientationMaskLandscapeRight else UIInterfaceOrientationMaskPortrait), null)
-            "quit" -> Front.link.quit()
+            "quit" -> Home.link.quit()
         }
-        println("try: ${steps[0]}${if (finder == null) " (no viewfinder)" else ""}")
+        println("try: ${steps[0]}${if (scene == null) " (no viewfinder)" else ""}")
         if (words[0] == "shot") {
             shot(words[1], 0) { next(steps.drop(1)) }
         } else {
             Phone.later(maxOf(wait, 50)) { next(steps.drop(1)) }
+        }
+    }
+
+    /** What says this, or begins with it. */
+    private fun find(words: String): Spot? = front.spots().firstOrNull { it.act != null && it.words.startsWith(words) }
+
+    private fun touch(s: Spot?) = if (s == null) println("try: it is not there") else tap(s.at.centerX, s.at.centerY)
+
+    private fun tap(x: Float, y: Float) {
+        val at = floatArrayOf(x, y)
+        front.touch(Touch.DOWN, at)
+        front.touch(Touch.UP, at)
+    }
+
+    private fun scroll(x: Float, from: Float, to: Float, step: Int) {
+        val at = floatArrayOf(x, from + (to - from) * step / STEPS)
+        front.touch(if (step == 0) Touch.DOWN else if (step == STEPS) Touch.UP else Touch.MOVE, at)
+        if (step < STEPS) {
+            Phone.later(15) { scroll(x, from, to, step + 1) }
         }
     }
 
@@ -81,4 +105,6 @@ internal object Trial {
             Phone.later(200) { shot(name, turn + 1, then) }
         }
     }
+
+    private const val STEPS = 10
 }

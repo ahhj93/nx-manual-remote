@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.util.LruCache
 import io.github.ahhj93.nxmanualremote.screen.Area
 import io.github.ahhj93.nxmanualremote.screen.Pen
@@ -89,8 +90,14 @@ internal class Paper : Pen {
         c.drawPath(path, if (width == 0f) filled(color) else drawn(color, width, round))
     }
 
+    private var wide = false
+
+    override fun wide(on: Boolean) {
+        wide = on
+    }
+
     private fun letters(size: Float, bold: Boolean): Paint {
-        ink.typeface = if (bold) Ui.BOLD else Ui.REGULAR
+        ink.typeface = if (wide) (if (bold) MEDIUM else REGULAR) else if (bold) NARROW_BOLD else NARROW
         ink.textSize = size
         return ink
     }
@@ -140,5 +147,9 @@ internal class Paper : Pen {
 
     private companion object {
         val stamps = LruCache<String, Bitmap>(96)
+        val NARROW: Typeface = Typeface.create("sans-serif-condensed", Typeface.NORMAL)
+        val NARROW_BOLD: Typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        val REGULAR: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 }

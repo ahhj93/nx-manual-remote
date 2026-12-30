@@ -562,7 +562,7 @@ class Link(private val device: Device, val whereabouts: Whereabouts, network: (N
             return
         }
         val album = if (f.push == null) Album(f.contact) else null
-        val page = Transfer(this, device, f.hands.copier, album, f.push, f.contact.name())
+        val page = Transfer(this, device, f.hands.copier, album, f.push, name())
         transfer = page
         album?.start(object : Album.Listener {
             override fun found(more: List<Album.Item>, all: Boolean) = device.onMain {

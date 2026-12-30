@@ -61,8 +61,11 @@ class Trace {
     fun close(): Trace = add('Z')
 }
 
-/** What a screen draws with. Colours are 0xAARRGGBB. The letters are narrow ones. */
+/** What a screen draws with. Colours are 0xAARRGGBB. The letters are narrow ones, unless wide() says otherwise. */
 interface Pen {
+    /** From now on: the letters of the phone, for longer texts, or the narrow ones again. */
+    fun wide(on: Boolean)
+
     fun box(a: Area, color: Int, radius: Float)
 
     fun frame(a: Area, color: Int, width: Float, radius: Float)
@@ -107,6 +110,8 @@ interface Pen {
 /** The colours of the app. */
 object Colors {
     const val BLACK = 0xFF000000.toInt()
+    /** Behind everything, then what lies on it. */
+    const val PAGE = 0xFF0E0E10.toInt()
     const val TILE = 0xFF1B1B1E.toInt()
     const val LINE = 0xFF4C4C52.toInt()
     const val WHITE = 0xFFF4F4F4.toInt()
@@ -116,6 +121,8 @@ object Colors {
     const val RED = 0xFFE5322D.toInt()
     const val GREEN = 0xFF43C463.toInt()
     const val PRESSED = 0xFF3A2610.toInt()
+    /** ORANGE under a finger. */
+    const val BRIGHT = 0xFFFFB05C.toInt()
 
     // over the live image
     /** Tiles. */

@@ -1,8 +1,9 @@
 package io.github.ahhj93.nxmanualremote.screen
 
+import io.github.ahhj93.nxmanualremote.cam.cut
 import kotlin.math.min
 
-// What several parts of the viewfinder draw.
+// What several parts of the viewfinder and of the pages draw.
 
 /** The size with which it is not wider than that. */
 internal fun Pen.fit(s: String, size: Float, bold: Boolean, maxWidth: Float): Float {
@@ -46,4 +47,35 @@ internal fun Pen.choice(v: Choice, cx: Float, cy: Float, width: Float, u: Float,
         put(v.text.substring(0, cut), cx, cy - 7 * u, 13 * u, color, width - 6 * u)
         put(v.text.substring(cut + 1), cx, cy + 7 * u, 13 * u, color, width - 6 * u)
     }
+}
+
+/** Its lines when it may not be wider than that. */
+internal fun Pen.wrap(s: String, size: Float, bold: Boolean, width: Float): List<String> {
+    val lines = ArrayList<String>()
+    for (part in s.cut('\n')) {
+        var line = ""
+        for (word in part.cut(' ')) {
+            val longer = if (line.isEmpty()) word else "$line $word"
+            if (line.isNotEmpty() && measure(longer, size, bold) > width) {
+                lines.add(line)
+                line = word
+            } else {
+                line = longer
+            }
+        }
+        lines.add(line)
+    }
+    return lines
+}
+
+/** As much of it as there is room for. */
+internal fun Pen.short(s: String, size: Float, bold: Boolean, width: Float): String {
+    if (s.isEmpty() || measure(s, size, bold) <= width) {
+        return s
+    }
+    var n = s.length - 1
+    while (n > 0 && measure(s.substring(0, n) + "…", size, bold) > width) {
+        n--
+    }
+    return s.substring(0, n) + "…"
 }

@@ -88,7 +88,7 @@ import platform.posix.memcpy
 import platform.posix.size_tVar
 
 /** Where the live view is drawn, as large as the photo: the black bars of the stream fall outside. */
-internal class LiveView : UIView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
+internal class ImageView : UIView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
     val images = AVSampleBufferDisplayLayer()
 
     init {
@@ -188,7 +188,7 @@ private class Eye {
 
 /** Shows the images of the live view, each as soon as it is there. */
 internal class Live(private val stream: Stream, private val contours: (ByteArray, Int, Int) -> Unit) : Stream.Display {
-    val view = LiveView()
+    val view = ImageView()
 
     /** How much is shown of what is in focus. 0: nothing. */
     @Volatile

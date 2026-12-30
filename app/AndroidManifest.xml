@@ -26,21 +26,12 @@
         android:allowBackup="false" android:hardwareAccelerated="true" android:largeHeap="true">
 
         <activity android:name=".Home" android:exported="true" android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden">
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <activity android:name=".Finder" android:exported="false" android:theme="@style/App.Black" android:screenOrientation="fullSensor"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" />
-
-        <activity android:name=".Transfer" android:exported="false"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden" />
-
-        <activity android:name=".Viewer" android:exported="false" android:theme="@style/App.Black"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden" />
 
         <service android:name=".Goodbye" android:exported="false" android:stopWithTask="false" />
     </application>

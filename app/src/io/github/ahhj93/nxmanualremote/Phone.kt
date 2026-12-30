@@ -27,6 +27,8 @@ internal class Phone(private val c: Context) : Device {
     private val main = Handler(Looper.getMainLooper())
     private val options = c.getSharedPreferences("options", Context.MODE_PRIVATE)
     private val files = Worker("files")
+    /** Large ones. */
+    private val photos = Worker("photos")
     private val awake = (c.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nxmr:copy")
         .apply { setReferenceCounted(false) }
 
@@ -58,9 +60,7 @@ internal class Phone(private val c: Context) : Device {
 
     // ------------------------------------------------------------------------ photos
 
-    override fun files(then: (List<Kept>) -> Unit) = items { then(it) }
-
-    fun items(then: (List<Store.Item>) -> Unit) {
+    override fun files(then: (List<Kept>) -> Unit) {
         files.execute {
             val all = Store.list(c)
             onMain { then(all) }
@@ -74,8 +74,22 @@ internal class Phone(private val c: Context) : Device {
         }
     }
 
-    /** Not on the main thread. */
-    fun square(photo: Kept, side: Int): Picture? = Store.load(c, photo as Store.Item, side, side)?.let { Paper.Image(ThumbnailUtils.extractThumbnail(it, side, side)) }
+    override fun square(photo: Kept, side: Int): Picture? = Store.load(c, photo as Store.Item, side, side)?.let { Paper.Image(ThumbnailUtils.extractThumbnail(it, side, side)) }
+
+    override fun large(photo: Kept, then: (Picture?) -> Unit) {
+        val side = 2 * width()
+        photos.execute {
+            val b = Store.load(c, photo as Store.Item, side, side * 2 / 3)
+            onMain { then(b?.let { Paper.Image(it) }) }
+        }
+    }
+
+    /** Of the screen when it is held upright. */
+    private fun width(): Int = c.resources.displayMetrics.let { minOf(it.widthPixels, it.heightPixels) }
+
+    /** That was asked with the permissions. */
+    override fun expects() {
+    }
 
     override fun where(): String = tr("dans Images/", "in Pictures/") + Store.FOLDER
 
@@ -84,13 +98,12 @@ internal class Phone(private val c: Context) : Device {
     override fun busy(on: Boolean) = if (on) awake.acquire(COPY_MS) else awake.release()
 
     override fun picture(photo: Photo, coming: Boolean): Picture? {
-        val m = c.resources.displayMetrics
-        val side = minOf(m.widthPixels, m.heightPixels)
+        val side = width()
         return picture(photo.name) { Store.upright(Store.decode(photo.data, side, side * 2 / 3, Bitmap.Config.ARGB_8888), photo.rotation) }
     }
 
     override fun picture(jpeg: ByteArray): Picture? {
-        val side = Ui.px(c, CELL)
+        val side = (CELL * c.resources.displayMetrics.density).toInt()
         return picture("small image") { Store.decode(jpeg, side, side, Bitmap.Config.RGB_565) }
     }
 
@@ -120,11 +133,9 @@ internal class Phone(private val c: Context) : Device {
     private val iso = SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH)
     private val days = HashMap<String, String>()
 
-    /** "24 décembre 2026", from milliseconds. Main thread, as the next one. */
-    fun day(ms: Long): String = DateFormat.getDateInstance(DateFormat.LONG).format(Date(ms))
+    override fun day(ms: Long): String = DateFormat.getDateInstance(DateFormat.LONG).format(Date(ms))
 
-    /** From "2026-12-24" and what follows. "" when it is not a date. */
-    fun day(date: String): String = days.getOrPut(date.take(10)) {
+    override fun day(date: String): String = days.getOrPut(date.take(10)) {
         try {
             if (date.length < 10) "" else day(iso.parse(date.take(10))!!.time)
         } catch (e: ParseException) {
@@ -132,10 +143,10 @@ internal class Phone(private val c: Context) : Device {
         }
     }
 
-    companion object {
+    private companion object {
         /** The side of a photo in a page of photos, in dp, and of the one beside the release button. */
         const val CELL = 120f
-        private const val BESIDE = 200
-        private const val COPY_MS = 3 * 3600 * 1000L
+        const val BESIDE = 200
+        const val COPY_MS = 3 * 3600 * 1000L
     }
 }

@@ -2,9 +2,6 @@
 
 package io.github.ahhj93.nxmanualremote
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import io.github.ahhj93.nxmanualremote.Phone.onMain
@@ -112,10 +109,10 @@ internal object Store {
     }
 
     /** The newest first. Follows refresh(). */
-    var items by mutableStateOf<List<Item>>(emptyList())
+    var items: List<Item> = emptyList()
         private set
     /** The person did not let the app use Photos. */
-    var refused by mutableStateOf(false)
+    var refused = false
         private set
 
     private val worker = Worker("store")

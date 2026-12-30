@@ -31,7 +31,7 @@ app/test/test.sh app
 app/test/test.sh screen
 ```
 
-The first makes `app/build/nx-manual-remote.apk`. The others run a whole session with a fake camera: the dialogue alone, the app without its pages, then its viewfinder.
+The first makes `app/build/nx-manual-remote.apk`. The others run a whole session with a fake camera: the dialogue alone, the whole app as a finger uses it, then its viewfinder.
 
 ## Before you open a pull request
 

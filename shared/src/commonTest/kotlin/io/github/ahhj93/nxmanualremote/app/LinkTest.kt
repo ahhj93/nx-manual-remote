@@ -11,9 +11,6 @@ class LinkTest {
     }
 
     @Test
-    fun session() = Rehearsal("127.0.0.2", "127.0.0.1", true, ::check).session()
-
-    @Test
     fun names() {
         check("a camera", Network.isCamera("AP_SSC_NX3000_0-AB:CD:EF") && Network.isCamera("NX1000_1234") && !Network.isCamera("Home"))
         assertEquals("NX3000", Network.Spot("AP_SSC_NX3000_0-AB:CD:EF", false).name())

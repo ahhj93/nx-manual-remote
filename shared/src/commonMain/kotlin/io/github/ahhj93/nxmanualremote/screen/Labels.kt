@@ -3,6 +3,7 @@ package io.github.ahhj93.nxmanualremote.screen
 import io.github.ahhj93.nxmanualremote.cam.Setting
 import io.github.ahhj93.nxmanualremote.cam.cut
 import io.github.ahhj93.nxmanualremote.cam.trimmed
+import io.github.ahhj93.nxmanualremote.screen.Words.tr
 
 /** How the viewfinder writes the values of the camera. */
 internal object Labels {
@@ -16,6 +17,15 @@ internal object Labels {
             id == Setting.SHUTTER -> if (s.all { it in '0'..'9' || it == '.' }) s + "\"" else s
             else -> s
         }
+    }
+
+    /** For a person who does not see where it is. */
+    fun name(id: Setting): String = when (id) {
+        Setting.SHUTTER -> tr("Vitesse", "Shutter speed")
+        Setting.APERTURE -> tr("Ouverture", "Aperture")
+        Setting.EV -> tr("Exposition", "Exposure")
+        Setting.MODE -> "Mode"
+        else -> id.name
     }
 
     fun aperture(v: String): String {

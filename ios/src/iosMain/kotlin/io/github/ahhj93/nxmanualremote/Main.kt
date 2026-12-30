@@ -37,18 +37,18 @@ class AppDelegate @OverrideInit constructor() : UIResponder(), UIApplicationDele
     override fun application(application: UIApplication, didFinishLaunchingWithOptions: Map<Any?, *>?): Boolean {
         Phone.speak()
         Phone.openJournal()
+        Home.start()
         val w = UIWindow(frame = UIScreen.mainScreen.bounds)
         w.rootViewController = ComposeUIViewController { App() }
         w.makeKeyAndVisible()
         shown = w
-        Front.start()
         Trial.start()
         return true
     }
 
-    override fun applicationDidEnterBackground(application: UIApplication) = Front.hide()
+    override fun applicationDidEnterBackground(application: UIApplication) = Home.hide()
 
-    override fun applicationWillEnterForeground(application: UIApplication) = Front.show()
+    override fun applicationWillEnterForeground(application: UIApplication) = Home.show()
 
-    override fun applicationWillTerminate(application: UIApplication) = Front.link.quit()
+    override fun applicationWillTerminate(application: UIApplication) = Home.link.quit()
 }

@@ -4,6 +4,14 @@ What changes for the people who use the app, newest version first. The text of a
 
 ## Unreleased
 
+Both apps now have the same pages, drawn by the same code: the first page, the photos on the card, the options and the photos received. The viewfinder already was. Not tried on a real phone yet.
+
+### Better
+
+- On Android, the options are a page instead of a window, and say more about the GPS position. When something is wrong with it, a button opens the right settings.
+- On Android, "New ones" and "All" have their own line on the page of the card.
+- The app tells TalkBack and VoiceOver what is in the viewfinder and what it does, as on the other pages.
+
 ### Fixed
 
 - On a tablet held upright, the top line of the viewfinder went out of the screen by one pixel.

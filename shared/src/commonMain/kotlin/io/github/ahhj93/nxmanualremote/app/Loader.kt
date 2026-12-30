@@ -10,7 +10,7 @@ import io.github.ahhj93.nxmanualremote.screen.Picture
  *
  * images: where they are kept. most: how many, but never less than what is on the screen.
  */
-class Loader(private val device: Device, private val images: MutableMap<Any, Picture>, private val most: Int, private val load: (Any) -> Picture?) {
+class Loader(private val device: Device, private val images: MutableMap<Any, Picture>, private val most: () -> Int, private val load: (Any) -> Picture?) {
     /** Told when one is there. */
     var loaded: ((Any, Picture) -> Unit)? = null
     /** Those that are there, the oldest first. */
@@ -81,7 +81,7 @@ class Loader(private val device: Device, private val images: MutableMap<Any, Pic
         order.remove(key)
         order.add(key)
         var i = 0
-        while (order.size > most && i < order.size) {
+        while (order.size > most() && i < order.size) {
             if (order[i] in shown) {
                 i++
             } else {

@@ -33,7 +33,7 @@ internal object Journal : Log.Sink {
         before = File(c.filesDir, "journal-before.txt")
         start()
         Log.to(this)
-        Log.d("---- NX Manual Remote ${Ui.version(c)} (${Ui.build(c)}), ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} " +
+        Log.d("---- NX Manual Remote ${App.version} (${App.build}), ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} " +
             "(${Build.VERSION.SDK_INT}), ${Build.HARDWARE}")
         val next = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->

@@ -101,9 +101,11 @@ session "options;option place on;option grid on;wait 1000;shot options;option gr
 session "connect;wait 5000;tap shutter;wait 2500;shot coming;wait 14000;shot there;wait 1000;tap end;wait 1500" --photo-speed 14 --photo-cut 150 --range
 # the camera leaves during a focus, and comes back with its first settings
 session "connect;wait 6000;focus 20 60;wait 4000;shot away;wait 14000;shot back;wait 8000;tap end;wait 1500" --dark --back 9
+# from now on as if VoiceOver was on
+export SIMCTL_CHILD_NXMR_READ=1
 # the photos on the card: some are copied, then the viewfinder, and back
 session "connect;wait 4000;pick 9;wait 1500;words;shot card;press;wait 700;shot copying;wait 6000;words;look 0;wait 3000;shot viewer;shut;finder;wait 7000;shot finder\
-;tap card;wait 5000;new;wait 1000;words;shot again;quit;wait 1500;shot home" --mode MobileLink --files 30
+;tap card;wait 5000;new;wait 1000;words;shot again;quit;wait 1500;say;shot home;scroll;wait 1500;shot lower" --mode MobileLink --files 30
 # two photos and a movie that the camera sends by itself
 session "connect;wait 9000;words;shot sent;press;wait 1500;words" --mode SelectivePush
 

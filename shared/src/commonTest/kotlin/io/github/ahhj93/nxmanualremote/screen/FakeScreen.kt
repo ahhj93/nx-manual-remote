@@ -19,18 +19,30 @@ internal class FakePen : Pen {
 
     val texts = ArrayList<Text>()
     var pictures = 0
-    private var clipped = 0
+    private var wide = false
+
+    override fun wide(on: Boolean) {
+        wide = on
+    }
+
+    // where things are now drawn, and what is seen of it
+
+    private var x = 0f
+    private var y = 0f
+    private var seen = Area(-1e6f, -1e6f, 1e6f, 1e6f)
 
     override fun text(s: String, x: Float, baseline: Float, size: Float, bold: Boolean, color: Int, fromLeft: Boolean) {
         val width = measure(s, size, bold)
-        val left = if (fromLeft) x else x - width / 2
-        if (clipped == 0) { // the values at the ends of the dial are cut
-            texts.add(Text(s, Area(left, baseline - size * 0.72f, left + width, baseline), color))
+        val left = this.x + if (fromLeft) x else x - width / 2
+        val at = Area(left, y + baseline - size * 0.72f, left + width, y + baseline)
+        // the values at the ends of the dial are cut, as is the end of a page
+        if (at.left >= seen.left - 1 && at.right <= seen.right + 1 && at.top >= seen.top - 1 && at.bottom <= seen.bottom + 1) {
+            texts.add(Text(s, at, color))
         }
     }
 
-    /** As the letters of the app: a little less than half as wide as they are high. */
-    override fun measure(s: String, size: Float, bold: Boolean): Float = s.length * size * if (bold) 0.46f else 0.44f
+    /** About as the letters of the app. */
+    override fun measure(s: String, size: Float, bold: Boolean): Float = s.length * size * if (wide) (if (bold) 0.55f else 0.53f) else if (bold) 0.46f else 0.44f
 
     override fun drop(size: Float, bold: Boolean): Float = size * 0.36f
 
@@ -38,18 +50,21 @@ internal class FakePen : Pen {
         pictures++
     }
 
-    private val clips = ArrayList<Int>()
+    private val saved = ArrayList<Triple<Float, Float, Area>>()
 
     override fun save() {
-        clips.add(clipped)
+        saved.add(Triple(x, y, seen))
     }
 
     override fun restore() {
-        clipped = clips.removeAt(clips.size - 1)
+        val (x, y, seen) = saved.removeAt(saved.size - 1)
+        this.x = x
+        this.y = y
+        this.seen = seen
     }
 
     override fun clip(a: Area) {
-        clipped++
+        seen = Area(maxOf(seen.left, a.left + x), maxOf(seen.top, a.top + y), minOf(seen.right, a.right + x), minOf(seen.bottom, a.bottom + y))
     }
 
     override fun box(a: Area, color: Int, radius: Float) {
@@ -71,6 +86,8 @@ internal class FakePen : Pen {
     }
 
     override fun move(x: Float, y: Float) {
+        this.x += x
+        this.y += y
     }
 
     override fun scale(k: Float) {

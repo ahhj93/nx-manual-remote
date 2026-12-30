@@ -19,7 +19,7 @@ mkdir -p "$APP/fr.lproj"
 cp "$PROGRAM" "$APP/NXManualRemote"
 chmod 755 "$APP/NXManualRemote"
 cp "$HERE"/bundle/Icon@*.png "$HERE"/bundle/fonts/*.ttf "$APP"
-cp "$HERE/bundle/fonts/LICENSE.txt" "$APP/RobotoCondensed-LICENSE.txt"
+cp "$HERE/bundle/fonts/LICENSE.txt" "$APP/Roboto-LICENSE.txt"
 plutil -convert binary1 -o "$APP/Info.plist" "$HERE/bundle/Info.plist"
 # one version for both apps: that of Android
 MANIFEST=$HERE/../app/AndroidManifest.xml

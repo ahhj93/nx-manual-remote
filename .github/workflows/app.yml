@@ -63,7 +63,7 @@ jobs:
           app/test/test.sh
           app/test/test.sh --mode MobileLink
           app/test/test.sh --photo-speed 60 --photo-cut 100 --range
-      - name: Run the app without its pages
+      - name: Run the app on a phone that only exists there
         run: |
           app/test/test.sh app
           app/test/test.sh app --dark --back 6

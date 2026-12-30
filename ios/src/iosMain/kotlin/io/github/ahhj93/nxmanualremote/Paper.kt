@@ -36,6 +36,12 @@ internal class Paper(private val c: Canvas) : Pen {
     private val stroke = Paint().apply { style = PaintingStyle.Stroke }
     private val ink = org.jetbrains.skia.Paint().apply { isAntiAlias = true }
 
+    private var wide = false
+
+    override fun wide(on: Boolean) {
+        wide = on
+    }
+
     private fun filled(color: Int): Paint = fill.apply { this.color = Color(color) }
 
     private fun drawn(color: Int, width: Float, round: Boolean): Paint = stroke.apply {
@@ -80,12 +86,12 @@ internal class Paper(private val c: Canvas) : Pen {
 
     override fun text(s: String, x: Float, baseline: Float, size: Float, bold: Boolean, color: Int, fromLeft: Boolean) {
         ink.color = color
-        c.nativeCanvas.drawString(s, if (fromLeft) x else x - measure(s, size, bold) / 2, baseline, font(size, bold), ink)
+        c.nativeCanvas.drawString(s, if (fromLeft) x else x - measure(s, size, bold) / 2, baseline, font(size, bold, wide), ink)
     }
 
-    override fun measure(s: String, size: Float, bold: Boolean): Float = wide(s, font(size, bold))
+    override fun measure(s: String, size: Float, bold: Boolean): Float = length(s, font(size, bold, wide))
 
-    override fun drop(size: Float, bold: Boolean): Float = font(size, bold).metrics.let { -(it.ascent + it.descent) / 2 }
+    override fun drop(size: Float, bold: Boolean): Float = font(size, bold, wide).metrics.let { -(it.ascent + it.descent) / 2 }
 
     override fun picture(p: Picture, to: Area) {
         val image = (p as Bitmap).image
@@ -119,25 +125,25 @@ internal class Paper(private val c: Canvas) : Pen {
 
     companion object {
         /** Letter by letter: measureTextWidth() only counted the first half of a text on an iPhone. */
-        private fun wide(s: String, f: Font): Float = f.getWidths(f.getStringGlyphs(s)).sum()
+        private fun length(s: String, f: Font): Float = f.getWidths(f.getStringGlyphs(s)).sum()
 
         /** For the journal of the tests. */
         fun check(): String {
-            val f = font(60f, true)
-            return listOf("M", "1/125", "Glisse sur l'image").joinToString { "$it ${wide(it, f)} / ${TextLine.make(it, f).width} / ${f.measureTextWidth(it)}" }
+            val f = font(60f, true, false)
+            return listOf("M", "1/125", "Glisse sur l'image").joinToString { "$it ${length(it, f)} / ${TextLine.make(it, f).width} / ${f.measureTextWidth(it)}" }
         }
 
-        private val bold = face("RobotoCondensed-Bold")
-        private val regular = face("RobotoCondensed-Regular")
+        /** The narrow ones, then the others. */
+        private val faces = listOf("RobotoCondensed-Regular", "RobotoCondensed-Bold", "Roboto-Regular", "Roboto-Medium").map { face(it) }
         private val fonts = HashMap<Int, Font>()
 
         private fun face(name: String): Typeface? = Phone.file(name, "ttf")?.let { FontMgr.default.makeFromData(Data.makeFromBytes(it)) }
 
         /** Sizes are rounded to a quarter of a pixel: there are few of them, and each is made once. */
-        private fun font(size: Float, bold: Boolean): Font {
-            val key = (size * 4).roundToInt() * 2 + if (bold) 1 else 0
-            return fonts.getOrPut(key) {
-                Font(if (bold) this.bold else regular, size).apply {
+        private fun font(size: Float, bold: Boolean, wide: Boolean): Font {
+            val which = (if (wide) 2 else 0) + if (bold) 1 else 0
+            return fonts.getOrPut((size * 4).roundToInt() * 4 + which) {
+                Font(faces[which], size).apply {
                     isSubpixel = true
                     isLinearMetrics = true
                 }

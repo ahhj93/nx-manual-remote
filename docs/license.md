@@ -49,6 +49,6 @@ You may use them, copy them, change them and share them, also in a product you s
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
-## The font
+## The fonts
 
-Roboto Condensed is under neither of them. It is Copyright 2015 Google Inc., under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). This site and the app for the iPhone hold a copy of it.
+Roboto and Roboto Condensed are under neither of them. They are Copyright 2015 Google Inc., under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). The app for the iPhone holds a copy of both, and this site one of the second.

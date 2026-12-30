@@ -1,6 +1,6 @@
 # The app for the iPhone
 
-The same viewfinder as on Android, the same dialogue with the camera and the same connection: they are in [shared/](../shared). What is only here is what an iPhone does its own way: how the images are shown, the photos, the position, and what the pages look like.
+The same pages and the same viewfinder as on Android, the same dialogue with the camera and the same connection: they are in [shared/](../shared). What is only here is what an iPhone does its own way: how the images are shown, the photos, the position.
 
 It is younger than the Android app: see [its status](#status).
 
@@ -69,15 +69,14 @@ There is no Xcode project: Kotlin makes the program, and `bundle.sh` puts it in 
 
 | File | Role |
 | --- | --- |
-| `Main.kt`, `App.kt` | The start of the app, and the first page |
-| `Front.kt` | Which page is on the screen, and what happens when the app leaves it |
+| `Main.kt` | The start of the app |
+| `Home.kt` | Shows the pages, and does for them what only an iPhone can do. What happens when the app leaves the screen |
+| `App.kt`, `Paper.kt` | Draws the pages, gives them the fingers, and tells VoiceOver what is on them |
 | `Wifi.kt` | Looks for the camera on the network the iPhone is on |
-| `Live.kt` | Decodes and shows the live view, and looks for the contours in focus |
-| `Screen.kt`, `Paper.kt` | The shared viewfinder on an iPhone, and how it is drawn |
-| `Transfer.kt`, `Grid.kt` | The page of the photos on the card, and the photos sorted by day |
-| `Store.kt`, `Viewer.kt` | The photos received |
+| `LiveView.kt`, `Live.kt` | Where the live view is, and what decodes it and looks for the contours in focus |
+| `Store.kt` | The photos received |
 | `Locator.kt` | Asks the iPhone where it is |
-| `Options.kt`, `Phone.kt` | The options, the journal, what the app asks from the iPhone |
+| `Phone.kt` | What the app asks from the iPhone, and the journal |
 | `Trial.kt` | What `simulator.sh` wants done, as nobody touches the screen there |
 
 [The page of the Android app](../app/README.md#how-it-is-made) says what each file of `shared/` does.

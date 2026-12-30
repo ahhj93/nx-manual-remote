@@ -60,6 +60,12 @@ internal class Strip(private val stage: Stage, val tile: Tile, private val close
         return -1
     }
 
+    /** Its values, for a person who does not see them. */
+    fun spots(): List<Pair<String, Area>> = choices.indices.map { i ->
+        cell(i)
+        Pair(choices[i].name, Area(cell.left, cell.top, cell.right, cell.bottom))
+    }
+
     fun draw(c: Pen) {
         val u = stage.u
         c.box(r, if (stage.land) 0xEE121214.toInt() else 0xFF121214.toInt(), 5 * u)

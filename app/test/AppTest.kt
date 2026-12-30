@@ -1,9 +1,9 @@
-import io.github.ahhj93.nxmanualremote.app.Rehearsal
+import io.github.ahhj93.nxmanualremote.page.Rehearsal
 import io.github.ahhj93.nxmanualremote.screen.Sitting
 import io.github.ahhj93.nxmanualremote.screen.labels
 import kotlin.system.exitProcess
 
-/** The app without its pages: see Rehearsal, and Sitting for its viewfinder. Run by test.sh. */
+/** The app as a finger uses it: see Rehearsal, and Sitting for its viewfinder. Run by test.sh. */
 fun main(a: Array<String>) {
     var failures = 0
     val check = { what: String, ok: Boolean ->

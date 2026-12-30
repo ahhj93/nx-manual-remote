@@ -117,44 +117,44 @@ class Viewfinder(private val cam: Camera, private val host: Host) {
 
     // ----------------------------------------------------------------------- buttons
 
-    /** reach: how far around it a finger still touches it, in dp. */
-    private class Button(val name: String, val reach: Int, val tap: () -> Unit = {}) {
+    /** words: for a person who does not see it. reach: how far around it a finger still touches it, in dp. */
+    private class Button(val name: String, val words: String, val reach: Int, val tap: () -> Unit = {}) {
         val r = Area()
     }
 
-    private val shutter = Button("shutter", 6)
-    private val record = Button("record", 6) {
+    private val shutter = Button("shutter", tr("Déclencheur", "Release button"), 6)
+    private val record = Button("record", tr("Filmer", "Record a movie"), 6) {
         closeAll()
         if (stage.idle()) {
             host.click()
             cam.movie()
         }
     }
-    private val thumb = Button("thumb", 6) {
+    private val thumb = Button("thumb", tr("Dernière photo", "Last photo"), 6) {
         if (stage.idle()) {
             host.openPhotos()
         }
     }
-    private val end = Button("end", 6) {
+    private val end = Button("end", tr("Quitter", "Leave"), 6) {
         host.click()
         closeAll()
         host.end()
     }
     /** Leads to the photos on the card, beside the focus mode. */
-    private val card = Button("card", 6) {
+    private val card = Button("card", tr("Photos de la carte", "Photos on the card"), 6) {
         if (stage.idle()) {
             host.click()
             closeAll()
             host.openCard()
         }
     }
-    private val info = Button("info", 2) {
+    private val info = Button("info", tr("Montrer plus ou moins", "Show more or less"), 2) {
         closeAll()
         hidden = (hidden + 1) % 3
         arrange()
     }
-    private val zoomIn = Button("closer", 2)
-    private val zoomOut = Button("wider", 2)
+    private val zoomIn = Button("closer", tr("Zoom avant", "Zoom in"), 2)
+    private val zoomOut = Button("wider", tr("Zoom arrière", "Zoom out"), 2)
     private val buttons = listOf(shutter, record, thumb, end, card, info, zoomIn, zoomOut)
 
     /** What does not lie over the image when the phone is on its side: 0 nothing, 1 the settings, 2 the exposure too. */
@@ -745,6 +745,29 @@ class Viewfinder(private val cam: Camera, private val host: Host) {
             ?: buttons.firstOrNull { it.name == name }?.r
             ?: if (name == "image") pic else null
         return if (r == null || r.empty) null else r
+    }
+
+    /** What can be touched now, for a person who does not see it. */
+    fun spots(): List<Pair<String, Area>> {
+        val all = ArrayList<Pair<String, Area>>()
+        if (review.open) {
+            all.add(Pair(tr("Fermer la photo", "Close the photo"), review.r))
+            for (b in arrayOf(thumb, shutter, record)) {
+                all.add(Pair(b.words, b.r))
+            }
+            return all.filter { (_, r) -> !r.empty }
+        }
+        for (p in listOf(mode) + bar.params) {
+            all.add(Pair(Labels.name(p.id) + " " + Labels.of(p.id, cam.value(p.id)), p.r))
+        }
+        for (b in buttons) {
+            all.add(Pair(b.words, b.r))
+        }
+        for (t in tiles) {
+            all.add(Pair(t.words(), t.r))
+        }
+        val open = strip?.r
+        return dial.spots() + strip?.spots().orEmpty() + all.filter { (_, r) -> !r.empty && !(open != null && open.contains(r.centerX, r.centerY)) }
     }
 
     /** at: x and y of each finger on the screen, the first one first. With UP and CANCEL, of the last one that was there. */

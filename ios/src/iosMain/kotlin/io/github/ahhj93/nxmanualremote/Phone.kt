@@ -113,7 +113,16 @@ internal object Phone : Device {
 
     override fun files(then: (List<Kept>) -> Unit) = Store.refresh { then(Store.items) }
 
-    override fun thumb(photo: Kept, then: (Picture?) -> Unit) = Store.large(photo as Store.Item, BESIDE) { b -> then(b?.let { Bitmap(it) }) }
+    override fun thumb(photo: Kept, then: (Picture?) -> Unit) = large(photo, BESIDE, then)
+
+    override fun square(photo: Kept, side: Int): Picture? = Store.small(photo as Store.Item, side)?.let { Bitmap(it) }
+
+    override fun large(photo: Kept, then: (Picture?) -> Unit) = large(photo, SIDE, then)
+
+    private fun large(photo: Kept, side: Int, then: (Picture?) -> Unit) = Store.large(photo as Store.Item, side) { b -> then(b?.let { Bitmap(it) }) }
+
+    /** Photos asks whether the app may add some. */
+    override fun expects() = Store.prepare()
 
     override fun where(): String = Store.where()
 
@@ -163,11 +172,9 @@ internal object Phone : Device {
     }
     private val names = HashMap<String, String>()
 
-    /** "24 décembre 2026", from milliseconds. Main thread, as the next one. */
-    fun day(ms: Long): String = days.stringFromDate(NSDate.dateWithTimeIntervalSince1970(ms / 1000.0))
+    override fun day(ms: Long): String = days.stringFromDate(NSDate.dateWithTimeIntervalSince1970(ms / 1000.0))
 
-    /** From "2026-12-24" and what follows. "" when it is not a date. */
-    fun day(date: String): String = names.getOrPut(date.take(10)) { iso.dateFromString(date.take(10))?.let { days.stringFromDate(it) } ?: "" }
+    override fun day(date: String): String = names.getOrPut(date.take(10)) { iso.dateFromString(date.take(10))?.let { days.stringFromDate(it) } ?: "" }
 
     /** Over what is on the screen. */
     fun present(what: UIViewController) {
@@ -195,6 +202,9 @@ internal object Phone : Device {
     /** Enough for a photo as wide as the screen, and to look closer. And for the one beside the release button. */
     private const val REVIEW_SIDE = 2400
     private const val BESIDE = 300
+
+    /** Enough to judge the focus of a photo of the phone. */
+    private const val SIDE = 3000
     private val lock = Monitor()
     private val clock = NSDateFormatter().apply { dateFormat = "HH:mm:ss.SSS " }
     private var path = ""

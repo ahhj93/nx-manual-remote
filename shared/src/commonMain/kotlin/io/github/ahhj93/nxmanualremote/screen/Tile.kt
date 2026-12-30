@@ -21,6 +21,13 @@ internal class Tile(private val stage: Stage, val id: Setting?, val option: Stri
         else -> false
     }
 
+    /** For a person who does not see it. */
+    fun words(): String = label + when {
+        id != null -> ", " + Choice.of(id, stage.cam.value(id)).name
+        option == MAGNIFIER -> ""
+        else -> ", " + if (off()) tr("désactivé", "off") else tr("activé", "on")
+    }
+
     /** open: its values are shown, or it is on. */
     fun draw(c: Pen, pressed: Boolean, open: Boolean, zoom: Float) {
         val u = stage.u

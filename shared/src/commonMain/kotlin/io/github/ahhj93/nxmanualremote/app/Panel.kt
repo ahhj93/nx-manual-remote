@@ -11,9 +11,6 @@ class Panel private constructor(private val link: Link, private val host: Host) 
         /** Connects, once the phone was asked for what it needs. */
         fun connect()
 
-        /** The page of the camera, that of its photos or its viewfinder. */
-        fun open()
-
         /** Asks the person for the password of this camera, or of one that is not known yet. */
         fun password(spot: Network.Spot?)
 
@@ -88,16 +85,7 @@ class Panel private constructor(private val link: Link, private val host: Host) 
                     else tr("Ouverture du viseur…", "Opening the viewfinder…"), true)
                 cancel()
             }
-            Step.READY -> {
-                val viewfinder = tr("Ouvrir le viseur", "Open the viewfinder")
-                val photos = tr("Copier des photos", "Copy photos")
-                says(link.name() + tr(" est relié", " is connected"), false)
-                button(if (finder) viewfinder else photos, true) { host.open() }
-                if (link.switches()) {
-                    button(if (finder) photos else viewfinder, false) { link.change() }
-                }
-                button(tr("Déconnecter", "Disconnect"), false) { link.quit() }
-            }
+            Step.READY -> says(link.name() + tr(" est relié", " is connected"), false) // another page takes its place
         }
     }
 

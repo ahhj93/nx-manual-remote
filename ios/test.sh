@@ -22,5 +22,6 @@ run() {
 gradle --console=plain macosArm64TestBinaries
 run '*.cam.*'
 run '*.app.*'
+run '*.page.*'
 run '*.screen.*'
 run '*SessionTest.session' --mode MobileLink

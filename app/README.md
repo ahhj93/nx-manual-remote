@@ -75,7 +75,7 @@ sudo apt install aapt dalvik-exchange zipalign apksigner proguard-cli default-jr
 # and the Kotlin compiler: https://kotlinlang.org/docs/command-line.html
 ./build.sh          # build/nx-manual-remote.apk, signed with a throwaway key
 ./test/test.sh      # what the app and the camera say to each other, with the fake camera, on a computer (needs ffmpeg and python3)
-./test/test.sh app  # the app without its pages, from the search to the goodbye
+./test/test.sh app  # the whole app as a finger uses it, from the search to the goodbye
 ./test/test.sh screen  # its viewfinder, on a screen that only exists there
 ```
 
@@ -106,20 +106,24 @@ To release a version, set it in `AndroidManifest.xml` on `main`, with a higher `
 | `screen/Card.kt`, `screen/Cell.kt` | What the page of the photos on the card says and does, and a photo in it |
 | `app/Link.kt`, `app/Network.kt`, `app/Device.kt` | The connection as the pages see it, from the search to the goodbye, and what it asks from the phone |
 | `app/Stream.kt` | Receives the live view, and opens it again when that is needed |
-| `app/Scene.kt`, `app/Transfer.kt`, `app/Panel.kt`, `app/Pages.kt` | What is behind each page: the viewfinder, the photos on the card, the first page, the photos received |
+| `app/Transfer.kt`, `app/Panel.kt`, `app/Pages.kt` | What is behind the pages: the photos on the card, the first page, the photos received |
 | `app/Whereabouts.kt`, `app/Option.kt`, `app/Loader.kt`, `app/Line.kt` | The position, the options, the small images, the photos sorted by day |
-| `App.kt`, `Phone.kt`, `Ui.kt` | What lasts as long as the app, what it asks from Android, the small views |
+| `page/Front.kt`, `page/Page.kt` | Which page is on the screen, and what each of them does |
+| `page/HomePage.kt`, `page/CardPage.kt`, `page/OptionsPage.kt`, `page/ViewerPage.kt` | The first page, the photos on the card, the options, the photos received |
+| `page/FinderPage.kt`, `page/Scene.kt` | The page of the viewfinder, and what links it to the camera and the live view |
+| `page/Sheet.kt`, `page/Builder.kt`, `page/Photos.kt` | A page that scrolls, its words and buttons, the photos in rows |
+| `App.kt`, `Phone.kt` | What lasts as long as the app, what it asks from Android |
+| `Home.kt` | The only screen: it shows the pages, and does for them what only Android can do |
+| `PageView.kt`, `Paper.kt` | Draws the pages, gives them the fingers, and tells TalkBack what is on them |
 | `Wifi.kt` | Finds and joins the network of the camera |
 | `Locator.kt` | Asks Android where the phone is |
-| `Finder.kt`, `FinderView.kt`, `Paper.kt` | The page of the viewfinder, and how it is drawn |
-| `LivePlayer.kt` | Decodes and draws the live view |
+| `LiveView.kt`, `LivePlayer.kt` | Where the live view is, and what decodes and draws it |
 | `Peaking.kt`, `PeakingView.kt`, `Glimpse.kt` | Decode it a second time to look for the contours in focus, and draw them. The live view does not wait for them. And a small image of it, to look at before a focus |
-| `Home.kt`, `Transfer.kt`, `Viewer.kt`, `DayGrid.kt` | The other pages |
 | `Store.kt` | The photos received |
 | `Goodbye.kt` | Says goodbye to the camera when the app is swiped away |
 | `Journal.kt` | What the app and the camera said, kept on the phone until its owner shares it |
 
-Everything is in Kotlin. `cam/`, `screen/` and `app/` are in [shared/](../shared) and know nothing of Android: [the app for the iPhone](../ios) uses the same code, and it can be tested on a computer. The rest is here: what each page looks like, and what only Android can do. All that `cam/` asks from the system is in `System.kt`, with `System.jvm.kt` for Android.
+Everything is in Kotlin. `cam/`, `screen/`, `app/` and `page/` are in [shared/](../shared) and know nothing of Android: [the app for the iPhone](../ios) uses the same code, and it can be tested on a computer. The rest is here: what only Android can do. All that `cam/` asks from the system is in `System.kt`, with `System.jvm.kt` for Android.
 
 ## Journal
 

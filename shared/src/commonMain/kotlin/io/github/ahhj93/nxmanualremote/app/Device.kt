@@ -41,8 +41,23 @@ interface Device {
     /** A small image of a photo that is on the phone. then: on the main thread, null when it cannot be read. */
     fun thumb(photo: Kept, then: (Picture?) -> Unit)
 
+    /** The same, a square about that many pixels wide, for a page of them. Not on the main thread. */
+    fun square(photo: Kept, side: Int): Picture?
+
+    /** The photo, large enough to judge the focus. then: on the main thread, null when it cannot be read. */
+    fun large(photo: Kept, then: (Picture?) -> Unit)
+
     /** For the person, where they are: "dans Photos". */
     fun where(): String
+
+    /** Files are about to come: the person may have to allow it first. */
+    fun expects()
+
+    /** "24 décembre 2026", from milliseconds. Main thread, as the next one. */
+    fun day(ms: Long): String
+
+    /** From "2026-12-24" and what follows. "" when it is not a date. */
+    fun day(date: String): String
 
     /** Where a file of the camera goes. Not on the main thread. */
     fun create(name: String, type: String): Copier.File

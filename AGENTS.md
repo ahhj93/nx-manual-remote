@@ -21,13 +21,14 @@ NX Manual Remote is an app for Android and the iPhone that controls Samsung came
 | --- | --- |
 | `app/` | the app for Android; [its page](app/README.md#how-it-is-made) says what each file does |
 | `shared/src/commonMain/.../cam/` | the dialogue with the camera, without Android nor Java |
-| `shared/src/commonMain/.../app/` | what both apps do: `Link.kt`, the connection; `Stream.kt`, the live view; what is behind each page. `Device`, `Network` and the `View`, `Page` and `Host` interfaces are what each phone does its own way |
+| `shared/src/commonMain/.../app/` | what both apps do: `Link.kt`, the connection; `Stream.kt`, the live view; what is behind each page. `Device` and `Network` are what each phone does its own way |
+| `shared/src/commonMain/.../page/` | the pages of both apps, drawn with `Pen` too. `Front` chooses which one is on the screen; `HomePage`, `CardPage` and `OptionsPage` are a `Sheet`, that scrolls, on which a `Builder` puts words and buttons below one another. `FinderPage` shows the viewfinder, `ViewerPage` a photo. `Front.Host` and `Scene.View` are what each phone does its own way |
 | `shared/src/commonMain/.../screen/` | the viewfinder of both apps, drawn with `Pen`: a `Paper.kt` for each phone. `Viewfinder.kt` places everything and follows the finger; its parts are `ExposureBar`, `Dial`, `Tile`, `Strip`, `Magnifier`, `FocusFrame` and `ReviewPane`, which share a `Stage`. `Card.kt`, what the page of the photos on the card says |
 | `shared/src/jvmMain/` | what it needs from the system, for Android |
 | `shared/src/appleMain/` | the same for the iPhone, and for the Mac that runs the tests |
-| `shared/src/commonTest/` | run on a Mac by `ios/test.sh`: a short session; `Rehearsal.kt`, the app without its pages, and `Sitting.kt`, the viewfinder on a screen that only exists there, which `app/test/test.sh app` and `screen` run too |
+| `shared/src/commonTest/` | run on a Mac by `ios/test.sh`: a short session; `Rehearsal.kt`, the whole app as a finger uses it, on a phone that only exists there; and `Sitting.kt`, its viewfinder. `app/test/test.sh app` and `screen` run them too |
 | `ios/src/` | the app for the iPhone: Kotlin, with Compose Multiplatform. Built by GitHub on a Mac; [its page](ios/README.md#how-it-is-made) says what each file does |
-| `ios/bundle/` | the description of the app, its icon and its font (Roboto Condensed, Apache 2.0) |
+| `ios/bundle/` | the description of the app, its icon and its fonts (Roboto and Roboto Condensed, Apache 2.0) |
 | `ios/bundle.sh`, `ios/simulator.sh` | makes the unsigned `.ipa`, with the version of `app/AndroidManifest.xml`; runs the app in the simulator with the fake camera and takes screenshots. The pictures of the iPhone in the README are made by a run of `ios.yml` with `pictures` |
 | `shared/build.sh` | compiles both; the two scripts below call it |
 | `app/build.sh` | builds the APK |
@@ -48,19 +49,20 @@ NX Manual Remote is an app for Android and the iPhone that controls Samsung came
 ```bash
 app/build.sh          # app/build/nx-manual-remote.apk
 app/test/test.sh      # a whole session; also takes the options of app/test/fake_camera.py
-app/test/test.sh app  # the shared connection, live view, photos and copy; then the same options
+app/test/test.sh app  # the whole app: the pages, the connection, the live view, photos and copy; then the same options
 app/test/test.sh screen  # what the viewfinder shows and what a finger does there; then the same options
 zensical build --strict  # the site, in site/; the workflow says which version to install
 ```
 
-Run them after a change. The tests of the viewfinder look at its words, at its places and at what a touch does, not at the drawings: nothing tests how it looks, so say so instead of reporting a change there as verified. For the iPhone, look at the screenshots of the workflow.
+Run them after a change. The tests of the pages and of the viewfinder look at their words, at their places and at what a touch does, not at the drawings: nothing tests how it looks, so say so instead of reporting a change there as verified. For the iPhone, look at the screenshots of the workflow.
 
 ## Things to know
 
-- `cam/`, `screen/` and `app/` must use neither Android nor Java, only `System.kt`: the iPhone uses them too. What both apps do belongs there, not in `app/src/` or `ios/src/`. Commands go to the camera one at a time, from the thread of `Camera`, with every argument the camera declares and no other.
+- `cam/`, `screen/`, `app/` and `page/` must use neither Android nor Java, only `System.kt`: the iPhone uses them too. What both apps do belongs there, not in `app/src/` or `ios/src/`. Commands go to the camera one at a time, from the thread of `Camera`, with every argument the camera declares and no other.
 - Never open or close the live view while the camera takes a photo (`Listener.liveView()`).
 - Greet the camera once, and always say goodbye. An attempt to connect that nobody wants any more must stop at once.
 - `Choice` must accept any value: the lists come from the camera and change with the model. An unknown value keeps the camera's own words.
+- A page has no views: what can be touched or read on it is an `Item` with its words, which `spots()` gives to TalkBack and VoiceOver. An item without words is not heard.
 - Do not scale the canvas of a view before drawing a path: until Android 9 the graphics card draws it at its original size, then enlarges it, and it looks jagged. `Glyph` asks for a `Pen.stamp()` instead, which the `Paper.kt` of Android draws into a bitmap of the final size.
 - Without the key of the released app, `build.sh` signs with a throwaway key, and Android refuses to install the result over the released app.
 - The workflow publishes a release when it is run by hand with the box ticked. The key is in the secrets of the repository. Never print it, and never give it to a pull request.

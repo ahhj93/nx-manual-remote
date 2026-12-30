@@ -1,65 +1,59 @@
 package io.github.ahhj93.nxmanualremote
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import io.github.ahhj93.nxmanualremote.Phone.onMain
-import io.github.ahhj93.nxmanualremote.app.Kept
-import io.github.ahhj93.nxmanualremote.app.Link
-import io.github.ahhj93.nxmanualremote.app.Scene
+import io.github.ahhj93.nxmanualremote.app.Stream
 import io.github.ahhj93.nxmanualremote.cam.Camera
 import io.github.ahhj93.nxmanualremote.cam.Echo
 import io.github.ahhj93.nxmanualremote.cam.IOException
 import io.github.ahhj93.nxmanualremote.cam.Log
+import io.github.ahhj93.nxmanualremote.page.Scene
 import io.github.ahhj93.nxmanualremote.screen.Area
+import io.github.ahhj93.nxmanualremote.screen.Pen
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
-import platform.UIKit.UIImpactFeedbackGenerator
-import platform.UIKit.UIImpactFeedbackStyle
-import platform.UIKit.UISelectionFeedbackGenerator
 
-/** The shared viewfinder on this phone: where it is drawn, and what only an iPhone can do for it. Main thread only. */
-internal class Screen(link: Link, private val camera: Camera) : Scene.View {
-    /** Changes when something has to be drawn again. */
-    var drawn by mutableIntStateOf(0)
+/** The live image and the contours in focus over it, under the page that shows the viewfinder. Main thread only. */
+internal object LiveView : Scene.View {
+    private var scene: Scene? = null
+    /** What decodes it, while there is a viewfinder. */
+    var live by mutableStateOf<Live?>(null)
         private set
-    /** Where the live view is, in pixels. */
+    /** Where it is, in pixels. */
     var photo by mutableStateOf<Area?>(null)
         private set
     private val stream = Area()
     private var degrees = 0
     private var contours: Bitmap? = null
-    private val touch = UISelectionFeedbackGenerator()
-    private val knock = UIImpactFeedbackGenerator(style = UIImpactFeedbackStyle.UIImpactFeedbackStyleMedium)
-    private val scene = Scene(link, camera, Phone, this)
-    val finder = scene.finder
-    val live = Live(scene.stream) { mask, w, h -> onMain { contours(mask, w, h) } }
-    private var closed = false
     private var echo: Echo? = null
 
-    init {
+    override fun begin(scene: Scene, camera: Camera): Stream.Display {
         try {
             echo = Echo(camera.stream()[0]).also { it.start() }
         } catch (e: IOException) {
             Log.d("echo: ${e.message}")
         }
-        scene.open(live)
-        scene.show()
+        val now = Live(scene.stream) { mask, w, h -> onMain { contours(mask, w, h) } }
+        this.scene = scene
+        live = now
+        return now
     }
 
-    fun close() {
-        closed = true
+    override fun end() {
         echo?.close()
-        scene.close()
+        echo = null
+        scene = null
+        live = null
+        photo = null
+        contours = null
     }
 
-    fun draw(c: Canvas) {
-        val pen = Paper(c)
+    fun draw(pen: Pen) {
         val mask = contours
         val at = photo
         if (mask != null && at != null && degrees == 0) {
@@ -68,20 +62,17 @@ internal class Screen(link: Link, private val camera: Camera) : Scene.View {
             pen.picture(mask, stream)
             pen.restore()
         }
-        finder.draw(pen)
     }
-
-    /** How much is shown of what is in focus, as with its tile. */
-    fun focus(level: Int) = scene.peaking(level)
 
     /** The contours of what is in focus, one byte per pixel. */
     private fun contours(mask: ByteArray, width: Int, height: Int) {
-        if (closed || live.peaking == 0 || !scene.live()) {
+        val s = scene ?: return
+        if (live?.peaking == 0 || !s.live()) {
             return
         }
         val pixels = ByteArray(width * height * 4)
         // the black bars of the stream make a sharp line at the edge of the photo
-        val bars = camera.state().bars()
+        val bars = s.camera.state().bars()
         val across = bars[0] * width / 640 + EDGE
         val down = bars[1] * height / 480 + EDGE
         for (i in mask.indices) {
@@ -94,24 +85,18 @@ internal class Screen(link: Link, private val camera: Camera) : Scene.View {
         }
         val info = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
         contours = Bitmap(Image.makeRaster(info, pixels, width * 4).toComposeImageBitmap())
-        redraw()
-    }
-
-    // -------------------------------------------------------------------- for the scene
-
-    override fun redraw() {
-        drawn++
+        Home.redraw()
     }
 
     override fun place(stream: Area, photo: Area, zoom: Float, degrees: Int) {
         this.stream.set(stream)
         this.degrees = degrees
         this.photo = Area(photo.left, photo.top, photo.right, photo.bottom)
-        live.view.place(stream, photo, degrees)
+        live?.view?.place(stream, photo, degrees)
     }
 
     override fun peaking(level: Int) {
-        live.peaking = level
+        live?.peaking = level
         if (level == 0) {
             stopped()
         }
@@ -119,25 +104,15 @@ internal class Screen(link: Link, private val camera: Camera) : Scene.View {
 
     override fun stopped() {
         contours = null
-        redraw()
+        Home.redraw()
     }
 
     override fun look(x: Float, y: Float, then: (Boolean) -> Unit) {
         val at = photo ?: return then(false)
-        live.look((x - stream.left) / stream.width, (y - stream.top) / stream.height, floatArrayOf((at.left - stream.left) / stream.width,
+        val from = live ?: return then(false)
+        from.look((x - stream.left) / stream.width, (y - stream.top) / stream.height, floatArrayOf((at.left - stream.left) / stream.width,
             (at.top - stream.top) / stream.height, (at.right - stream.left) / stream.width, (at.bottom - stream.top) / stream.height), then)
     }
 
-    override fun open(photo: Kept) = Viewer.open(photo as Store.Item)
-
-    override fun hasEnd(): Boolean = true
-
-    override fun click() {
-    }
-
-    override fun tick(strong: Boolean) = if (strong) knock.impactOccurred() else touch.selectionChanged()
-
-    private companion object {
-        const val EDGE = 4
-    }
+    private const val EDGE = 4
 }
