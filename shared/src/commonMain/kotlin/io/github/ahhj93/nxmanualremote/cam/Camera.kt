@@ -129,14 +129,7 @@ class Camera private constructor(private val contact: Contact) {
         queue(Problem.SETTING) {
             if (flashMoved && phase == Phase.READY) {
                 flashMoved = false
-                try {
-                    refresh()
-                } catch (e: Contact.Fault) {
-                    if (e.status == 404) {
-                        throw e
-                    }
-                    Log.d("flash: ${e.message}")
-                }
+                evenRefused("flash") { refresh() }
                 Log.d("flash: " + flashNow())
             }
         }
@@ -302,8 +295,8 @@ class Camera private constructor(private val contact: Contact) {
                 }
             } catch (e: Contact.Fault) {
                 Log.d("$problem: ${e.message}")
-                if (e.status == 404) {
-                    leave("404")
+                if (e.status == GONE) {
+                    leave(GONE.toString())
                 } else {
                     failed(problem, e.message.toString())
                 }
@@ -388,16 +381,8 @@ class Camera private constructor(private val contact: Contact) {
         val all = inOrder(before)
         queue(Problem.SETTING) {
             for ((s, value) in all) {
-                if (!state.available(s) || value !in state.values(s) || value == state.current(s)) {
-                    continue
-                }
-                try {
-                    choose(s, value)
-                } catch (e: Contact.Fault) {
-                    if (e.status == 404) {
-                        throw e
-                    }
-                    Log.d("again: ${e.message}")
+                if (state.available(s) && value in state.values(s) && value != state.current(s)) {
+                    evenRefused("again") { choose(s, value) }
                 }
             }
             wishes.hold {
@@ -486,13 +471,7 @@ class Camera private constructor(private val contact: Contact) {
     /** The camera refuses when there is nothing to let go of. */
     private fun letGo() {
         if (can("ReleaseSelfTimer")) {
-            try {
-                call("ReleaseSelfTimer", READ_MS, "RELEASETIMER", "0")
-            } catch (e: Contact.Fault) {
-                if (e.status == 404) {
-                    throw e
-                }
-            }
+            evenRefused(null) { call("ReleaseSelfTimer", READ_MS, "RELEASETIMER", "0") }
         }
     }
 
@@ -772,6 +751,20 @@ class Camera private constructor(private val contact: Contact) {
         }
     }
 
+    /** Goes on when the camera does not want to, unless it is no longer there. what: for the journal. */
+    private inline fun evenRefused(what: String?, job: () -> Unit) {
+        try {
+            job()
+        } catch (e: Contact.Fault) {
+            if (e.status == GONE) {
+                throw e
+            }
+            if (what != null) {
+                Log.d("$what: ${e.message}")
+            }
+        }
+    }
+
     // ----------------------------------------------------------------------- helpers
 
     private fun phase(p: Phase) {
@@ -809,6 +802,8 @@ class Camera private constructor(private val contact: Contact) {
         /** An exposure of 30 s, then as much to reduce the noise. */
         private const val SHOT_MS = 90000
         private const val HOLD_MS = 60000
+        /** What a camera that left its mode answers. */
+        private const val GONE = 404
         /** Given to gone(): the camera does this in the dark. */
         const val LEFT_AFTER_FOCUS = "focus"
 

@@ -32,7 +32,7 @@ object Option {
     fun id(d: Device): String {
         d.text(ID)?.let { return it }
         val s = StringBuilder("02")
-        for (i in 0 until 5) {
+        repeat(5) {
             val n = Random.nextInt(256)
             s.append(':').append(HEX[n shr 4]).append(HEX[n and 15])
         }

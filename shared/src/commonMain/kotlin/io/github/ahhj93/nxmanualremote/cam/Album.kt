@@ -109,27 +109,11 @@ class Album(private val contact: Contact) {
             while (!closed) {
                 val answer = line.hold { if (closed) null else browse(folder, from, if (seen.size == 1) TRIES else 1) } ?: return
                 val items = ArrayList<Item>()
-                var n = 0
                 val result = Xml.text(answer, "Result")
                 if (total == 0) {
                     Log.d("album: folder $folder, ${Xml.text(answer, "TotalMatches")} in it: " + result.take(1500).replace(BLANKS, " "))
                 }
-                if (result.isNotEmpty()) {
-                    for (e in Xml.parse(result).children) {
-                        n++
-                        if (e.name == "container") {
-                            val id = e.attribute("id")
-                            if (id.isNotEmpty() && seen.add(id)) {
-                                folders.add(id)
-                            }
-                        } else if (e.name == "item") {
-                            val i = item(e)
-                            if (i != null && seen.add(i.url)) {
-                                items.add(i)
-                            }
-                        }
-                    }
-                }
+                val n = if (result.isEmpty()) 0 else sort(Xml.parse(result), seen, folders, items)
                 total += items.size
                 if (items.isNotEmpty()) {
                     listener?.found(items, false)
@@ -142,6 +126,24 @@ class Album(private val contact: Contact) {
         }
         Log.d("album: $total files")
         listener?.found(ArrayList(), true)
+    }
+
+    /** Adds what is new to the folders and to the items. How many there were in this answer. */
+    private fun sort(result: Element, seen: HashSet<String>, folders: ArrayList<String>, items: ArrayList<Item>): Int {
+        for (e in result.children) {
+            if (e.name == "container") {
+                val id = e.attribute("id")
+                if (id.isNotEmpty() && seen.add(id)) {
+                    folders.add(id)
+                }
+            } else if (e.name == "item") {
+                val i = item(e)
+                if (i != null && seen.add(i.url)) {
+                    items.add(i)
+                }
+            }
+        }
+        return result.children.size
     }
 
     private fun browse(folder: String, from: Int, tries: Int): Element {

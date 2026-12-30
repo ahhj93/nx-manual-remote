@@ -113,78 +113,21 @@ object H264 {
         val level = from.read(8)
         out.write(if (roomy) 51 else level, 8) // the lower ones do not allow that much memory
         from.copyUe(out)
-        if (high(profile)) {
-            val chroma = from.copyUe(out)
-            if (chroma == 3) {
-                from.copy(out, 1)
-            }
-            from.copyUe(out)
-            from.copyUe(out)
-            from.copy(out, 1)
-            if (from.copy(out, 1) == 1) {
-                return null // own scaling lists: not worth it
-            }
+        if (high(profile) && !colors(from, out)) {
+            return null
         }
         from.copyUe(out)
-        val order = from.copyUe(out)
-        if (order == 0) {
-            from.copyUe(out)
-        } else if (order == 1) {
-            from.copy(out, 1)
-            from.copyUe(out)
-            from.copyUe(out)
-            for (n in 0 until from.copyUe(out)) {
-                from.copyUe(out)
-            }
-        }
-        var references = from.ue()
-        if (roomy) {
-            references = ROOM
-        }
+        order(from, out)
+        val told = from.ue()
+        val references = if (roomy) ROOM else told
         out.ue(references)
         from.copy(out, 1)
-        from.copyUe(out)
-        from.copyUe(out)
-        if (from.copy(out, 1) == 0) {
-            from.copy(out, 1)
-        }
-        from.copy(out, 1)
-        if (from.copy(out, 1) == 1) {
-            for (n in 0 until 4) {
-                from.copyUe(out)
-            }
-        }
+        size(from, out)
         val more = from.read(1) == 1
         out.write(1, 1)
         var limits = false
         if (more) {
-            if (from.copy(out, 1) == 1 && from.copy(out, 8) == 255) {
-                from.copy(out, 32)
-            }
-            if (from.copy(out, 1) == 1) {
-                from.copy(out, 1)
-            }
-            if (from.copy(out, 1) == 1) {
-                from.copy(out, 4)
-                if (from.copy(out, 1) == 1) {
-                    from.copy(out, 24)
-                }
-            }
-            if (from.copy(out, 1) == 1) {
-                from.copyUe(out)
-                from.copyUe(out)
-            }
-            if (from.copy(out, 1) == 1) {
-                from.copy(out, 32)
-                from.copy(out, 32)
-                from.copy(out, 1)
-            }
-            val nal = hrd(from, out)
-            val vcl = hrd(from, out)
-            if (nal || vcl) {
-                from.copy(out, 1)
-            }
-            from.copy(out, 1)
+            details(from, out)
             limits = from.read(1) == 1
         } else {
             out.write(0, 8) // nothing else to say: eight flags
@@ -206,6 +149,79 @@ object H264 {
         out.ue(maxOf(1, references)) // images to keep
         out.write(1, 1)
         return escape(sps[0], out.bytes())
+    }
+
+    /** False when it has its own scaling lists: not worth it. */
+    private fun colors(from: Bits, out: Writer): Boolean {
+        val chroma = from.copyUe(out)
+        if (chroma == 3) {
+            from.copy(out, 1)
+        }
+        from.copyUe(out)
+        from.copyUe(out)
+        from.copy(out, 1)
+        return from.copy(out, 1) == 0
+    }
+
+    /** How the images are numbered. */
+    private fun order(from: Bits, out: Writer) {
+        val kind = from.copyUe(out)
+        if (kind == 0) {
+            from.copyUe(out)
+        } else if (kind == 1) {
+            from.copy(out, 1)
+            from.copyUe(out)
+            from.copyUe(out)
+            for (n in 0 until from.copyUe(out)) {
+                from.copyUe(out)
+            }
+        }
+    }
+
+    /** With what is cut off its sides. */
+    private fun size(from: Bits, out: Writer) {
+        from.copyUe(out)
+        from.copyUe(out)
+        if (from.copy(out, 1) == 0) {
+            from.copy(out, 1)
+        }
+        from.copy(out, 1)
+        if (from.copy(out, 1) == 1) {
+            for (n in 0 until 4) {
+                from.copyUe(out)
+            }
+        }
+    }
+
+    /** What is not needed to decode, up to how many images have to wait: proportions, colors, times. */
+    private fun details(from: Bits, out: Writer) {
+        if (from.copy(out, 1) == 1 && from.copy(out, 8) == 255) {
+            from.copy(out, 32)
+        }
+        if (from.copy(out, 1) == 1) {
+            from.copy(out, 1)
+        }
+        if (from.copy(out, 1) == 1) {
+            from.copy(out, 4)
+            if (from.copy(out, 1) == 1) {
+                from.copy(out, 24)
+            }
+        }
+        if (from.copy(out, 1) == 1) {
+            from.copyUe(out)
+            from.copyUe(out)
+        }
+        if (from.copy(out, 1) == 1) {
+            from.copy(out, 32)
+            from.copy(out, 32)
+            from.copy(out, 1)
+        }
+        val nal = hrd(from, out)
+        val vcl = hrd(from, out)
+        if (nal || vcl) {
+            from.copy(out, 1)
+        }
+        from.copy(out, 1)
     }
 
     private fun hrd(from: Bits, out: Writer): Boolean {
