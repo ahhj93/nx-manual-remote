@@ -268,6 +268,9 @@ internal class Rehearsal(host: String, address: String, verbose: Boolean, privat
         looks("the card after a copy")
         tap("Live")
         until("and back", 15000) { phone.ask { phone.viewfinders == 3 && (phone.shown?.images ?: 0) > 30 } }
+        tap("Last photo")
+        until("with what was copied", 3000) { phone.says("1/2   SAM_8845.JPG") }
+        check("the back key", phone.back() && phone.find("Release button") != null)
     }
 
     /**

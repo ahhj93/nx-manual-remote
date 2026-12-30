@@ -165,7 +165,17 @@ class Front(val link: Link, private val device: Device, private val host: Host, 
 
     internal fun options() = cover(OptionsPage(this, device, host))
 
-    fun open(photo: Kept) = if (photo.movie) host.play(photo) else cover(ViewerPage(this, files, photo, device, host))
+    fun open(photo: Kept) {
+        if (photo.movie) {
+            host.play(photo)
+            return
+        }
+        if (files.none { it.id == photo.id }) {
+            files = listOf(photo) + files
+        }
+        cover(ViewerPage(this, files, photo, device, host))
+        look() // some may have been copied
+    }
 
     private fun cover(with: Page) {
         over?.close()

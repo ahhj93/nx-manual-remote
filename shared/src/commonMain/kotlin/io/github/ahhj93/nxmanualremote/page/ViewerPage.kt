@@ -22,7 +22,10 @@ internal class ViewerPage(private val front: Front, all: List<Kept>, first: Kept
     private var stale = true
     private var pressed: Item? = null
 
-    fun photos(all: List<Kept>) = pages.photos(all.filter { !it.movie })
+    fun photos(all: List<Kept>) {
+        stale = true // how many there are
+        pages.photos(all.filter { !it.movie })
+    }
 
     override fun size(f: Frame) {
         frame = f
