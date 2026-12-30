@@ -34,7 +34,7 @@ A remote viewfinder with DSLR-style manual controls for Samsung cameras with Wi-
 | --- | --- | --- | --- |
 | ![The settings are under the live image, as on Android](docs/images/iphone-portrait.png) | ![White balance choices at the bottom of the screen](docs/images/iphone-choices.png) | ![Five photos of the card are chosen, with a button to copy them](docs/images/iphone-copy.png) | ![How to connect the camera, a button to do it, and the photos already received](docs/images/iphone-home.png) |
 
-_Both apps, version 1.2.1, in simulators with a fake camera. The landscapes and the flowers are drawn. The pictures in landscape are from Android; [those of the iPhone](ios/README.md) look nearly the same._
+_Both apps, version 1.3.0, in simulators with a fake camera. The landscapes and the flowers are drawn. The pictures in landscape are from Android; [those of the iPhone](ios/README.md) look nearly the same._
 
 ## What it does
 
