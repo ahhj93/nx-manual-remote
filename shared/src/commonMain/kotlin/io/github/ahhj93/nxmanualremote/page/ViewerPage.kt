@@ -195,7 +195,7 @@ internal class ViewerPage(private val front: Front, all: List<Kept>, first: Kept
             i.act?.invoke()
             return
         }
-        if (barAt.contains(downX, downY)) {
+        if (barAt.contains(downX, downY) && !many) {
             return
         }
         if (!moves && !many) {

@@ -119,6 +119,7 @@ class Front(val link: Link, private val device: Device, private val host: Host, 
             }
         } else if (now !== home) {
             turn(home)
+            look() // some may have been copied
         }
         if (photos != link.photos) {
             photos = link.photos

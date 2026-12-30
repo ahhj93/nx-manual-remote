@@ -315,6 +315,12 @@ internal class FakePhone(private val host: String, private val address: String) 
         front.show()
     }
 
+    /** The system took the app off the screen, and the person comes back to it. */
+    fun again() {
+        ask { front.close() }
+        open()
+    }
+
     /** On the main thread, as all that has to do with the pages. */
     fun <T> ask(what: () -> T): T {
         var got: Result<T>? = null

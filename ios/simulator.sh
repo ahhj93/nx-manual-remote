@@ -94,7 +94,7 @@ if [ -n "${PICTURES:-}" ]; then
     exit
 fi
 
-session "options;option place on;option grid on;wait 1000;shot options;option grid off;shut;connect;wait 6000;shot upright;tap ISO;wait 500;shot dial;tap ISO;tap WB;wait 500;shot choices;tap WB;focus 30 60;wait 3000\
+session "wait 1500;options;wait 500;option place on;option grid on;wait 1000;shot options;option grid off;shut;connect;wait 6000;shot upright;tap ISO;wait 500;shot dial;tap ISO;tap WB;wait 500;shot choices;tap WB;focus 30 60;wait 3000\
 ;tap shutter;wait 2500;shot photo;turn landscape;wait 4000;peaking 2;wait 1500;shot side;peaking 0;tap magnifier;wait 500;shot larger;tap magnifier;tap magnifier\
 ;tap DRIVE;wait 500;shot drive;tap DRIVE;turn portrait;wait 2000;tap end;wait 1500" --default FileSaveValue=Smartphone+Camera
 # a photo that takes long, and is cut: its small image is shown meanwhile

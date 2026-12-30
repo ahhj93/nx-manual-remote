@@ -20,6 +20,7 @@ internal class CardPage(private val link: Link, val transfer: Transfer, private 
 
     init {
         transfer.page = this
+        redraw() // it may already know what is on the card
     }
 
     override fun size(f: Frame) {

@@ -238,25 +238,30 @@ internal class Rehearsal(host: String, address: String, verbose: Boolean, privat
         check("the keys do nothing there", phone.ask { phone.front.scene() } == null)
         tap("Close")
         check("the viewfinder again", phone.find("Release button") != null && phone.ask { phone.front.scene() } === phone.scene)
-        card(shown)
+        phone.again()
+        until("also after the app was opened again", 8000) { phone.find("Release button") != null && phone.viewfinders == 2 && phone.shown!!.images > 30 }
+        card()
         quits()
+        until("the photos that were taken and copied", 3000) { phone.says("SAM_8845.JPG") && phone.says("SAM_0230.JPG") }
         check("$looked looks at the pages", looked > 300)
     }
 
-    private fun card(shown: FakePhone.Shown) {
+    private fun card() {
         tap("Photos on the card")
         until("to its card", 15000) { phone.ask { link.transfer?.card?.items?.size == 230 && link.step == Link.Step.READY } }
-        check("one viewfinder, closed", phone.ask { phone.scene } == null && shown.closed)
+        check("the viewfinder is closed", phone.ask { phone.scene } == null && phone.shown!!.closed)
         until("what it says", 3000) { phone.says("NX3000") && phone.says("230 files") && phone.says("SAM_0230.JPG") }
         tap("SAM_0230.JPG")
         check("it is chosen", phone.says("SAM_0230.JPG, chosen"))
         looks("the card")
+        phone.again()
+        check("the same after the app was opened again", phone.says("230 files") && phone.says("SAM_0230.JPG, chosen"))
         tap(phone.spots().last { it.act != null }.words)
         until("a copy", 15000) { phone.ask { phone.files.containsKey("SAM_0230.JPG") && !link.transfer!!.running() } && phone.says("SAM_0230.JPG, copied") }
         check("what it says of it", phone.says("1 file there") && phone.says("229 not copied yet"))
         looks("the card after a copy")
         tap("Live")
-        until("and back", 15000) { phone.ask { phone.viewfinders == 2 && (phone.shown?.images ?: 0) > 30 } }
+        until("and back", 15000) { phone.ask { phone.viewfinders == 3 && (phone.shown?.images ?: 0) > 30 } }
     }
 
     /**
