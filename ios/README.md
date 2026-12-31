@@ -8,7 +8,7 @@ It is younger than the Android app: see [its status](#status).
 | --- | --- |
 | ![The settings are beside the live image, with the exposure at the bottom](../docs/images/iphone-landscape.png) | ![Shutter speeds on a dial above the exposure bar](../docs/images/iphone-dial.png) |
 
-_Version 1.3.0 in the simulator of Apple, with a fake camera. The landscape is drawn. More pictures are in [the README](../README.md)._
+_Version 1.3.0 in the simulator of Apple, with a fake camera. The landscape is drawn. More pictures are on [the site](https://ahhj93.github.io/nx-manual-remote/)._
 
 ## Installing
 

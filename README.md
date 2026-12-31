@@ -22,26 +22,6 @@ _The presentation is an animation: the camera and the landscapes are drawn, and 
 
 With music: [wide](docs/videos/presentation.mp4), [vertical](docs/videos/presentation-vertical.mp4), [square](docs/videos/presentation-square.mp4).
 
-![Viewfinder in landscape: the settings lie over the live image, with the exposure at the bottom](docs/images/landscape.png)
-
-| Touch dial | Strip of choices |
-| --- | --- |
-| ![Shutter speeds on a dial above the exposure bar](docs/images/landscape-dial.png) | ![White balance choices at the bottom of the screen](docs/images/landscape-choices.png) |
-
-| Focus peaking | Magnifier |
-| --- | --- |
-| ![The flower in focus is outlined in red, the blurred ones behind it are not](docs/images/landscape-peaking.png) | ![The same flower twice as large, with a small map of the part that is seen](docs/images/landscape-magnifier.png) |
-
-| Android: viewfinder | Choices | Copy from the card | First screen |
-| --- | --- | --- | --- |
-| ![The settings are under the live image](docs/images/portrait.png) | ![White balance choices at the bottom of the screen](docs/images/portrait-choices.png) | ![Five photos of the card are chosen, with a button to copy them](docs/images/copy.png) | ![A button to connect the camera, and the photos already received](docs/images/home.png) |
-
-| iPhone: viewfinder | Choices | Copy from the card | First screen |
-| --- | --- | --- | --- |
-| ![The settings are under the live image, as on Android](docs/images/iphone-portrait.png) | ![White balance choices at the bottom of the screen](docs/images/iphone-choices.png) | ![Five photos of the card are chosen, with a button to copy them](docs/images/iphone-copy.png) | ![How to connect the camera, a button to do it, and the photos already received](docs/images/iphone-home.png) |
-
-_Both apps, version 1.3.0, in simulators with a fake camera. The landscapes and the flowers are drawn. The pictures in landscape are from Android; [those of the iPhone](ios/README.md) look nearly the same._
-
 ## What it does
 
 - Live view with the mode, shutter speed, aperture, exposure scale and ISO always on screen, and a touch dial to change them.
