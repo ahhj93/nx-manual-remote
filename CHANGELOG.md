@@ -2,9 +2,11 @@
 
 What changes for the people who use the app, newest version first. The text of a version is also shown on its page in the [releases](https://github.com/ahhj93/nx-manual-remote/releases).
 
-## Unreleased
+## 1.3.0
 
-Both apps now have the same pages, drawn by the same code: the first page, the photos on the card, the options and the photos received. The viewfinder already was. Not tried on a real phone yet.
+Both apps now have the same pages, drawn by the same code: the first page, the photos on the card, the options and the photos received. The viewfinder already was.
+
+Tried by one user with a real NX3000 before the release, on an Energizer Power Max P600S and on an iPhone 15: everything seemed to work.
 
 ### Better
 
@@ -15,6 +17,11 @@ Both apps now have the same pages, drawn by the same code: the first page, the p
 ### Fixed
 
 - On a tablet held upright, the top line of the viewfinder went out of the screen by one pixel.
+
+### Known problems
+
+- Nobody tried the app with TalkBack or VoiceOver yet.
+- The live view on an iPhone can still freeze for a second now and then, and an NX3000 still closes the link during some focuses: see version 1.2.1.
 
 ## 1.2.1
 

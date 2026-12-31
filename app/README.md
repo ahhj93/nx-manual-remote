@@ -53,6 +53,8 @@ New in version 1.2.0, on the same phone and camera: the viewfinder that comes fr
 
 Version 1.2.1, where the rest of the app was written again in Kotlin, was tried once on the same phone and camera, for 80 seconds. The connection, the live view, the focus before a photo, the mode and two photos of 8 MB worked, in 9 and 10 seconds. The first was saved with its position, and the second only shown, as chosen. A file of 8 MB was copied from the card in 6 seconds. The live view froze twice for a second. The camera closed the link right after the copy; whether its owner turned it off is not known. Touch focus and the way back to the viewfinder were not tried in this version.
 
+Version 1.3.0, with the pages that both apps share, was tried on the same phone and camera: its owner says that everything seems to work. No journal of it was read.
+
 The rest was tried in a home-made simulator, against fake cameras that follow the notes: an NX3000, an NX1000 and a WB250F, and an NX300 for the copy. What an old camera really does is the least certain. Reports are welcome in the issues, with the journal of the app.
 
 ## GPS position

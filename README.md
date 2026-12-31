@@ -40,7 +40,7 @@ With music: [wide](docs/videos/presentation.mp4), [vertical](docs/videos/present
 | --- | --- | --- | --- |
 | ![The settings are under the live image, as on Android](docs/images/iphone-portrait.png) | ![White balance choices at the bottom of the screen](docs/images/iphone-choices.png) | ![Five photos of the card are chosen, with a button to copy them](docs/images/iphone-copy.png) | ![How to connect the camera, a button to do it, and the photos already received](docs/images/iphone-home.png) |
 
-_Both apps, version 1.2.1, in simulators with a fake camera. The landscapes and the flowers are drawn. The pictures in landscape are from Android; [those of the iPhone](ios/README.md) look nearly the same._
+_Both apps, version 1.3.0, in simulators with a fake camera. The landscapes and the flowers are drawn. The pictures in landscape are from Android; [those of the iPhone](ios/README.md) look nearly the same._
 
 ## What it does
 
@@ -70,8 +70,8 @@ On an **iPhone**, with iOS 16 or later, `nx-manual-remote-unsigned.ipa` from the
 
 | Phone | System | Camera | Result |
 | --- | --- | --- | --- |
-| Energizer Power Max P600S | Android 7.1.1 | Samsung NX3000 | The viewfinder, the photos in RAW + JPEG and the copy from the card work (version 1.2.1) |
-| iPhone | iOS 27.3.1 | Samsung NX3000 | The viewfinder works, with an image that freezes for a second now and then, and so do the photos and the copy from the card (version 1.2.1): [details](ios/README.md#status) |
+| Energizer Power Max P600S | Android 7.1.1 | Samsung NX3000 | The viewfinder, the photos in RAW + JPEG and the copy from the card work (version 1.3.0) |
+| iPhone 15 | iOS 27.3.1 | Samsung NX3000 | The viewfinder works, with an image that freezes for a second now and then, and so do the photos and the copy from the card (version 1.3.0): [details](ios/README.md#status) |
 
 No other camera was tried for real yet: [details](app/README.md#status). Reports are welcome in the issues, also when everything works.
 
@@ -98,7 +98,7 @@ The workflow refreshes this table after each push to `main`. It groups commits b
 | AI co-author | Commits | Lines added | Lines removed |
 | --- | ---: | ---: | ---: |
 | Claude | 22 | 7088 | 357 |
-| Claude Opus 5.6 | 105 | 50237 | 32140 |
+| Claude Opus 5.6 | 108 | 50256 | 32149 |
 | GPT-6 Luna | 2 | 179 | 24 |
 <!-- ai-stats:end -->
 
