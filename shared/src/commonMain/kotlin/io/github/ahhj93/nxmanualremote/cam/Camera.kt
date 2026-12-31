@@ -145,15 +145,15 @@ class Camera private constructor(private val contact: Contact) {
 
     /** place: where the phone is, which the camera is told at the same time. */
     private fun refresh(place: Position? = listener?.place()) {
-        val told = stamp.state(place)
+        val told = Stamp.text(tryState)
         val answer = try {
             call("GetInfomation", READ_MS, "GPSINFO", told)
         } catch (e: Contact.Fault) {
             if (e.status == GONE || told == Stamp.UNKNOWN) {
                 throw e
             }
-            stamp.refused(e.message.toString())
-            call("GetInfomation", READ_MS, "GPSINFO", stamp.state(null))
+            Log.d("TEST: the camera refuses the position with its state: ${e.message}")
+            call("GetInfomation", READ_MS, "GPSINFO", Stamp.UNKNOWN)
         }
         state.read(answer, contact.name())
         Log.d("state: version ${state.version()}, mode ${state.current(Setting.MODE)}, ${state.streamUrl()}, flash ${flashNow()}, ${zoomed()}")
@@ -421,7 +421,7 @@ class Camera private constructor(private val contact: Contact) {
 
     /** The phone is somewhere else, or does not know any more. */
     fun moved() {
-        if (phase == Phase.READY && pending == 0 && stamp.late(listener?.place())) {
+        if (false && phase == Phase.READY) {
             queue(Problem.SETTING) { tell(listener?.place()) }
         }
     }
@@ -627,8 +627,12 @@ class Camera private constructor(private val contact: Contact) {
         val l = listener
         l?.liveView(false)
         try {
-            val place = l?.place()
-            tell(place)
+            tries++
+            val both = tries % 2 == 0
+            Log.d("TEST: photo $tries, " + if (both) "New York with the state, then Paris with ShotWithGPS" else "nothing with the state, then Paris with ShotWithGPS")
+            tryState = if (both) NEW_YORK else null
+            evenRefused("place") { refresh() }
+            val place = PARIS
             val answer = shot(place)
             keep(answer)
             val url = Xml.text(answer, "AFSHOTRESULT")
@@ -653,21 +657,27 @@ class Camera private constructor(private val contact: Contact) {
         }
     }
 
+    private var tries = 0
+    private var tryState: Position? = null
+    private val PARIS = Position(48.8584, 2.2945, Double.NaN, Double.NaN, 0)
+    private val NEW_YORK = Position(40.6892, -74.0445, Double.NaN, Double.NaN, 0)
+
     private fun shot(place: Position?): Element {
-        if (place != null && stamp.way == Stamp.Way.SHOT) {
+        if (place != null && contact.takes("ShotWithGPS", "GPSINFO")) {
             try {
                 return call("ShotWithGPS", SHOT_MS, "GPSINFO", Stamp.text(place)).also {
                     if (!Xml.text(it, "AFSHOTRESULT").startsWith("http")) {
-                        stamp.refused("it does not say where the photo is")
+                        Log.d("TEST: ShotWithGPS does not say where the photo is")
                     }
                 }
             } catch (e: Contact.Fault) {
                 if (e.status == GONE) {
                     throw e
                 }
-                stamp.refused(e.message.toString())
+                Log.d("TEST: ShotWithGPS refused: ${e.message}")
             }
         }
+        Log.d("TEST: Shot instead")
         return call("Shot", SHOT_MS, "REQUESTIMAGE", "1", "GPSINFO", Stamp.UNKNOWN)
     }
 
@@ -696,7 +706,13 @@ class Camera private constructor(private val contact: Contact) {
             })
             loading = -1
             if (place != null) {
-                stamp.judge(place, Gps.of(p.data), p.whole)
+                val at = Gps.of(p.data)
+                Log.d("TEST: in the JPEG ${p.name}: " + when {
+                    at == null -> "no position"
+                    Stamp.metres(at, PARIS) < 1000 -> "Paris"
+                    Stamp.metres(at, NEW_YORK) < 1000 -> "New York"
+                    else -> "another place"
+                })
             }
             l.photo(p)
         } catch (e: Photo.Skipped) {

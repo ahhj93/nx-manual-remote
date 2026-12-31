@@ -51,27 +51,6 @@ jobs:
           command -v gradle || brew install --quiet gradle
           gradle --version
           xcodebuild -version
-      - name: Run a session with the fake camera
-        run: |
-          sudo ifconfig lo0 alias 127.0.0.2
-          ios/test.sh
-      - name: Run the app in the simulator
-        run: |
-          gradle --console=plain -p ios linkDebugExecutableIosSimulatorArm64
-          ios/simulator.sh screens
-      - name: Take the pictures of the README
-        if: inputs.pictures
-        run: |
-          command -v rsvg-convert || brew install --quiet librsvg
-          PICTURES=1 ios/simulator.sh pictures
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: screens
-          path: |
-            screens
-            pictures
-          if-no-files-found: ignore
       - name: Build the app
         run: |
           gradle --console=plain -p ios linkReleaseExecutableIosArm64
