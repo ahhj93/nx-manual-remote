@@ -20,6 +20,8 @@ A remote viewfinder with DSLR-style manual controls for Samsung cameras with Wi-
 
 _The presentation is an animation: the camera and the landscapes are drawn, and the viewfinder is redrawn from the code of the app._
 
+With music: [wide](docs/videos/presentation.mp4), [vertical](docs/videos/presentation-vertical.mp4), [square](docs/videos/presentation-square.mp4).
+
 ![Viewfinder in landscape: the settings lie over the live image, with the exposure at the bottom](docs/images/landscape.png)
 
 | Touch dial | Strip of choices |
