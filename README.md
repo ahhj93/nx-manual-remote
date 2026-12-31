@@ -16,6 +16,10 @@ A remote viewfinder with DSLR-style manual controls for Samsung cameras with Wi-
 > [!NOTE]
 > Unofficial project, not affiliated with Samsung or any other camera maker. All trademarks belong to their respective owners.
 
+![Presentation in 25 seconds: the phone connects to the camera over Wi-Fi, a turn of the dial darkens an image that was too bright, a photo is taken, and five photos are copied from the card](docs/images/presentation.webp)
+
+_The presentation is an animation: the camera and the landscapes are drawn, and the viewfinder is redrawn from the code of the app._
+
 ![Viewfinder in landscape: the settings lie over the live image, with the exposure at the bottom](docs/images/landscape.png)
 
 | Touch dial | Strip of choices |
