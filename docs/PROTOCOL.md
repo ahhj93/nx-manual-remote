@@ -164,8 +164,8 @@ The cameras have no GPS. The existing app tells them where the phone is, in the 
 - `N` or `S`, the latitude in whole seconds of an arc (degrees x 3600), `X`, `E` or `W`, and the longitude in the same way. A second is about 30 m.
 - The existing app says it when it connects, with the last position that the phone knows, and not with each photo: its `Shot` has `REQUESTIMAGE` only.
 - An NX3000 that was told so when the app connected wrote it in the JPEG of a photo taken with `Shot` half a minute later, 10 m from where the phone was (seen). The camera had written it itself, in the file that it sends.
-- Whether it is in the RAW too was not looked at yet, and no other camera was tried.
-- Whether `ShotWithGPS` wants the same text is not known. The app only uses it when the first photo that comes back has no position: "place:" in its journal says what it found.
+- On its card, in RAW + JPEG, the JPEG has the position in whole seconds, with the date and the time in UTC. The RAW of the same photo has nothing of it (seen in both files). No other camera was tried.
+- Whether `ShotWithGPS` wants the same text, or would write it in the RAW, is not known. The app only uses it when the first photo that comes back has no position: "place:" in its journal says what it found.
 
 ## Older cameras
 

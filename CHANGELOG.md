@@ -6,9 +6,9 @@ What changes for the people who use the app, newest version first. The text of a
 
 ### New
 
-- With "GPS position in the photos", the camera can write the position in the files on its own card. The app tells it where the phone is, to about 30 m. It only works for the photos taken with the app.
+- With "GPS position in the photos", the camera can write the position in the JPEG on its own card. The app tells it where the phone is, to about 30 m. It only works for the photos taken with the app.
 
-Tried by one user with a real NX3000 and an iPhone 15: the JPEG that the camera wrote has the position. The RAW was not checked yet, nor other cameras.
+Tried by one user with a real NX3000 and an iPhone 15: the JPEG on the card has the position, and the RAW does not. No other camera was tried.
 
 ## 1.3.0
 

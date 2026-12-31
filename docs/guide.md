@@ -120,7 +120,8 @@ The cameras have no GPS, so the app can use the position of the phone. This is o
 
 - "GPS" at the top of the viewfinder is grey while the phone looks for its position, and white when it knows it. This can take a minute or more, and may not work indoors.
 - Only the photos taken with the app get a position. It is written in the copies on the phone, also when you copy them from the card later, for two months.
-- The app also tells the camera where the phone is, to about 30 m. An NX3000 then writes it in the JPEG on its card too. The RAW was not checked yet, nor other cameras: open a file on a computer to see.
+- The app also tells the camera where the phone is, to about 30 m. An NX3000 then writes it in the JPEG on its card too. No other camera was tried.
+- It does not write it in the RAW. With RAW + JPEG, [ExifTool](https://exiftool.org) can copy it on a computer from each JPEG to the RAW of the same name, and keeps the first file next to it: `exiftool -ext SRW -tagsfromfile %d%f.JPG -gps:all FOLDER`
 
 The positions stay on the phone, in the camera and in the photos. **A photo you share takes its position with it**, also when you take it from the card.
 
