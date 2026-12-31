@@ -152,7 +152,7 @@ Do not open the live view again because of such gaps. An app did it twice, with 
 
 ## Where a photo is taken
 
-The cameras have no GPS. The existing app tells them where the phone is, in the `GPSINFO` of `GetInfomation`. This was watched with a fake camera and a phone whose position was chosen; no real camera was seen receiving it.
+The cameras have no GPS. The existing app tells them where the phone is, in the `GPSINFO` of `GetInfomation`. How it writes it was watched with a fake camera and a phone whose position was chosen.
 
 | Position | `GPSINFO` |
 | --- | --- |
@@ -163,7 +163,9 @@ The cameras have no GPS. The existing app tells them where the phone is, in the 
 
 - `N` or `S`, the latitude in whole seconds of an arc (degrees x 3600), `X`, `E` or `W`, and the longitude in the same way. A second is about 30 m.
 - The existing app says it when it connects, with the last position that the phone knows, and not with each photo: its `Shot` has `REQUESTIMAGE` only.
-- Whether a camera writes it in the photos on its card, RAW included, is not known, nor whether `ShotWithGPS` wants the same text. The app tries both, one after the other, and looks at the photos that come back: "place:" in its journal says what it found.
+- An NX3000 that was told so when the app connected wrote it in the JPEG of a photo taken with `Shot` half a minute later, 10 m from where the phone was (seen). The camera had written it itself, in the file that it sends.
+- Whether it is in the RAW too was not looked at yet, and no other camera was tried.
+- Whether `ShotWithGPS` wants the same text is not known. The app only uses it when the first photo that comes back has no position: "place:" in its journal says what it found.
 
 ## Older cameras
 
