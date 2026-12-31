@@ -10,7 +10,8 @@
 }
 
 .md-typeset :is(h1, h2, h3), .md-header__title { font-family: "Roboto Condensed", "Arial Narrow", sans-serif; font-weight: 700; }
-.md-typeset img { border-radius: 10px; }
+.md-typeset :is(img, video) { border-radius: 10px; }
+.md-typeset video { display: block; width: 100%; height: auto; }
 
 /* the first page */
 .md-typeset .md-button--primary, .md-typeset .md-button--primary:is(:hover, :focus) { color: #000; }

@@ -10,9 +10,9 @@ Live view, speed, aperture, exposure and ISO under your fingers, over the Wi-Fi 
 
 [Install](install.md){ .md-button .md-button--primary } [Read the guide](guide.md){ .md-button }
 
-![Viewfinder in landscape: the settings lie over the live image, with the exposure at the bottom](images/landscape.png)
+<video controls playsinline preload="metadata" width="1920" height="1080" poster="videos/presentation.jpg" src="videos/presentation.mp4" aria-label="Presentation in 25 seconds, with music: the phone connects to the camera over Wi-Fi, a turn of the dial darkens an image that was too bright, a photo is taken, and five photos are copied from the card"></video>
 
-*Both apps in simulators, with a fake camera: Android in the wide pictures, the iPhone in the tall ones. The landscapes and the flowers are drawn.*
+*The presentation, 25 seconds with music, is an animation: the camera is drawn, and the viewfinder is redrawn from the code of the app. The pictures below are the apps in simulators, with a fake camera: Android in the wide ones, the iPhone in the tall ones. The landscapes and the flowers are drawn.*
 
 <div class="rows" markdown>
 <div class="row" markdown>
