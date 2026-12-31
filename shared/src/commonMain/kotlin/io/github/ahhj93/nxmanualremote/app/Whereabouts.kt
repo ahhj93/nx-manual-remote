@@ -9,8 +9,8 @@ import kotlin.math.roundToInt
 
 /**
  * Where the phone is, while the camera takes photos. Only when the option is on. What it
- * finds goes to the photos and nowhere else: never to the journal. Main thread, except where
- * it is said.
+ * finds goes to the photos and to the camera, and nowhere else: never to the journal. Main
+ * thread, except where it is said.
  *
  * path: where the places of the last photos are kept.
  */
@@ -27,6 +27,8 @@ class Whereabouts(private val device: Device, path: String) {
     var source: Source? = null
     /** Told when the position becomes known. */
     var watcher: (() -> Unit)? = null
+    /** Told each time it changes, or is not looked for any more. */
+    var follower: (() -> Unit)? = null
     private var running = false
     @Volatile
     private var last: Position? = null
@@ -44,6 +46,7 @@ class Whereabouts(private val device: Device, path: String) {
         source?.run(on)
         if (!on) {
             last = null
+            follower?.invoke()
         }
     }
 
@@ -68,6 +71,7 @@ class Whereabouts(private val device: Device, path: String) {
             places.found(p, device.date())
             watcher?.invoke()
         }
+        follower?.invoke()
     }
 
     /** The camera took this photo now. Any thread. */

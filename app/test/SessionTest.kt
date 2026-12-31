@@ -15,6 +15,7 @@ import io.github.ahhj93.nxmanualremote.cam.Places
 import io.github.ahhj93.nxmanualremote.cam.Position
 import io.github.ahhj93.nxmanualremote.cam.Push
 import io.github.ahhj93.nxmanualremote.cam.Setting
+import io.github.ahhj93.nxmanualremote.cam.Stamp
 import io.github.ahhj93.nxmanualremote.cam.State
 import io.github.ahhj93.nxmanualremote.cam.Tagger
 import java.io.BufferedInputStream
@@ -511,6 +512,10 @@ private class SessionTest(private val host: String, private val phone: String, p
         fun last(d: ByteArray): List<Byte> = d.takeLast(50000)
         check("the image is the same", out.size == photo.size + Gps.ADDED && last(photo) == last(out))
         check("a position is never replaced", Gps.tag(out, out.size, there) == null)
+        val better = Position(48.8583736, -2.2944813, Double.NaN, Double.NaN, 1798299494000L)
+        val again = Gps.of(Gps.tag(out, out.size, better, true)!!)!!
+        check("unless the new one is better", abs(again.latitude - better.latitude) < 1e-7 && abs(again.longitude - better.longitude) < 1e-7)
+        stamp(there, better)
         check("a photo cut short", Gps.tag(photo, 12, there) == null && Gps.tag(bytes(1, 2, 3, 4, 5), 5, there) == null)
         for (known in booleanArrayOf(true, false)) {
             val file = ByteArrayOutputStream()
@@ -523,6 +528,26 @@ private class SessionTest(private val host: String, private val phone: String, p
             t.end()
             check("copied " + if (known) "with its position" else "as it is", file.toByteArray().contentEquals(if (known) out else photo))
         }
+    }
+
+    /** What the camera is told of a position, and what its photos say of that. */
+    private fun stamp(there: Position, other: Position) {
+        fun at(latitude: Double, longitude: Double) = Position(latitude, longitude, Double.NaN, Double.NaN, 0)
+        val texts = listOf(there, other, at(0.0, 0.0), at(-0.0001, 179.9999999), null).map { Stamp.text(it) }
+        check("positions for the camera $texts", texts == listOf("S121884XE544375", "N175890XW8260", "N0XE0", "N0XE648000", "UNKNOWN"))
+        val s = Stamp(Stamp.Way.values().toList())
+        check("not told yet", s.old(there) && s.late(there) && !s.old(null))
+        s.state(there)
+        check("told", !s.old(there) && !s.old(at(there.latitude + 0.0003, there.longitude)))
+        val far = at(there.latitude + 0.0005, there.longitude)
+        check("it moved, a moment ago", s.old(far) && !s.late(far) && s.late(null))
+        s.judge(there, null, false)
+        check("a small copy proves nothing", s.way == Stamp.Way.STATE)
+        s.judge(there, null, true)
+        check("the other way, and nothing with the state", s.way == Stamp.Way.SHOT && s.state(there) == "UNKNOWN" && !s.old(there))
+        s.judge(there, far, true)
+        s.judge(there, null, true)
+        check("it was written once: it stays", s.way == Stamp.Way.SHOT)
     }
 
     /** A weak Wi-Fi: 60 KB/s. cut: the first connection ends before the photo does. */
@@ -698,6 +723,8 @@ private class SessionTest(private val host: String, private val phone: String, p
     override fun liveView(allowed: Boolean) {
         seen.add("live $allowed")
     }
+
+    override fun place(): Position? = null
 
     override fun taken(file: String) {
         taken = file

@@ -106,6 +106,10 @@ class Link(private val device: Device, val whereabouts: Whereabouts, network: (N
     var photos = 0
         private set
 
+    init {
+        whereabouts.follower = { camera?.moved() }
+    }
+
     // ---------------------------------------------------------------------- for pages
 
     fun watch(w: Watcher, on: Boolean) {
@@ -528,7 +532,7 @@ class Link(private val device: Device, val whereabouts: Whereabouts, network: (N
         Log.d("connected: ${next.name()}, ${next.mode()}")
         val hands = Hands()
         if (next.mode() == Contact.Mode.VIEWFINDER) {
-            return Found(next, Camera.connect(next), null, hands) // closes it when it fails
+            return Found(next, Camera.connect(next, place()), null, hands) // closes it when it fails
         }
         if (next.mode() != Contact.Mode.PUSH) {
             return Found(next, null, null, hands)
@@ -559,6 +563,7 @@ class Link(private val device: Device, val whereabouts: Whereabouts, network: (N
             camera = c
             size(c)
             c.start(this)
+            c.moved()
             return
         }
         val album = if (f.push == null) Album(f.contact) else null
@@ -623,7 +628,7 @@ class Link(private val device: Device, val whereabouts: Whereabouts, network: (N
                     Log.d("changed: ${there.mode()}")
                 }
                 if (back || viewfinder == null) {
-                    ready = Camera.connect(there)
+                    ready = Camera.connect(there, place())
                 }
             } catch (e: IOException) {
                 Log.d("change: $e")
@@ -734,6 +739,8 @@ class Link(private val device: Device, val whereabouts: Whereabouts, network: (N
 
     override fun taken(file: String) = whereabouts.taken(file)
 
+    override fun place(): Position? = if (whereabouts.wanted()) whereabouts.position() else null
+
     override fun coming(photo: Photo) {
         val p = device.picture(photo, true) ?: return
         val r = Viewfinder.Review(p, photo.name, photo.shutter, photo.aperture, photo.iso)
@@ -748,7 +755,7 @@ class Link(private val device: Device, val whereabouts: Whereabouts, network: (N
         var shown: Viewfinder.Review? = null
         val c = camera
         if (c != null && keeps(c)) {
-            val tagged = if (place == null) null else Gps.tag(photo.data, photo.data.size, place)
+            val tagged = if (place == null) null else Gps.tag(photo.data, photo.data.size, place, true) // the camera only knows it to 30 m
             disk.execute {
                 val done = save(photo.name, tagged ?: photo.data)
                 if (done) {
@@ -768,7 +775,7 @@ class Link(private val device: Device, val whereabouts: Whereabouts, network: (N
         }
         val p = device.picture(photo, false)
         device.onMain {
-            val r = Viewfinder.Review(p, photo.name, photo.shutter, photo.aperture, photo.iso, photo.name.endsWith("_SMALL.JPG"), place != null,
+            val r = Viewfinder.Review(p, photo.name, photo.shutter, photo.aperture, photo.iso, !photo.whole, place != null,
                 kept == true, kept == false)
             shown = r
             screen?.photo(r)

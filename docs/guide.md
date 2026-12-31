@@ -120,9 +120,9 @@ The cameras have no GPS, so the app can use the position of the phone. This is o
 
 - "GPS" at the top of the viewfinder is grey while the phone looks for its position, and white when it knows it. This can take a minute or more, and may not work indoors.
 - Only the photos taken with the app get a position. It is written in the copies on the phone, also when you copy them from the card later, for two months.
-- The files on the card do not change, RAW included.
+- The app also tells the camera where the phone is. Whether it writes that in the files on its card, RAW included, is not known yet: open one on a computer to see.
 
-The positions stay on the phone and in the photos. **A photo you share takes its position with it.**
+The positions stay on the phone, in the camera and in the photos. **A photo you share takes its position with it.**
 
 ## Options
 

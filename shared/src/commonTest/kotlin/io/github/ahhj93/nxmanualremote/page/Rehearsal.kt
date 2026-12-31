@@ -292,6 +292,55 @@ internal class Rehearsal(host: String, address: String, verbose: Boolean, privat
         quits()
     }
 
+    /**
+     * With --places: the camera writes the position in its photos. It is told with its state, or
+     * else with each photo: what comes back says which of them it knows. way: how it learns it.
+     */
+    fun places(way: String) {
+        phone.open()
+        phone.on(Option.PLACE)
+        phone.turn(Option.PLACE, true)
+        var latitude = 48.8583736
+        phone.ask {
+            phone.whereabouts.source = object : Whereabouts.Source {
+                override fun allowed(): Boolean = true
+
+                override fun run(on: Boolean) = phone.whereabouts.take(Position(latitude, -2.2944813, 35.0, 5.0, phone.date()), "nobody")
+            }
+        }
+        connects()
+        until("the camera knows where it is", 5000) { wrote("GetInfomation <GPSINFO>(place) -> ") == 1 }
+        phone.ask { link.camera!!.set(Setting.STORAGE, "Smartphone+Camera") }
+        for (i in 3..5) {
+            if (i == 5) {
+                latitude += 0.01
+                phone.ask { phone.whereabouts.take(Position(latitude, -2.2944813, 35.0, 5.0, phone.date()), "nobody") }
+            }
+            shoot()
+            until("photo $i", 12000) { phone.ask { phone.files.containsKey("SAM_884$i.JPG") } && phase() == Camera.Phase.READY }
+            if (phone.find("Close the photo") != null) {
+                tap("Close the photo")
+            }
+        }
+        check("each copy has the position of the phone", wrote("with its position") == 3)
+        val told = wrote("GetInfomation <GPSINFO>(place)")
+        val shots = wrote("ShotWithGPS <GPSINFO>(place)")
+        when (way) {
+            "state" -> check("with its state: $told, $shots", wrote("place: written by the camera (STATE), ") == 1 && told == 2 && shots == 0)
+            "shot" -> check("with each photo: $told, $shots", wrote("place: written by the camera (SHOT), ") == 1 && told == 1 && shots == 2)
+            "refused" -> check("it wants neither: $told, $shots", wrote(" (STATE), next: SHOT") == 1 && wrote(" (SHOT), next: none") == 1 && told == 1 && shots == 1)
+            else -> check("not at all: $told, $shots", wrote("place: written far from the phone (STATE)") == 1 && wrote("next: none") == 1 && told == 1 && shots == 1)
+        }
+        val unknown = wrote("<GPSINFO>UNKNOWN")
+        phone.turn(Option.PLACE, false)
+        phone.ask { link.locate() }
+        if (way == "state") {
+            until("it is told to forget it", 3000) { wrote("<GPSINFO>UNKNOWN") == unknown + 1 }
+        }
+        check("the place is hidden in the journal", wrote("17589") == 0 && wrote("48.8") == 0 && wrote("826") == 0)
+        quits()
+    }
+
     /** With --dark --back 6: the camera leaves during a focus, and the app follows it. */
     fun leaves() {
         phone.open()

@@ -351,6 +351,8 @@ class SessionTest : Camera.Listener {
 
     override fun liveView(allowed: Boolean) = see("live $allowed")
 
+    override fun place(): Position? = null
+
     override fun taken(file: String) {
     }
 

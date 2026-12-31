@@ -68,6 +68,9 @@ jobs:
           app/test/test.sh app
           app/test/test.sh app --dark --back 6
           app/test/test.sh app --live keep --bursts
+          app/test/test.sh app --places state
+          app/test/test.sh app --places shot
+          app/test/test.sh app --places refused
           app/test/test.sh screen
           app/test/test.sh screen --model NX1000
           app/test/test.sh screen --model WB250F --zoom 1

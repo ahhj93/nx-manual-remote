@@ -1,6 +1,7 @@
 package io.github.ahhj93.nxmanualremote.screen
 
 import io.github.ahhj93.nxmanualremote.cam.Camera
+import io.github.ahhj93.nxmanualremote.cam.Position
 import io.github.ahhj93.nxmanualremote.cam.Contact
 import io.github.ahhj93.nxmanualremote.cam.IOException
 import io.github.ahhj93.nxmanualremote.cam.Monitor
@@ -306,6 +307,8 @@ internal class FakeScreen(host: String, address: String) : Viewfinder.Host, Came
 
     override fun liveView(allowed: Boolean) {
     }
+
+    override fun place(): Position? = null
 
     override fun taken(file: String) {
     }

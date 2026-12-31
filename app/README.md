@@ -66,9 +66,9 @@ The cameras have no GPS, so the app takes the position of the phone. It is off u
 - When the position is found in the three minutes after a photo, it counts for a later copy from the card.
 - Only photos taken with the app have a position. The name and the date must both fit, as a camera uses its names again.
 - The image is not compressed again, and everything else that the photo says stays.
-- The files on the card do not change, RAW included. NX cameras have a command that takes a photo with a position, but nobody has published how to write it.
+- The camera is told where the phone is too, to about 30 m: when it connects, then when the phone has moved by 40 m. Whether it writes that in the files on its card is not known. When the first photo that comes back does not have it, the app tries another command with the next one, then gives up. "place:" in the journal says what it found, never where.
 
-The positions stay on the phone, in the private storage of the app and in the photos. A photo you share takes its position with it.
+The positions stay on the phone, in the private storage of the app, and in the camera and the photos. A photo you share takes its position with it.
 
 ## Build and test
 
@@ -99,6 +99,7 @@ To release a version, set it in `AndroidManifest.xml` on `main`, with a higher `
 | `cam/Nudge.kt`, `cam/Late.kt` | Empty images that make the decoder give the others out at once, and how far the live view is behind |
 | `cam/Photo.kt`, `cam/Exif.kt`, `cam/Http.kt`, `cam/Callback.kt`, `cam/Xml.kt` | Photos, requests, events |
 | `cam/Gps.kt`, `cam/Tagger.kt` | Write a position into a photo, whole or while it is copied |
+| `cam/Stamp.kt` | Tells the camera where the photo is taken, and finds out whether it writes it |
 | `cam/Copier.kt`, `cam/Places.kt` | The copy of photos, and where each one was taken |
 | `cam/Peaks.kt`, `cam/Aim.kt` | The contours in focus, and whether there is something to focus on |
 | `screen/Viewfinder.kt`, `screen/Stage.kt` | The viewfinder: where everything is, what the fingers do, its buttons and messages; and what its parts share |

@@ -74,7 +74,7 @@ Greet the camera once, and say goodbye. An NX3000 that was greeted twice in a fe
 
 ## State
 
-`GetInfomation` (so spelled) with `GPSINFO` = `UNKNOWN` returns everything (seen). An NX3000 says nothing about its battery there (seen). `SetDialMode` returns the same block again.
+`GetInfomation` (so spelled) with `GPSINFO` = `UNKNOWN` returns everything (seen). Instead of `UNKNOWN`, it can say [where the phone is](#where-a-photo-is-taken). An NX3000 says nothing about its battery there (seen). `SetDialMode` returns the same block again.
 
 ```xml
 <GETINFORMATIONRESULT>
@@ -144,11 +144,26 @@ Do not open the live view again because of such gaps. An app did it twice, with 
 - `ReleaseSelfTimer` = `0` lets go of the focus (seen after each of them).
 - `Shot` takes the photo. It answers with its address in `AFSHOTRESULT`, for example `http://192.168.107.1:7679/DCIM/101PHOTO/SAM_8842.JPG`, and with the number of photos left. The address of a RAW file is always refused with 400 (seen). So is `_SM` after the name, on an NX3000 (seen): it makes no small copy.
 - The camera only sends a lost piece of a connection again after 0.7 to 1.1 s, or 2 s when it is lost again, whatever the phone received after it (seen with an iPhone, for the live view and for photos). One lost piece freezes the live view that long. Over a Wi-Fi that loses some all the time, a photo of 8 MB takes more than 25 s instead of 8.
-- `ShotWithGPS` is declared too by an NX3000, with `GPSINFO` as its argument (seen), a free text without any rule in `/smp_3_` (seen). How to write a position there is not known: `UNKNOWN` is the only value ever seen, with `GetInfomation`.
+- `ShotWithGPS` is declared too by an NX3000, with `GPSINFO` as its argument (seen), a free text without any rule in `/smp_3_` (seen). The existing app never uses it. See [where a photo is taken](#where-a-photo-is-taken).
 - Burst: `StartShot` once in focus, `StopShot` when the button is let go. The argument `DriveValue` stays empty.
 - Self-timer: the phone counts, then sends `Shot`.
 - Movie: `StartRecord` and `StopRecord`. The existing client first sends `ReleaseSelfTimer` and `SetStreamQuality`, and opens the live view again.
 - Zoom, for power zoom lenses only (`ZoomInfo/MaxZoom` above 0): `StartZoom` and `StopZoom` with `ZoomDirection` = `Tele` or `Wide`.
+
+## Where a photo is taken
+
+The cameras have no GPS. The existing app tells them where the phone is, in the `GPSINFO` of `GetInfomation`. This was watched with a fake camera and a phone whose position was chosen; no real camera was seen receiving it.
+
+| Position | `GPSINFO` |
+| --- | --- |
+| 48.8583736, -2.2944813 | `N175890XW8260` |
+| -33.8567844, 151.2152967 | `S121884XE544375` |
+| 0, 0 | `N0XE0` |
+| not known | `UNKNOWN` |
+
+- `N` or `S`, the latitude in whole seconds of an arc (degrees x 3600), `X`, `E` or `W`, and the longitude in the same way. A second is about 30 m.
+- The existing app says it when it connects, with the last position that the phone knows, and not with each photo: its `Shot` has `REQUESTIMAGE` only.
+- Whether a camera writes it in the photos on its card, RAW included, is not known, nor whether `ShotWithGPS` wants the same text. The app tries both, one after the other, and looks at the photos that come back: "place:" in its journal says what it found.
 
 ## Older cameras
 

@@ -22,6 +22,9 @@ class Camera private constructor(private val contact: Contact) {
         /** The camera took a photo, "SAM_8842.JPG", that is not always sent. Or a burst: "". */
         fun taken(file: String)
 
+        /** Where the phone is, for the photo that is about to be taken, or null. */
+        fun place(): Position?
+
         /** That photo is on its way: this is the small image it carries. It takes a while when the Wi-Fi is weak. */
         fun coming(photo: Photo)
 
@@ -50,6 +53,9 @@ class Camera private constructor(private val contact: Contact) {
     /** What was chosen in this session. */
     private val choices = HashMap<Setting, String>()
     private val worker = Worker("camera")
+    private val stamp = Stamp(Stamp.Way.values().filter {
+        if (it == Stamp.Way.STATE) contact.takes("GetInfomation", "GPSINFO") else contact.takes("ShotWithGPS", "GPSINFO")
+    })
 
     @Volatile
     private var listener: Listener? = null
@@ -137,8 +143,19 @@ class Camera private constructor(private val contact: Contact) {
 
     private fun flashNow(): String = if (state.noFlash()) "none" else state.current(Setting.FLASH)
 
-    private fun refresh() {
-        state.read(call("GetInfomation", READ_MS, "GPSINFO", "UNKNOWN"), contact.name())
+    /** place: where the phone is, which the camera is told at the same time. */
+    private fun refresh(place: Position? = listener?.place()) {
+        val told = stamp.state(place)
+        val answer = try {
+            call("GetInfomation", READ_MS, "GPSINFO", told)
+        } catch (e: Contact.Fault) {
+            if (e.status == GONE || told == Stamp.UNKNOWN) {
+                throw e
+            }
+            stamp.refused(e.message.toString())
+            call("GetInfomation", READ_MS, "GPSINFO", stamp.state(null))
+        }
+        state.read(answer, contact.name())
         Log.d("state: version ${state.version()}, mode ${state.current(Setting.MODE)}, ${state.streamUrl()}, flash ${flashNow()}, ${zoomed()}")
     }
 
@@ -402,6 +419,20 @@ class Camera private constructor(private val contact: Contact) {
         }
     }
 
+    /** The phone is somewhere else, or does not know any more. */
+    fun moved() {
+        if (phase == Phase.READY && pending == 0 && stamp.late(listener?.place())) {
+            queue(Problem.SETTING) { tell(listener?.place()) }
+        }
+    }
+
+    /** Tells the camera where the photos are taken, when it does not know it yet. */
+    private fun tell(p: Position?) {
+        if (stamp.old(p)) {
+            evenRefused("place") { refresh(p) }
+        }
+    }
+
     /** From time to time: the events stop when nobody asks for them again. */
     fun keepListening() {
         if (contact.listensNoLonger() && phase == Phase.READY && pending == 0) {
@@ -596,7 +627,9 @@ class Camera private constructor(private val contact: Contact) {
         val l = listener
         l?.liveView(false)
         try {
-            val answer = call("Shot", SHOT_MS, "REQUESTIMAGE", "1", "GPSINFO", "UNKNOWN")
+            val place = l?.place()
+            tell(place)
+            val answer = shot(place)
             keep(answer)
             val url = Xml.text(answer, "AFSHOTRESULT")
             val quality = state.current(Setting.QUALITY).trimmed()
@@ -613,14 +646,33 @@ class Camera private constructor(private val contact: Contact) {
             } else if (!url.startsWith("http")) {
                 failed(Problem.NO_PHOTO, "no address")
             } else {
-                receive(l, url)
+                receive(l, url, place)
             }
         } finally {
             l?.liveView(true)
         }
     }
 
-    private fun receive(l: Listener, url: String) {
+    private fun shot(place: Position?): Element {
+        if (place != null && stamp.way == Stamp.Way.SHOT) {
+            try {
+                return call("ShotWithGPS", SHOT_MS, "GPSINFO", Stamp.text(place)).also {
+                    if (!Xml.text(it, "AFSHOTRESULT").startsWith("http")) {
+                        stamp.refused("it does not say where the photo is")
+                    }
+                }
+            } catch (e: Contact.Fault) {
+                if (e.status == GONE) {
+                    throw e
+                }
+                stamp.refused(e.message.toString())
+            }
+        }
+        return call("Shot", SHOT_MS, "REQUESTIMAGE", "1", "GPSINFO", Stamp.UNKNOWN)
+    }
+
+    /** place: where it was taken, or null. */
+    private fun receive(l: Listener, url: String, place: Position?) {
         val less = small && !noSmall || state.onlySmallPhotos()
         skip = false
         loading = 0
@@ -643,6 +695,9 @@ class Camera private constructor(private val contact: Contact) {
                 }
             })
             loading = -1
+            if (place != null) {
+                stamp.judge(place, Gps.of(p.data), p.whole)
+            }
             l.photo(p)
         } catch (e: Photo.Skipped) {
             Log.d("photo: ${e.message}")
@@ -810,8 +865,8 @@ class Camera private constructor(private val contact: Contact) {
         private val BY_HAND = Regex("^NX(20|210|1000|1100)\\b", RegexOption.IGNORE_CASE)
         private val COMPACTS = arrayOf("WB", "ST", "DV", "EX", "MV")
 
-        /** The contact is closed when this fails. */
-        fun connect(contact: Contact): Camera {
+        /** The contact is closed when this fails. place: where the phone is, when it is known already. */
+        fun connect(contact: Contact, place: Position? = null): Camera {
             val c = Camera(contact)
             try {
                 contact.watch(object : Contact.Listener {
@@ -819,7 +874,7 @@ class Camera private constructor(private val contact: Contact) {
 
                     override fun left(detail: String) = c.leave(detail)
                 })
-                c.refresh()
+                c.refresh(place)
                 if (!c.can(Setting.DRIVE.action)) {
                     // the phone counts anyway, so it can offer the self-timer when the camera does not
                     c.state.offer(Setting.DRIVE, listOf("Single", "Timer (2sec)", "Timer (10sec)"))

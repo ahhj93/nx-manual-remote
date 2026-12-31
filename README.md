@@ -59,7 +59,7 @@ No other camera was tried for real yet: [details](app/README.md#status). Reports
 
 - An NX3000 sometimes closes the link while it focuses, which was also seen with another app. This one then looks for the camera and connects again, but "Remote Viewfinder" often has to be started again on the camera. Focusing by hand should avoid it: [details](app/README.md#status).
 - RAW files stay in the camera, which refuses to send them. With RAW + JPEG, the phone gets the JPEG.
-- The GPS position is only in the copies on the phone: the files on the card do not change.
+- The GPS position is written in the copies on the phone. The app also tells the camera where it is, but whether a camera writes that in the files on its card is not known yet.
 - The *AutoShare* and *GroupShare* modes are not supported.
 
 ## Journal

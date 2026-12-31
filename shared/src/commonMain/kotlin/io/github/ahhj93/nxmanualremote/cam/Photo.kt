@@ -15,6 +15,8 @@ class Photo private constructor(val name: String, val data: ByteArray, x: Exif) 
     val iso: String
     /** "2026:12:26 15:28:14", by the clock of the camera, or "". */
     val date: String
+    /** Not a small copy. */
+    val whole: Boolean get() = !name.endsWith(COPY)
 
     init {
         rotation = x.rotation()
@@ -40,6 +42,7 @@ class Photo private constructor(val name: String, val data: ByteArray, x: Exif) 
     internal class Skipped(message: String) : IOException(message)
 
     internal companion object {
+        private const val COPY = "_SMALL.JPG"
         private const val MAX = 40 * 1024 * 1024
         private const val READ_MS = 4000
         /** Once it has begun: a piece lost by the Wi-Fi is sent again after 1 s, then 2, then 4. */
@@ -99,7 +102,7 @@ class Photo private constructor(val name: String, val data: ByteArray, x: Exif) 
             val at = Http.split(address, "", 80)
             val name = at.path.substring(at.path.lastIndexOf('/') + 1)
             // the photo itself stays in the camera: its copy does not take its name
-            val file = name.uppercase().let { if (it.endsWith("_SM")) it.replace(SMALL, "") + "_SMALL.JPG" else it }
+            val file = name.uppercase().let { if (it.endsWith("_SM")) it.replace(SMALL, "") + COPY else it }
             val s = Http.open(at.host, at.port, READ_MS)
             try {
                 val had = out.size

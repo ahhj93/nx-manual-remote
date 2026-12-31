@@ -16,7 +16,7 @@ fun main(a: Array<String>) {
         if ("--model" in a) s.places() else s.session()
     } else {
         val r = Rehearsal(a[0], a[1], System.getenv("VERBOSE") != null, check)
-        if ("--back" in a) r.leaves() else if ("--bursts" in a) r.gaps() else r.session()
+        if ("--back" in a) r.leaves() else if ("--bursts" in a) r.gaps() else if ("--places" in a) r.places(a.last()) else r.session()
     }
     println(if (failures == 0) "all fine" else "$failures failures")
     exitProcess(if (failures == 0) 0 else 1)

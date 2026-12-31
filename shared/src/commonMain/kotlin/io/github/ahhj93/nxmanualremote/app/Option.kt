@@ -27,8 +27,8 @@ object Option {
 
     /** What there is to know before choosing it, or "". */
     fun about(option: String): String = if (option != PLACE) "" else
-        tr("Celle du téléphone, pour les photos prises avec l'app. Elle reste dans le téléphone et dans tes photos.",
-            "That of the phone, for the photos taken with the app. It stays on the phone and in your photos.")
+        tr("Celle du téléphone, pour les photos prises avec l'app. Elle est aussi donnée à l'appareil photo, et ne va nulle part ailleurs.",
+            "That of the phone, for the photos taken with the app. It is given to the camera too, and goes nowhere else.")
 
     /**
      * The camera remembers the phones it was told to allow by an address. This one is made

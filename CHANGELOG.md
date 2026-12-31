@@ -2,6 +2,12 @@
 
 What changes for the people who use the app, newest version first. The text of a version is also shown on its page in the [releases](https://github.com/ahhj93/nx-manual-remote/releases).
 
+## 1.4.0
+
+### New
+
+- With "GPS position in the photos", the app also tells the camera where the phone is, so that it can write it in the files on its card, RAW included. Whether a camera does it is not known yet: the journal says what the photos that come back have.
+
 ## 1.3.0
 
 Both apps now have the same pages, drawn by the same code: the first page, the photos on the card, the options and the photos received. The viewfinder already was.

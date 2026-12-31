@@ -44,6 +44,8 @@ p.add_argument('--flash', default='', choices=['', 'off', 'moves'],
 p.add_argument('--photo-speed', type=float, default=0, help='KB/s of a photo that was just taken, as when the Wi-Fi is weak')
 p.add_argument('--photo-cut', type=int, default=0, help='KB after which its first connection ends')
 p.add_argument('--range', action='store_true', help='it can send only the end of a file')
+p.add_argument('--places', default='', choices=['', 'state', 'shot', 'wrong', 'refused'],
+               help='it writes the position in its photos: the one given with GetInfomation, or with ShotWithGPS, or another one. Or it refuses both')
 p.add_argument('--turn', default='', help='letters of RVF_ROTATION_STATUS sent every 3 s')
 A = p.parse_args()
 
@@ -64,7 +66,7 @@ def log(*a):
 
 ACTIONS = {
     'GetInfomation': 'GPSINFO', 'SetResolution': 'RESOLUTION', 'MULTIAF': '', 'setTouchAFOption': 'TOUCH_AF_OPTION',
-    'touchAF': 'AFPOSITION', 'ReleaseSelfTimer': 'RELEASETIMER', 'Shot': '', 'SetLED': 'LEDTIME', 'SetFlash': 'FLASHMODE',
+    'touchAF': 'AFPOSITION', 'ReleaseSelfTimer': 'RELEASETIMER', 'Shot': '', 'ShotWithGPS': 'GPSINFO', 'SetLED': 'LEDTIME', 'SetFlash': 'FLASHMODE',
     'SetStreamQuality': 'Quality', 'SetShutterSpeed': 'ShutterSpeedValue', 'SetAperture': 'ApertureValue', 'SetEV': 'EVValue',
     'SetISO': 'ISOValue', 'SetWB': 'WBValue', 'SetMetering': 'MeteringValue', 'SetDrive': 'DriveValue', 'SetQuality': 'QualityValue',
     'SetDialMode': 'DialModeValue', 'SetMovieResolution': 'MovieResolutionValue', 'StartRecord': '', 'StopRecord': '',
@@ -212,7 +214,10 @@ class Fault(Exception):
 
 def run(action, value):
     """The content of the answer."""
+    if A.places == 'refused' and re.match(r'[NS]\d', value):
+        raise Fault()
     if action == 'GetInfomation':
+        WHERE[0] = value
         if A.model == 'NX1000':
             return old_information() + '<GETIPRESULT>http://%s:7679/livestream.avi</GETIPRESULT>' % A.host
         return (information() if RECENT else old_information()) + urls()
@@ -264,7 +269,8 @@ def run(action, value):
                 threading.Timer(2.5, lambda: (BY_HAND.clear(), event('<RVF_FOCUS_STATUS>0</RVF_FOCUS_STATUS>'))).start()
         good = 'AFFAIL' if A.blurred else 'AFOK' if action == 'touchAF' else 'AFEXTEND_OK'
         return '<TOUCHAF_RESULT>%s</TOUCHAF_RESULT>' % good if action == 'touchAF' else '<AFSTATUS>%s</AFSTATUS>' % good
-    if action == 'Shot':
+    if action in ('Shot', 'ShotWithGPS'):
+        WRITTEN[0] = value if action == 'ShotWithGPS' and A.places == 'shot' else WHERE[0] if A.places in ('state', 'wrong') else ''
         SHOOTING.set()
         time.sleep(0.5)
         SHOTS[0] -= 1
@@ -462,16 +468,37 @@ THUMB = open(THUMB, 'rb').read() if os.path.exists(THUMB) else b''
 CUTS = [A.photo_cut]
 
 
+# what the phone said of where it is, as "N175890XE8260", and what is in the last photo
+WHERE = ['']
+WRITTEN = ['']
+
+
+def gps(at):
+    """The list with the position, for this place in the block."""
+    m = re.match(r'([NS])(\d+)X([EW])(\d+)$', WRITTEN[0])
+    y, x = int(m.group(2)), int(m.group(4))
+    if A.places == 'wrong':
+        y //= 100
+    after = at + 2 + 4 * 12 + 4
+
+    def angle(s):
+        return struct.pack('<IIIIII', s // 3600, 1, s // 60 % 60, 1, s % 60, 1)
+    return (struct.pack('<H', 4) + struct.pack('<HHI', 1, 2, 2) + m.group(1).encode() + bytes(3) + struct.pack('<HHII', 2, 5, 3, after)
+            + struct.pack('<HHI', 3, 2, 2) + m.group(3).encode() + bytes(3) + struct.pack('<HHII', 4, 5, 3, after + 24) + bytes(4) + angle(y) + angle(x))
+
+
 def exif():
     """1/40, F4.5, ISO 1600, on 26 December 2026 at 15:28:14."""
     def tag(number, kind, value, count=1):
         return struct.pack('<HHI', number, kind, count) + value
-    more = 8 + 2 + 12 + 4
+    placed = 'X' in WRITTEN[0]
+    more = 8 + 2 + 12 * (2 if placed else 1) + 4
     numbers = more + 2 + 4 * 12 + 4
-    tiff = (b'II*\0' + struct.pack('<IH', 8, 1) + tag(0x8769, 4, struct.pack('<I', more)) + bytes(4)
+    tiff = (b'II*\0' + struct.pack('<IH', 8, 2 if placed else 1) + tag(0x8769, 4, struct.pack('<I', more))
+            + (tag(0x8825, 4, struct.pack('<I', numbers + 36)) if placed else b'') + bytes(4)
             + struct.pack('<H', 4) + tag(0x829A, 5, struct.pack('<I', numbers)) + tag(0x829D, 5, struct.pack('<I', numbers + 8))
             + tag(0x8827, 3, struct.pack('<HH', 1600, 0)) + tag(0x9003, 2, struct.pack('<I', numbers + 16), 20)
-            + bytes(4) + struct.pack('<IIII', 10, 400, 45, 10) + b'2026:12:26 15:28:14\0' + THUMB)
+            + bytes(4) + struct.pack('<IIII', 10, 400, 45, 10) + b'2026:12:26 15:28:14\0' + (gps(numbers + 36) if placed else b'') + THUMB)
     return b'\xff\xe1' + struct.pack('>H', len(tiff) + 8) + b'Exif\0\0' + tiff
 
 

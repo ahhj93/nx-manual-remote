@@ -153,15 +153,15 @@ class Gps private constructor(private val d: ByteArray, private val little: Bool
         fun of(jpeg: ByteArray): Position? = Exif(jpeg).place()
 
         /**
-         * The first len bytes of a photo with the position. null when it has one already, or no
-         * room for it.
+         * The first len bytes of a photo with the position. null when it has no room for it, or
+         * when it has one already. over: this one is better.
          */
-        fun tag(jpeg: ByteArray, len: Int, p: Position): ByteArray? {
+        fun tag(jpeg: ByteArray, len: Int, p: Position, over: Boolean = false): ByteArray? {
             if (len < 4 || jpeg[0].toInt() and 0xFF != 0xFF || jpeg[1].toInt() and 0xFF != 0xD8) {
                 return null
             }
             val x = Exif(if (jpeg.size == len) jpeg else jpeg.copyOf(len))
-            if (x.place() != null) {
+            if (!over && x.place() != null) {
                 return null
             }
             if (x.start() < 0) {
