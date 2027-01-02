@@ -144,7 +144,7 @@ Do not open the live view again because of such gaps. An app did it twice, with 
 - `ReleaseSelfTimer` = `0` lets go of the focus (seen after each of them).
 - `Shot` takes the photo. It answers with its address in `AFSHOTRESULT`, for example `http://192.168.107.1:7679/DCIM/101PHOTO/SAM_8842.JPG`, and with the number of photos left. The address of a RAW file is always refused with 400 (seen). So is `_SM` after the name, on an NX3000 (seen): it makes no small copy.
 - The camera only sends a lost piece of a connection again after 0.7 to 1.1 s, or 2 s when it is lost again, whatever the phone received after it (seen with an iPhone, for the live view and for photos). One lost piece freezes the live view that long. Over a Wi-Fi that loses some all the time, a photo of 8 MB takes more than 25 s instead of 8.
-- `ShotWithGPS` is declared too by an NX3000, with `GPSINFO` as its argument (seen), a free text without any rule in `/smp_3_` (seen). The existing app never uses it. See [where a photo is taken](#where-a-photo-is-taken).
+- `ShotWithGPS` is declared too by an NX3000, with `GPSINFO` as its argument (seen), a free text without any rule in `/smp_3_` (seen). It takes a photo as `Shot` does, but [does nothing with the position](#where-a-photo-is-taken). Neither app uses it.
 - Burst: `StartShot` once in focus, `StopShot` when the button is let go. The argument `DriveValue` stays empty.
 - Self-timer: the phone counts, then sends `Shot`.
 - Movie: `StartRecord` and `StopRecord`. The existing client first sends `ReleaseSelfTimer` and `SetStreamQuality`, and opens the live view again.
@@ -165,7 +165,7 @@ The cameras have no GPS. The existing app tells them where the phone is, in the 
 - The existing app says it when it connects, with the last position that the phone knows, and not with each photo: its `Shot` has `REQUESTIMAGE` only.
 - An NX3000 that was told so when the app connected wrote it in the JPEG of a photo taken with `Shot` half a minute later, 10 m from where the phone was (seen). The camera had written it itself, in the file that it sends.
 - On its card, in RAW + JPEG, the JPEG has the position in whole seconds, with the date and the time in UTC. The RAW of the same photo has nothing of it (seen in both files). No other camera was tried.
-- Whether `ShotWithGPS` wants the same text, or would write it in the RAW, is not known. The app only uses it when the first photo that comes back has no position: "place:" in its journal says what it found.
+- `ShotWithGPS` with the same text does not do better on an NX3000 (seen). It answers 200 and takes the photo, whose JPEG has no position when `GetInfomation` said `UNKNOWN`. When each of the two commands gives another place, the JPEG has the one of `GetInfomation`. The RAW of these photos has nothing either. Another form of the text was not tried.
 
 ## Older cameras
 

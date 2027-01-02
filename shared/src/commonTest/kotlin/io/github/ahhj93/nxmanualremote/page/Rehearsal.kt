@@ -293,8 +293,8 @@ internal class Rehearsal(host: String, address: String, verbose: Boolean, privat
     }
 
     /**
-     * With --places: the camera writes the position in its photos. It is told with its state, or
-     * else with each photo: what comes back says which of them it knows. way: how it learns it.
+     * With --places: the camera is told where the phone is, and the first photo that comes back
+     * says what it does with that. way: the same word.
      */
     fun places(way: String) {
         phone.open()
@@ -324,13 +324,14 @@ internal class Rehearsal(host: String, address: String, verbose: Boolean, privat
         }
         check("each copy has the position of the phone", wrote("with its position") == 3)
         val told = wrote("GetInfomation <GPSINFO>(place)")
-        val shots = wrote("ShotWithGPS <GPSINFO>(place)")
-        when (way) {
-            "state" -> check("with its state: $told, $shots", wrote("place: written by the camera (STATE), ") == 1 && told == 2 && shots == 0)
-            "shot" -> check("with each photo: $told, $shots", wrote("place: written by the camera (SHOT), ") == 1 && told == 1 && shots == 2)
-            "refused" -> check("it wants neither: $told, $shots", wrote(" (STATE), next: SHOT") == 1 && wrote(" (SHOT), next: none") == 1 && told == 1 && shots == 1)
-            else -> check("not at all: $told, $shots", wrote("place: written far from the phone (STATE)") == 1 && wrote("next: none") == 1 && told == 1 && shots == 1)
+        val found = when (way) {
+            "state" -> "written by the camera, "
+            "never" -> "not written by the camera"
+            "refused" -> "GetInfomation: 501"
+            else -> "written far from the phone"
         }
+        check("what the journal says: $found", wrote("place: $found") == 1 && wrote("place: ") == 1)
+        check("how often it was told: $told", told == if (way == "state") 2 else 1)
         val unknown = wrote("<GPSINFO>UNKNOWN")
         phone.turn(Option.PLACE, false)
         phone.ask { link.locate() }

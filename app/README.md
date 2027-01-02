@@ -66,7 +66,7 @@ The cameras have no GPS, so the app takes the position of the phone. It is off u
 - When the position is found in the three minutes after a photo, it counts for a later copy from the card.
 - Only photos taken with the app have a position. The name and the date must both fit, as a camera uses its names again.
 - The image is not compressed again, and everything else that the photo says stays.
-- The camera is told where the phone is too, to about 30 m: when it connects, then when the phone has moved by 40 m. An NX3000 writes that in the JPEG on its card, which was seen once, with the iPhone app. It writes nothing in the RAW, and no other camera was tried. When the first photo that comes back does not have it, the app tries another command with the next one, then gives up. "place:" in the journal says what it found, never where.
+- The camera is told where the phone is too, to about 30 m: when it connects, then when the phone has moved by 40 m. An NX3000 writes that in the JPEG on its card, which was seen with the iPhone app. It writes nothing in the RAW, and no other camera was tried. When the first photo that comes back does not have it, the app stops telling it. "place:" in the journal says what it found, never where.
 
 The positions stay on the phone, in the private storage of the app, and in the camera and the photos. A photo you share takes its position with it, also when it comes from the card.
 

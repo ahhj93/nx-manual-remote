@@ -535,19 +535,20 @@ private class SessionTest(private val host: String, private val phone: String, p
         fun at(latitude: Double, longitude: Double) = Position(latitude, longitude, Double.NaN, Double.NaN, 0)
         val texts = listOf(there, other, at(0.0, 0.0), at(-0.0001, 179.9999999), null).map { Stamp.text(it) }
         check("positions for the camera $texts", texts == listOf("S121884XE544375", "N175890XW8260", "N0XE0", "N0XE648000", "UNKNOWN"))
-        val s = Stamp(Stamp.Way.values().toList())
+        val s = Stamp(true)
         check("not told yet", s.old(there) && s.late(there) && !s.old(null))
         s.state(there)
         check("told", !s.old(there) && !s.old(at(there.latitude + 0.0003, there.longitude)))
         val far = at(there.latitude + 0.0005, there.longitude)
         check("it moved, a moment ago", s.old(far) && !s.late(far) && s.late(null))
         s.judge(there, null, false)
-        check("a small copy proves nothing", s.way == Stamp.Way.STATE)
-        s.judge(there, null, true)
-        check("the other way, and nothing with the state", s.way == Stamp.Way.SHOT && s.state(there) == "UNKNOWN" && !s.old(there))
+        check("a small copy proves nothing", s.state(there) != "UNKNOWN")
         s.judge(there, far, true)
         s.judge(there, null, true)
-        check("it was written once: it stays", s.way == Stamp.Way.SHOT)
+        check("it was written once: it goes on", s.state(there) != "UNKNOWN")
+        val useless = Stamp(true)
+        useless.judge(there, null, true)
+        check("of no use", useless.state(there) == "UNKNOWN" && !useless.old(there))
     }
 
     /** A weak Wi-Fi: 60 KB/s. cut: the first connection ends before the photo does. */

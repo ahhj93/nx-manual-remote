@@ -50,6 +50,7 @@ The app asks the camera for a sign of life every 20 ms, so that the radio rests 
 - In the second session, of 80 seconds, the live view froze once, for half a second. The search went on during a visit to Settings and found the camera by itself. The app went to the photos on the card in 2 seconds, listed 28 files, copied one of 7 MB in 6 seconds, and the live view was back 3 seconds after "Live" was tapped.
 - Version 1.3.0, with the pages that both apps share, was tried on the same iPhone and camera: its owner says that everything seems to work. No journal of it was read.
 - Version 1.4.0 was tried for a minute and a half with the GPS position, indoors. The iPhone knew it at once, to 11 m, and the camera wrote it in its own JPEG. Two photos of 8 MB arrived in 13 and 15 seconds, and the one to keep was saved with its position. The live view froze three times, for a second at most.
+- In a later session of 110 seconds, with a version made for a test, the live view froze 14 times, for 1.6 seconds at worst, and the two photos took 29 and 15 seconds: the Wi-Fi was worse than in the others.
 
 ## Building
 

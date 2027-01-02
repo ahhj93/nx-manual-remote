@@ -44,8 +44,8 @@ p.add_argument('--flash', default='', choices=['', 'off', 'moves'],
 p.add_argument('--photo-speed', type=float, default=0, help='KB/s of a photo that was just taken, as when the Wi-Fi is weak')
 p.add_argument('--photo-cut', type=int, default=0, help='KB after which its first connection ends')
 p.add_argument('--range', action='store_true', help='it can send only the end of a file')
-p.add_argument('--places', default='', choices=['', 'state', 'shot', 'wrong', 'refused'],
-               help='it writes the position in its photos: the one given with GetInfomation, or with ShotWithGPS, or another one. Or it refuses both')
+p.add_argument('--places', default='', choices=['', 'state', 'wrong', 'never', 'refused'],
+               help='it writes the position in its photos: the one given with GetInfomation, or another one, or none. Or it refuses it')
 p.add_argument('--turn', default='', help='letters of RVF_ROTATION_STATUS sent every 3 s')
 A = p.parse_args()
 
@@ -66,7 +66,7 @@ def log(*a):
 
 ACTIONS = {
     'GetInfomation': 'GPSINFO', 'SetResolution': 'RESOLUTION', 'MULTIAF': '', 'setTouchAFOption': 'TOUCH_AF_OPTION',
-    'touchAF': 'AFPOSITION', 'ReleaseSelfTimer': 'RELEASETIMER', 'Shot': '', 'ShotWithGPS': 'GPSINFO', 'SetLED': 'LEDTIME', 'SetFlash': 'FLASHMODE',
+    'touchAF': 'AFPOSITION', 'ReleaseSelfTimer': 'RELEASETIMER', 'Shot': '', 'SetLED': 'LEDTIME', 'SetFlash': 'FLASHMODE',
     'SetStreamQuality': 'Quality', 'SetShutterSpeed': 'ShutterSpeedValue', 'SetAperture': 'ApertureValue', 'SetEV': 'EVValue',
     'SetISO': 'ISOValue', 'SetWB': 'WBValue', 'SetMetering': 'MeteringValue', 'SetDrive': 'DriveValue', 'SetQuality': 'QualityValue',
     'SetDialMode': 'DialModeValue', 'SetMovieResolution': 'MovieResolutionValue', 'StartRecord': '', 'StopRecord': '',
@@ -269,8 +269,8 @@ def run(action, value):
                 threading.Timer(2.5, lambda: (BY_HAND.clear(), event('<RVF_FOCUS_STATUS>0</RVF_FOCUS_STATUS>'))).start()
         good = 'AFFAIL' if A.blurred else 'AFOK' if action == 'touchAF' else 'AFEXTEND_OK'
         return '<TOUCHAF_RESULT>%s</TOUCHAF_RESULT>' % good if action == 'touchAF' else '<AFSTATUS>%s</AFSTATUS>' % good
-    if action in ('Shot', 'ShotWithGPS'):
-        WRITTEN[0] = value if action == 'ShotWithGPS' and A.places == 'shot' else WHERE[0] if A.places in ('state', 'wrong') else ''
+    if action == 'Shot':
+        WRITTEN[0] = WHERE[0] if A.places in ('state', 'wrong') else ''
         SHOOTING.set()
         time.sleep(0.5)
         SHOTS[0] -= 1

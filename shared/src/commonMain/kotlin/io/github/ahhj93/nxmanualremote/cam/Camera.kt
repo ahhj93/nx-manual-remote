@@ -53,9 +53,7 @@ class Camera private constructor(private val contact: Contact) {
     /** What was chosen in this session. */
     private val choices = HashMap<Setting, String>()
     private val worker = Worker("camera")
-    private val stamp = Stamp(Stamp.Way.values().filter {
-        if (it == Stamp.Way.STATE) contact.takes("GetInfomation", "GPSINFO") else contact.takes("ShotWithGPS", "GPSINFO")
-    })
+    private val stamp = Stamp(contact.takes("GetInfomation", "GPSINFO"))
 
     @Volatile
     private var listener: Listener? = null
@@ -152,7 +150,7 @@ class Camera private constructor(private val contact: Contact) {
             if (e.status == GONE || told == Stamp.UNKNOWN) {
                 throw e
             }
-            stamp.refused(e.message.toString())
+            stamp.stop(e.message.toString())
             call("GetInfomation", READ_MS, "GPSINFO", stamp.state(null))
         }
         state.read(answer, contact.name())
@@ -629,7 +627,7 @@ class Camera private constructor(private val contact: Contact) {
         try {
             val place = l?.place()
             tell(place)
-            val answer = shot(place)
+            val answer = call("Shot", SHOT_MS, "REQUESTIMAGE", "1", "GPSINFO", Stamp.UNKNOWN)
             keep(answer)
             val url = Xml.text(answer, "AFSHOTRESULT")
             val quality = state.current(Setting.QUALITY).trimmed()
@@ -651,24 +649,6 @@ class Camera private constructor(private val contact: Contact) {
         } finally {
             l?.liveView(true)
         }
-    }
-
-    private fun shot(place: Position?): Element {
-        if (place != null && stamp.way == Stamp.Way.SHOT) {
-            try {
-                return call("ShotWithGPS", SHOT_MS, "GPSINFO", Stamp.text(place)).also {
-                    if (!Xml.text(it, "AFSHOTRESULT").startsWith("http")) {
-                        stamp.refused("it does not say where the photo is")
-                    }
-                }
-            } catch (e: Contact.Fault) {
-                if (e.status == GONE) {
-                    throw e
-                }
-                stamp.refused(e.message.toString())
-            }
-        }
-        return call("Shot", SHOT_MS, "REQUESTIMAGE", "1", "GPSINFO", Stamp.UNKNOWN)
     }
 
     /** place: where it was taken, or null. */
